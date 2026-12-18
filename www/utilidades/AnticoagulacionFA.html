@@ -1375,7 +1375,7 @@ body {
           </div>
           <div> <label for="weight">Peso</label>
             <div class="inlineSelect"> <input class="val" id="weight"
-                max="400" min="10" placeholder="p. ej., 84.5" step="1"
+                max="400" min="10" placeholder="p. ej., 84.5" step="any"
                 type="number">
               <select class="unit" id="weightUnit">
                 <option value="kg" selected="selected">kg</option>
@@ -1385,7 +1385,7 @@ body {
           </div>
           <div> <label for="scr">Creatinina sérica</label>
             <div class="inlineSelect"> <input class="val" id="scr"
-                max="15" min="0.1" placeholder="p. ej., 1.1" step="0.1"
+                max="15" min="0.1" placeholder="p. ej., 1.1" step="any"
                 type="number">
               <select class="unit" id="scrUnit">
                 <option value="mgdl" selected="selected">mg/dL</option>
@@ -2211,27 +2211,68 @@ function getSelectedInteractions(){
     .map(el => el.value);
 }
 
-function validateRequiredInputs(){
-  const ageRaw = parseFloat(document.getElementById('age').value);
-  const sex = document.getElementById('sex').value;
-  const weightRaw = parseFloat(document.getElementById('weight').value);
-  const scrRaw = parseFloat(document.getElementById('scr').value);
+// Los límites existentes se expresan siempre en kg y mg/dL.
+const PATIENT_LIMITS = {ageMin:18, ageMax:110, kgMin:10, kgMax:400, scrMin:0.1, scrMax:15};
+const LB_PER_KG = 2.20462;
+const UMOL_PER_MGDL = 88.4;
+// Elimina únicamente errores binarios de redondeo en la conversión de unidades.
+const convertUnits = (value, factor) => Number((value / factor).toPrecision(15));
+const unitLimit = (value, factor) => String(Number((value * factor).toPrecision(15)));
+
+function readPatientInputs(){
+  const value = id => document.getElementById(id).value;
+  const number = id => {
+    const raw = value(id).trim();
+    return raw === '' ? NaN : Number(raw);
+  };
+  const age = number('age'), sex = value('sex');
+  const weight = number('weight'), wUnit = value('weightUnit');
+  const scr = number('scr'), scrUnit = value('scrUnit');
+  const weightKg = wUnit === 'kg' ? weight : wUnit === 'lb' ? convertUnits(weight, LB_PER_KG) : NaN;
+  const scrMg = scrUnit === 'mgdl' ? scr : scrUnit === 'umol' ? convertUnits(scr, UMOL_PER_MGDL) : NaN;
+  const {ageMin,ageMax,kgMin,kgMax,scrMin,scrMax} = PATIENT_LIMITS;
+  const ageValid = Number.isInteger(age) && age >= ageMin && age <= ageMax;
+  const sexValid = sex === 'M' || sex === 'F';
+  const weightValid = Number.isFinite(weightKg) && weightKg >= kgMin && weightKg <= kgMax;
+  const scrValid = Number.isFinite(scrMg) && scrMg >= scrMin && scrMg <= scrMax;
+  return {age,sex,weight,wUnit,scr,scrUnit,weightKg,scrMg,ageValid,sexValid,weightValid,scrValid};
+}
+
+function syncPatientInputUnits(){
+  const {kgMin,kgMax,scrMin,scrMax} = PATIENT_LIMITS;
+  const weight = document.getElementById('weight');
+  const scr = document.getElementById('scr');
+  const pounds = document.getElementById('weightUnit').value === 'lb';
+  const micromoles = document.getElementById('scrUnit').value === 'umol';
+  weight.min = unitLimit(kgMin, pounds ? LB_PER_KG : 1);
+  weight.max = unitLimit(kgMax, pounds ? LB_PER_KG : 1);
+  weight.placeholder = pounds ? 'p. ej., 186' : 'p. ej., 84.5';
+  scr.min = unitLimit(scrMin, micromoles ? UMOL_PER_MGDL : 1);
+  scr.max = unitLimit(scrMax, micromoles ? UMOL_PER_MGDL : 1);
+  scr.placeholder = micromoles ? 'p. ej., 97.2' : 'p. ej., 1.1';
+}
+
+function validateRequiredInputs(patient = readPatientInputs()){
   const msg = document.getElementById('calcMsg');
-
-  const missing = [];
-
-  if (!isFinite(ageRaw)) missing.push('edad');
-  if (!sex) missing.push('sexo');
-  if (!isFinite(weightRaw)) missing.push('peso');
-  if (!isFinite(scrRaw)) missing.push('creatinina');
-
-  if (missing.length){
-    const text = 'Faltan datos obligatorios: ' + missing.join(', ') + '.';
+  const missing = [], invalid = [];
+  if (!Number.isFinite(patient.age)) missing.push('edad');
+  else if (!patient.ageValid) invalid.push('edad: 18–110 años enteros');
+  if (!patient.sex) missing.push('sexo');
+  else if (!patient.sexValid) invalid.push('sexo no válido');
+  if (!Number.isFinite(patient.weight)) missing.push('peso');
+  else if (!patient.weightValid) invalid.push('peso: 10–400 kg o equivalente en lb');
+  if (!Number.isFinite(patient.scr)) missing.push('creatinina');
+  else if (!patient.scrValid) invalid.push('creatinina: 0,1–15 mg/dL o equivalente en µmol/L');
+  const messages = [];
+  if (missing.length) messages.push('Faltan datos obligatorios: ' + missing.join(', ') + '.');
+  if (invalid.length) messages.push('Corrija los datos fuera del rango de la herramienta: ' + invalid.join('; ') + '.');
+  if (messages.length){
+    const text = messages.join(' ');
+    clearCalculatedResults();
     if (msg) msg.textContent = text;
     showToast(text, 'warn');
     return false;
   }
-
   if (msg) msg.textContent = '';
   return true;
 }
@@ -2250,9 +2291,11 @@ function validateRequiredInputs(){
     function getStrokeRiskPct(vasc){const k=Math.max(0,Math.min(9,vasc|0));return strokeRisksByVasc[k]??0;}
     function getBleedRiskPct(hasbled){const k=Math.max(0,Math.min(6,hasbled|0));return bleedRiskByHASBLED[k]??bleedRiskByHASBLED[6];}
     function calcCrCl(age,sex,weightVal,wUnit,scrVal,scrUnit){
-      if(!isFinite(age)||!sex||!isFinite(weightVal)||!isFinite(scrVal))return{crcl:NaN,scr_mgdl:NaN};
-      const wtKg=(wUnit==='lb')?(weightVal/2.20462):weightVal;
-      const scrMg=(scrUnit==='umol')?(scrVal/88.4):scrVal;
+      if(!Number.isInteger(age)||!['M','F'].includes(sex)||!Number.isFinite(weightVal)||!Number.isFinite(scrVal))return{crcl:NaN,scr_mgdl:NaN};
+      const wtKg=wUnit==='lb'?convertUnits(weightVal, LB_PER_KG):wUnit==='kg'?weightVal:NaN;
+      const scrMg=scrUnit==='umol'?convertUnits(scrVal, UMOL_PER_MGDL):scrUnit==='mgdl'?scrVal:NaN;
+      const {ageMin,ageMax,kgMin,kgMax,scrMin,scrMax}=PATIENT_LIMITS;
+      if(age<ageMin||age>ageMax||!Number.isFinite(wtKg)||wtKg<kgMin||wtKg>kgMax||!Number.isFinite(scrMg)||scrMg<scrMin||scrMg>scrMax)return{crcl:NaN,scr_mgdl:NaN};
       const base=(140-age)*wtKg/(72*scrMg);
       const factor=(sex==='F')?0.85:1.0;
       return{crcl:base*factor,scr_mgdl:scrMg};
@@ -2260,15 +2303,11 @@ function validateRequiredInputs(){
 
     /* ===== Autorrelleno ===== */
     function autoCheckByInputs(){
-      const age=clamp(parseFloat(document.getElementById('age').value)||0,0,150);
-      const sex=document.getElementById('sex').value;
-      const weightRaw=parseFloat(document.getElementById('weight').value);
-      const weight=isFinite(weightRaw)?clamp(weightRaw,10,400):NaN;
-      const wUnit=document.getElementById('weightUnit').value;
-      const kg=isFinite(weight)?((wUnit==='lb')?(weight/2.20462):weight):NaN;
-      const scrRaw=parseFloat(document.getElementById('scr').value);
-      const scr=isFinite(scrRaw)?clamp(scrRaw,0.1,15):NaN;
-      const scrUnit=document.getElementById('scrUnit').value;
+      const patient = readPatientInputs();
+      const age = patient.ageValid ? patient.age : NaN;
+      const sex = patient.sexValid ? patient.sex : '';
+      const kg = patient.weightValid ? patient.weightKg : NaN;
+      const scr = patient.scrValid ? patient.scrMg : NaN;
 
       document.getElementById('cSc').checked=(sex==='F');
       document.getElementById('cAge75').checked=(age>=75);
@@ -2278,7 +2317,8 @@ function validateRequiredInputs(){
   document.getElementById('condObesity').checked = (isFinite(kg) && kg > 120);
 }
 
-      const {crcl,scr_mgdl}=calcCrCl(age,sex,kg,'kg',scr,scrUnit);
+      const {crcl}=calcCrCl(age,sex,kg,'kg',scr,'mgdl');
+      const scr_mgdl=scr;
       const renalByScr=(isFinite(scr_mgdl)&&scr_mgdl>=2.26);
       const renalByClCr=(isFinite(crcl)&&crcl<30);
       if (!renalManualOverride) {
@@ -2288,16 +2328,13 @@ function validateRequiredInputs(){
 
     /* ===== Validación ===== */
     function checkAndFixContradictions(controlId){
-      const age=clamp(parseFloat(document.getElementById('age').value)||0,0,150);
-      const sex=document.getElementById('sex').value;
-      const weightRaw=parseFloat(document.getElementById('weight').value);
-      const weight=isFinite(weightRaw)?clamp(weightRaw,10,400):NaN;
-      const wUnit=document.getElementById('weightUnit').value;
-      const kg=isFinite(weight)?((wUnit==='lb')?(weight/2.20462):weight):NaN;
-      const scrRaw=parseFloat(document.getElementById('scr').value);
-      const scr=isFinite(scrRaw)?clamp(scrRaw,0.1,15):NaN;
-      const scrUnit=document.getElementById('scrUnit').value;
-      const {crcl,scr_mgdl}=calcCrCl(age,sex,kg,'kg',scr,scrUnit);
+      const patient = readPatientInputs();
+      const age = patient.ageValid ? patient.age : NaN;
+      const sex = patient.sexValid ? patient.sex : '';
+      const kg = patient.weightValid ? patient.weightKg : NaN;
+      const scr = patient.scrValid ? patient.scrMg : NaN;
+      const {crcl}=calcCrCl(age,sex,kg,'kg',scr,'mgdl');
+      const scr_mgdl=scr;
       const el=id=>document.getElementById(id);
 
       if (controlId === 'condObesity') {
@@ -3047,18 +3084,11 @@ if (!isAvoided("Dabigatrán")) {
 
     /* ===== Compute principal ===== */
     function compute(){
+      const patient = readPatientInputs();
+      if (!validateRequiredInputs(patient)) return false;
       autoCheckByInputs();
 
-      const age=clamp(parseFloat(document.getElementById('age').value)||0,18,110);
-      const sex=document.getElementById('sex').value;
-
-      const weightRaw=parseFloat(document.getElementById('weight').value);
-      const weight=isFinite(weightRaw)?clamp(weightRaw,10,400):NaN;
-      const wUnit=document.getElementById('weightUnit').value;
-
-      const scrRaw=parseFloat(document.getElementById('scr').value);
-      const scr=isFinite(scrRaw)?clamp(scrRaw,0.1,15):NaN;
-      const scrUnit=document.getElementById('scrUnit').value;
+      const {age,sex,weight,wUnit,scr,scrUnit,weightKg}=patient;
 
       const flags={cCongest:document.getElementById('cCongest')?.checked||false,cHTN:document.getElementById('cHTN')?.checked||false,cAge75:document.getElementById('cAge75')?.checked||false,cDiab:document.getElementById('cDiab')?.checked||false,cStroke:document.getElementById('cStroke')?.checked||false,cVasc:document.getElementById('cVasc')?.checked||false,cAge65:document.getElementById('cAge65')?.checked||false,cSc:document.getElementById('cSc')?.checked||false,hHTN:document.getElementById('hHTN')?.checked||false,hRenal:document.getElementById('hRenal')?.checked||false,hLiver:document.getElementById('hLiver')?.checked||false,hStroke:document.getElementById('hStroke')?.checked||false,hBleed:document.getElementById('hBleed')?.checked||false,hLabileINR:document.getElementById('hLabileINR')?.checked||false,hElder:document.getElementById('hElder')?.checked||false,hDrugs:document.getElementById('hDrugs')?.checked||false,hAlcohol:document.getElementById('hAlcohol')?.checked||false};
 
@@ -3096,8 +3126,7 @@ const effectiveVA = highEmbolicOverride
 const strokeBase = getStrokeRiskPct(effectiveVA);
 const bleedBase = getBleedRiskPct(hasbled);
 
-      const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
-      const weightKg=isFinite(weight)?((wUnit==='lb')?(weight/2.20462):weight):NaN;
+      const {crcl,scr_mgdl}=calcCrCl(age,sex,weight,wUnit,scr,scrUnit);
 
 const interactions = getSelectedInteractions();
 
@@ -5326,24 +5355,7 @@ async function copyReport(){
     showToast('No se pudo copiar el informe. Puede seleccionarlo manualmente desde los resultados.','warn');
   }
 }
-    /* ===== Eventos ===== */
-    ['age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{
-      const el=document.getElementById(id);
-      el.addEventListener('input',autoCheckByInputs);
-      el.addEventListener('change',autoCheckByInputs);
-    });
-
-    document.getElementById('btnCalc').addEventListener('click',e=>{
-  e.preventDefault();
-  if (!validateRequiredInputs()) return;
-  compute();
-  scrollToResult();
-});
-
-    document.getElementById('btnReset').addEventListener('click',e=>{
-      e.preventDefault();
-      ['age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
-      document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+    function clearCalculatedResults(){
       ['scoreVA','scoreVASc','annualStroke','scoreHASBLED','annualBleed','crcl','scrConv'].forEach(id=>{document.getElementById(id).textContent=NDASH;});
       document.querySelector('#comparative tbody').innerHTML='';
       document.getElementById('recList').innerHTML='';
@@ -5351,7 +5363,6 @@ async function copyReport(){
       document.getElementById('clinicalBannerZone').innerHTML='';
       document.getElementById('clinicalExplanation').innerHTML='';
       document.getElementById('doseSection').style.display='';
-      document.getElementById('calcMsg').textContent='';
       document.getElementById('btnPrint').disabled = true;
 document.getElementById('btnCopy').disabled = true;
 document.getElementById('btnOpenFeedback').disabled = true;
@@ -5359,9 +5370,40 @@ document.getElementById('feedbackReason').selectedIndex = 0;
 document.getElementById('feedbackMessage').value = '';
 document.getElementById('feedbackConsent').checked = false;
 closeFeedbackForm();      
-      obesityManualOverride = false;
-               renalManualOverride = false;
+
       __lastReport=null;
+    }
+
+    /* ===== Eventos ===== */
+    ['age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{
+      const el=document.getElementById(id);
+      const onPatientChange = () => {
+        syncPatientInputUnits();
+        autoCheckByInputs();
+        if (__lastReport) {
+          clearCalculatedResults();
+          document.getElementById('calcMsg').textContent='Datos modificados. Pulse Calcular para actualizar los resultados.';
+        }
+      };
+      el.addEventListener('input',onPatientChange);
+      el.addEventListener('change',onPatientChange);
+    });
+
+    document.getElementById('btnCalc').addEventListener('click',e=>{
+  e.preventDefault();
+  if (compute() === false) return;
+  scrollToResult();
+});
+
+    document.getElementById('btnReset').addEventListener('click',e=>{
+      e.preventDefault();
+      ['age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
+      document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+      syncPatientInputUnits();
+      clearCalculatedResults();
+      document.getElementById('calcMsg').textContent='';
+      obesityManualOverride = false;
+      renalManualOverride = false;
       window.scrollTo({top:0,behavior:'smooth'}); applyColumnStriping();
     });
 document.getElementById('btnPrint').addEventListener('click', (e)=>{
@@ -5400,7 +5442,10 @@ document.getElementById('btnSendFeedback').addEventListener('click', (e)=>{
   openFeedbackEmail();
 });
 
-document.addEventListener('DOMContentLoaded', autoCheckByInputs);
+document.addEventListener('DOMContentLoaded', () => {
+  syncPatientInputUnits();
+  autoCheckByInputs();
+});
 
 document.addEventListener("click", function(e){
   const btn = e.target.closest(".infoBtn");
