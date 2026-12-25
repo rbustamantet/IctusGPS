@@ -46,7 +46,7 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 
 ## Validación de esta entrega
 
-`npm test` cubre 31 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+`npm test` cubre 37 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
 
 El mapa y las estadísticas usan el historial del navegador. Atrás vuelve al mapa, Adelante restaura estadísticas, y las actualizaciones de datos no añaden entradas duplicadas. La restauración exige que el acceso siga autorizado y el aviso aceptado.
 
@@ -57,3 +57,7 @@ El complemento privado existente mantiene su identidad y su conexión con ChatGP
 La función `pase-de-planta-mcp` acepta exclusivamente una credencial de servidor dedicada cuyo resumen SHA-256 se guarda en `pdp_connectors`. El valor original se configura como secreto `PASE_PLANTA_CONNECTOR_TOKEN` en el Site y nunca va a GitHub ni al navegador. El Site envía la identidad y el correo verificados por ChatGPT; la API vuelve a comprobar que corresponden al miembro confirmado y activo autorizado para esa conexión. Desactivar la fila del conector o el miembro retira el acceso. Esta credencial no permite gestionar usuarios, exportar el archivo, dar altas ni limpiar el mapa.
 
 Cada escritura exige confirmación y anonimización explícitas; registra la aceptación de la advertencia únicamente para esa operación y la cierra dentro de la misma transacción. No inicia una sesión de navegador. Los ingresos requieren cama vacía y las evoluciones preservan el caso y las anotaciones anteriores. La revisión esperada y el identificador de caso evitan actuar sobre un paciente distinto; una solicitud repetida no duplica el registro. Las evoluciones conservan las fechas y horas aportadas en HH:MM; si falta una hora histórica, se mantiene sin registrar. La fecha de ingreso puede indicarse con `fecha_ingreso` y, si se omite, se usa la fecha actual.
+
+## Gráficos del censo actual (0.2.4)
+
+Estadísticas muestra dos gráficos circulares con número y porcentaje: cargo Ictus frente a Neurología General, y Unidad de Ictus y planta de Neurología frente a ectópicos y Urgencias. UCRI, UCA y URPA se incluyen en ectópicos. Reflejan solo los casos activos de todo el servicio, sin aplicar filtros del mapa ni del periodo histórico. Web, PDF e impresión usan los mismos datos y gráficos vectoriales. Con censo vacío se indica Sin pacientes sin representar porcentajes ficticios.

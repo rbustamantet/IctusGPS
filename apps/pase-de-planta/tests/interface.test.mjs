@@ -8,6 +8,7 @@ import * as statistics from '../src/statistics.js';
 import * as reportModel from '../src/report-model.js';
 import * as privacy from '../src/privacy.js';
 import { createPageNavigation } from '../src/navigation.js';
+import * as pieCharts from '../src/pie-charts.js';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
 test('standalone UI: synthetic map, notes, reports, statistics, manual and logout', async () => {
@@ -18,7 +19,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   dom.window.HTMLElement.prototype.scrollIntoView=function(){};
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
-  Object.assign(ctx,model,statistics,reportModel,privacy,{
+  Object.assign(ctx,model,statistics,reportModel,privacy,pieCharts,{
     createPageNavigation,
     appVersion:'0.1.0',configured:false,config:{},TextEncoder,structuredClone,
     api:{get:async()=>{throw new Error('Demo must not query server');}},
@@ -51,6 +52,10 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#report-print').click();assert.equal(outputs.at(-1)[0],'share');await turn();
   assert.equal($('#report-print').textContent,'Imprimir');ctx.desktopDocuments=()=>true;
   $('#close').click();$('#stats').click();await turn();
+  assert.equal($('#stats-content').querySelectorAll('figure.stat-pie').length,2);
+  assert.equal($('#stats-content').querySelectorAll('figure.stat-pie svg[role="img"]').length,2);
+  assert.match($('[data-chart="cargo"]').textContent,/Neurología General/);
+  assert.match($('[data-chart="location"]').textContent,/Ectópicos y Urgencias/);
   assert.equal($('#stats-download').disabled,false);
   assert.equal($('.registry-notice'),null);assert.equal($('.privacy-banner'),null);
   $('#stats-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'statistics.pdf');

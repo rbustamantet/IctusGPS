@@ -3,6 +3,7 @@ import {
   transferLabel, transferHistoryText, zone, evolutionTime, allBeds, zones, date, transferDelays,
 } from './model.js';
 import { calculateStatistics, transferMetrics } from './statistics.js';
+import { censusDistributions } from './pie-charts.js';
 
 export const reportDay = value => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -123,6 +124,7 @@ export function makeStatisticsReport(census, history, generatedAt = new Date().t
       ['Neurología General', current.activeGeneral], ['Estancia media actual', days(current.activeStay)]],
     bedCount: allBeds(census).length,
     activeZones: current.activeZones,
+    distributions: censusDistributions(current),
     planning: [['Previsión de alta', current.forecast.length], ['Posible salida de UI', current.exitUnit.length]],
     forecast: patients(current.forecast), exitUnit: patients(current.exitUnit),
     currentTransfer: current.currentTransfer,

@@ -402,7 +402,7 @@
       ],
       [
         "Censo actual",
-        "Pacientes ingresados cuenta todas las fichas activas. Cargo Ictus y Neurología General desglosan el cargo. Estancia media actual utiliza los días transcurridos desde el ingreso de los pacientes que aún permanecen en el registro. Ingresados por ubicación muestra la distribución física."
+        "Cuenta las fichas activas, con cargo y estancia media desde el ingreso. Dos gráficos circulares muestran número y porcentaje: Ictus frente a Neurología General, y Unidad de Ictus y planta frente a ectópicos y Urgencias (incluidas UCRI, UCA y URPA). Se excluyen camas vacías y altas. La tabla conserva el detalle por ubicación."
       ],
       [
         "Planificación de salidas",
@@ -422,7 +422,7 @@
       ],
       [
         "Imprimir y descargar las estadísticas",
-        "Imprimir y Descargar PDF actúan desde la barra de estadísticas, sin abrir otra ventana de la aplicación. En ordenador permiten imprimir o descargar sin abandonar la sesión. El A4 lleva banda azul e icono, pie azul con retrato y autor a la izquierda, número de página centrado y datos de la aplicación a la derecha. Incluye las tablas y gráficos del periodo."
+        "Imprimir y Descargar PDF actúan desde la barra, sin otra ventana de la aplicación ni abandonar la sesión. El A4 incluye los gráficos circulares, tablas e histórico, cabecera azul e icono, y pie azul con retrato y autor a la izquierda, número de página centrado y datos de la aplicación a la derecha."
       ],
       [
         "Cabecera del documento",
@@ -546,7 +546,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.3.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.4.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

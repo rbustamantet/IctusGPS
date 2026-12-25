@@ -1,4 +1,5 @@
 import { makeSummaryReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
+import { chartPercent, pieChartSvg } from './pie-charts.js';
 
 const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
 const label = text => ({ text, style: 'section', margin: [0, 13, 0, 7] });
@@ -26,6 +27,22 @@ function bars(rows) {
 const patients = rows => table(['Cama', 'Diagnóstico', 'Situación'], rows.map(c => [
   c.bed, c.diagnosis, [c.cargo, c.transfer, c.destination, c.delays].filter(Boolean).join('\n'),
 ]), [57, '*', 155]);
+
+function distributionCharts(charts) {
+  return { unbreakable: true, margin: [0, 13, 0, 3], columnGap: 18, columns: charts.map(chart => ({
+    width: '*', stack: [
+      { text: chart.title, bold: true, color: blue, fontSize: 10, margin: [0, 0, 0, 5] },
+      { text: chart.total + ' pacientes ingresados', color: '#60758a', fontSize: 8 },
+      { svg: pieChartSvg(chart), width: 140, alignment: 'center', margin: [0, 3, 0, 5] },
+      { table: { widths: [10, '*', 62], body: chart.slices.map(slice => [
+        { canvas: [{ type: 'rect', x: 0, y: 3, w: 7, h: 7, color: slice.color }] },
+        { text: slice.label, fontSize: 8, color: ink },
+        { text: slice.count + ' · ' + chartPercent(slice.count, chart.total), fontSize: 8, bold: true, alignment: 'right' },
+      ]) }, layout: { hLineWidth: () => 0, vLineWidth: () => 0,
+        paddingLeft: () => 0, paddingRight: () => 2, paddingTop: () => 4, paddingBottom: () => 4 } },
+    ],
+  })) };
+}
 
 export function reportDefinition(selection, census, cases = [], demo = false, icon = null, brand = {}) {
   const report = selection.kind === 'summary' ? makeSummaryReport(cases)
@@ -66,6 +83,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     const h = report.history;
     content.push(label('Censo actual del servicio'), metrics(report.census),
       { text: 'El censo actual no depende del periodo seleccionado. Camas disponibles en el mapa: ' + report.bedCount, fontSize: 8.5 },
+      distributionCharts(report.distributions),
       label('Distribución actual por área'), ...bars(report.activeZones),
       label('Planificación de salidas'), metrics(report.planning),
       label('Previsión de alta'), patients(report.forecast),
@@ -110,7 +128,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
             {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
         {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
         {stack:[{text:'Ictus GPS · Pase de Planta',fontSize:8,color:'#c7d7e8'},
-          {text:'Versión '+(brand.version || '0.2.3'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
+          {text:'Versión '+(brand.version || '0.2.4'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
       ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
     pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,
