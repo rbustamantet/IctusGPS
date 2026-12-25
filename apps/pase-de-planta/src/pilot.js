@@ -715,7 +715,7 @@ function cardNotices(c) {
     badges.push('<span class="transfer planning-notice">' + smileIcon + 'Previsión de alta</span>');
   }
   if (zone(c.bed) === 'ui' && c.unitExit) {
-    badges.push('<span class="transfer planning-notice">Posible salida de Unidad de Ictus</span>');
+    badges.push('<span class="transfer planning-notice">Puede salir a planta</span>');
   }
   return badges.length ? '<div class="bed-notices">' + badges.join('') + '</div>' : '';
 }
@@ -739,7 +739,7 @@ function planningValues(form, c) {
 function planningBadges(c, showDates = false) {
   const flags = [
     ['dischargeForecast', 'Previsión de alta'],
-    ...(zone(c.bed) === 'ui' ? [['unitExit', 'Posible salida de Unidad de Ictus']] : []),
+    ...(zone(c.bed) === 'ui' ? [['unitExit', 'Puede salir a planta']] : []),
   ].filter(([flag]) => c[flag] === true);
   return flags.length ? '<div class="planning-badges">' + flags.map(([flag, label]) =>
     '<span class="transfer planning-notice">' + (flag === 'dischargeForecast' ? smileIcon : '') + e(label) +
