@@ -3,3 +3,8 @@ project_id = "pase-de-planta"
 [functions.pase-de-planta]
 # JWT is verified in the function with auth.getUser(), supporting asymmetric keys.
 verify_jwt = false
+
+[functions.pase-de-planta-mcp]
+# This server-to-server function verifies its own dedicated, revocable credential
+# and maps the Site's verified caller email to an existing authorized member.
+verify_jwt = false
