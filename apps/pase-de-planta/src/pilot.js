@@ -34,6 +34,7 @@ import {
 } from './model.js';
 import { calculateStatistics, statsArchiveRow, transferPending } from './statistics.js';
 import { statisticsSnapshot } from './report-model.js';
+import { currentIndicators, indicatorTables, indicatorSettings, defaultIndicatorSettings, indicatorPercent } from './operational-statistics.js';
 import { censusDistributions, chartPercent, pieChartSvg } from './pie-charts.js';
 import { desktopDocuments, decodePdfFile, downloadPdfFile, printPdfFile, loadManualPdf, disposePdfResources, sharePdfForPrinting } from './pdf-actions.js';
 const $ = s => document.querySelector(s);
@@ -71,6 +72,10 @@ let s = base(),
   statsRevision = null,
   statsComplete = false,
   lastMapDay = null;
+const indicatorSettingsKey = 'pase-statistics-indicators-v1';
+let statsIndicatorSettings;
+try { statsIndicatorSettings = indicatorSettings(JSON.parse(localStorage.getItem(indicatorSettingsKey)) || undefined); }
+catch { statsIndicatorSettings = defaultIndicatorSettings(); }
 const demoKey = 'pase_demo_fictional_v1';
 const previousDemoKey = 'pase_demo_retired';
 const privacySessionKey = 'pase_privacy_session_v1';
@@ -1405,10 +1410,10 @@ function updateStatisticsExportButtons() {
 function bindStatisticsReportActions() {
   return bindReportActions(() => {
     const x = calculateStatistics(Object.values(s.cases), statsArchive, statsStart, statsEnd);
-    return { kind: 'statistics', statistics: statisticsSnapshot(x, statsStart, statsEnd, statsArchive.length) };
+    return { kind: 'statistics', statistics: statisticsSnapshot(x, statsStart, statsEnd, statsArchive.length), indicators: statsIndicatorSettings };
   }, {
     prefix: 'stats', available: statisticsExportReady, active: () => statsPage,
-    context: () => JSON.stringify([s.revision, statsRevision, statsStart, statsEnd, statsArchive.length]),
+    context: () => JSON.stringify([s.revision, statsRevision, statsStart, statsEnd, statsArchive.length, statsIndicatorSettings, date()]),
   });
 }
 
@@ -1420,17 +1425,50 @@ function statisticsPie(chart) {
       '<span>' + e(slice.label) + '</span><strong>' + slice.count + ' <small>' + e(chartPercent(slice.count, chart.total)) + '</small></strong></li>'
     ).join('') + '</ul></figcaption></figure>';
 }
+function indicatorTableHtml(group) {
+  return '<div class="indicator-table-scroll"><table class="indicator-table"><thead><tr>' + group.headers.map(h=>'<th scope="col">'+e(h)+'</th>').join('') +
+    '</tr></thead><tbody>' + group.rows.map(row=>'<tr>'+row.map((v,i)=> i ? '<td>'+e(v)+'</td>' : '<th scope="row">'+e(v)+'</th>').join('')+'</tr>').join('') + '</tbody></table></div>';
+}
+function indicatorCriteriaHtml() {
+  return '<details class="indicator-criteria"><summary>Criterios de estancia y demora</summary><form id="indicator-settings">' +
+    statsIndicatorSettings.stayThresholds.map((n,i)=>'<label>Umbral de estancia '+(i+1)+' (días)<input type="number" name="stay'+i+'" min="1" max="3650" step="1" required value="'+n+'"></label>').join('') +
+    '<label>Demora destacada (días)<input type="number" name="delay" min="0" max="3650" step="1" required value="'+statsIndicatorSettings.delayThreshold+'"></label>' +
+    '<button type="submit">Aplicar criterios</button><button type="button" id="indicator-defaults">Restablecer 7, 14, 30 y 2 días</button>' +
+    '<p class="muted">Se cuentan los casos que superan cada umbral. Los criterios se guardan en este navegador y se incluyen en el PDF.</p><p id="indicator-error" class="error" role="status"></p></form></details>';
+}
+function bindIndicatorSettings() {
+  const form=$('#indicator-settings');
+  if (!form) return;
+  const apply = value => {
+    statsIndicatorSettings=indicatorSettings(value);
+    try { localStorage.setItem(indicatorSettingsKey,JSON.stringify(statsIndicatorSettings)); } catch {}
+    drawStatistics();
+  };
+  form.onsubmit=event=>{
+    event.preventDefault();
+    try { apply({stayThresholds:[0,1,2].map(i=>Number(form.elements['stay'+i].value)),delayThreshold:Number(form.elements.delay.value)}); }
+    catch (error) { $('#indicator-error').textContent=error.message; }
+  };
+  $('#indicator-defaults').onclick=()=>apply(defaultIndicatorSettings());
+}
 function drawStatistics() {
   if (!statsPage || !$('#stats-content')) return;
   updateStatisticsExportButtons();
   const active = Object.values(s.cases);
   const x = calculateStatistics(active, statsArchive, statsStart, statsEnd);
+  const indicators = currentIndicators(s,date(),statsIndicatorSettings), tables = indicatorTables(indicators);
   const current = '<section class="stat-section"><div class="stat-section-head"><div><h2>Censo actual</h2><p>No depende del intervalo histórico seleccionado.</p></div></div>' +
     '<div class="stat-kpis">' +
     statsMetric('Pacientes ingresados', x.active, allBeds(s).length + ' camas en el mapa') +
     statsMetric('Cargo Ictus', x.activeIctus) + statsMetric('Neurología General', x.activeGeneral) +
     statsMetric('Estancia media actual', daysLabel(x.activeStay), 'Pacientes aún ingresados') + '</div>' +
+    '<div class="stat-panel stat-operational" data-indicator="occupancy"><h3>' + tables.occupancy.title + '</h3><div class="stat-kpis">' +
+      indicators.occupancy.map(r=>statsMetric(r.label,indicatorPercent(r.percent),r.occupied+' ocupadas / '+r.capacity+' camas · '+r.free+' libres')).join('') +
+      '</div><p class="stat-note">' + e(tables.occupancy.note) + '</p></div>' +
     '<div class="stat-two stat-pies">' + censusDistributions(x).map(statisticsPie).join('') + '</div>' +
+    '<div class="stat-panel stat-operational" data-indicator="prolonged"><h3>' + tables.prolonged.title + '</h3><div class="stat-kpis">' +
+      indicators.prolonged.map(r=>statsMetric('Más de '+r.threshold+' días',indicators.active && !indicators.validStays ? '—' : r.count,indicatorPercent(r.percent)+' de ingresos con fecha válida')).join('') +
+      '</div><p class="stat-note">' + e(tables.prolonged.note) + '</p>' + indicatorCriteriaHtml() + '</div>' +
     '<div class="stat-two"><div class="stat-panel"><h3>Ingresados por ubicación</h3>' +
       statsTable(x.activeZones.map(z => [z.label, z.count])) + '</div>' +
       '<div class="stat-panel"><h3>Planificación de salidas</h3><div class="stat-kpis compact">' +
@@ -1440,6 +1478,8 @@ function drawStatistics() {
   const pending = '<section class="stat-section"><div class="stat-section-head"><div><h2>Traslados · situación actual</h2><p>Pacientes que siguen ingresados; una denegación no se cuenta como pendiente.</p></div></div>' +
     '<div class="stat-kpis">' +
     x.currentTransfer.map(t => statsMetric(t.label, t.count)).join('') + '</div>' +
+    '<div class="stat-panel stat-operational" data-indicator="delays"><h3>' + tables.delays.title + '</h3>' +
+      indicatorTableHtml(tables.delays) + '<p class="stat-note">' + e(tables.delays.note) + '</p></div>' +
     '<div class="stat-two"><div class="stat-panel"><h3>Traslados pendientes</h3>' + statsPatients(x.currentPending,true) +
     '</div><div class="stat-panel"><h3>Traslados denegados</h3>' + statsPatients(x.currentDenied,true) + '</div></div></section>';
   let history;
@@ -1465,6 +1505,7 @@ function drawStatistics() {
       '<p class="stat-note">Estancias calculadas en días naturales transcurridos entre ingreso y alta (o hoy para el censo actual). Los cambios de cama no son ingresos nuevos.</p></section>';
   }
   $('#stats-content').innerHTML = current + pending + history;
+  bindIndicatorSettings();
   $('#stats-content').querySelectorAll('[data-stat-bed]').forEach(button => {
     button.onclick = () => { const bed = button.dataset.statBed; draw(); openCase(bed); };
   });
@@ -1682,8 +1723,8 @@ function help() {
     '<p class="manual-pdf"><a href="./resources/Manual_Pase_de_Planta.pdf" target="_blank" rel="noopener">Abrir manual completo en PDF</a><span>Índice navegable, instrucciones de acceso y guía de incidencias. Se abre en otra pestaña.</span></p><p id="manual-status" role="status"></p>' +
     '<section class="release-note"><h3>Versión ' + e(appVersion) + ' · 25/12/2026</h3>' +
     '<p>Versión 1.0 de Pase de Planta colaborativa: mapa compartido y selección de camas, fichas y evoluciones, cambios de cama, traslados fechados, vigilancia especial, previsiones de alta y salida de Unidad de Ictus, archivo, novedades y estadísticas.</p>' +
-    '<p>Pase de Planta 0.2.3 conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. No introduzcas datos identificativos de pacientes ni combinaciones que permitan reconocerlos.</p></section>' +
-    '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Usa Todo el servicio, ubicación, cargo o Mis camas para organizar el pase. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha sin datos identificativos de pacientes. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados y en Novedades 24 h tienes Imprimir y Descargar PDF, con formato A4 institucional. En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando Imprimir está disponible, una pulsación abre el selector de Android. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Resumen de todos incluye todos los casos activos del servicio, independientemente de los filtros del mapa. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas incorpora dos gráficos circulares del censo actual, con número y porcentaje: por cargo (Ictus / Neurología General) y por ubicación (Unidad de Ictus y planta de Neurología / ectópicos y Urgencias). Ambos se incluyen en el PDF y la impresión. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El propietario dispone de Administrar registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. No introduzcas datos identificativos de pacientes. No sustituye a la historia clínica oficial.</p>',
+    '<p>Pase de Planta conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. No introduzcas datos identificativos de pacientes ni combinaciones que permitan reconocerlos.</p></section>' +
+    '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Usa Todo el servicio, ubicación, cargo o Mis camas para organizar el pase. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha sin datos identificativos de pacientes. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados y en Novedades 24 h tienes Imprimir y Descargar PDF, con formato A4 institucional. En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando Imprimir está disponible, una pulsación abre el selector de Android. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Resumen de todos incluye todos los casos activos del servicio, independientemente de los filtros del mapa. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas incorpora dos gráficos circulares del censo actual, con número y porcentaje: por cargo (Ictus / Neurología General) y por ubicación (Unidad de Ictus y planta de Neurología / ectópicos y Urgencias). Ambos se incluyen en el PDF y la impresión. Añade ocupación de Unidad de Ictus y planta, estancias prolongadas y medianas de demora de los traslados pendientes. Criterios de estancia y demora permite ajustar los umbrales; se guardan en este navegador y se reflejan en el PDF. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El propietario dispone de Administrar registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. No introduzcas datos identificativos de pacientes. No sustituye a la historia clínica oficial.</p>',
     '<button id="manual-download">Descargar manual PDF</button><button id="manual-print" class="primary">Imprimir manual</button>'
   );
   bindReportActions({kind:'manual'}, {prefix:'manual'});

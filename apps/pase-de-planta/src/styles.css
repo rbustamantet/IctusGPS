@@ -1357,3 +1357,22 @@ pre {
   .intro .intro-heading h1 {font-size:clamp(27px,6.2vw,40px);letter-spacing:-.9px;}
   .intro .intro-tagline {font-size:18px;line-height:1.45;margin:18px 0;}
 }
+
+.stat-operational { margin:0 0 13px; }
+.indicator-table-scroll { overflow-x:auto; }
+.indicator-table { width:100%; border-collapse:collapse; font-size:13px; }
+.indicator-table th, .indicator-table td { padding:10px 9px; border-bottom:1px solid #e3ebf2; text-align:right; font-variant-numeric:tabular-nums; }
+.indicator-table th:first-child { text-align:left; }
+.indicator-table thead th { background:#edf3fa; color:#16477b; font-size:12px; }
+.indicator-table tbody th { color:#3e617d; font-weight:600; }
+.indicator-criteria { margin-top:14px; padding-top:12px; border-top:1px solid #e3ebf2; }
+.indicator-criteria summary { color:#1b5082; cursor:pointer; font-size:13px; font-weight:650; }
+.indicator-criteria form { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding-top:12px; }
+.indicator-criteria label { display:grid; gap:5px; font-size:12px; color:#526f87; }
+.indicator-criteria input { width:100%; min-width:0; }
+.indicator-criteria form p { grid-column:1 / -1; margin:0; }
+.indicator-criteria button { align-self:end; font-size:12px; }
+@media(max-width:760px) {
+  .indicator-criteria form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .indicator-table th, .indicator-table td { padding:9px 5px; font-size:12px; }
+}

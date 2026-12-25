@@ -398,35 +398,35 @@
     "sections": [
       [
         "Abrir el panel",
-        "Pulsa Estadísticas desde el mapa. Mapa de camas permite volver. El panel diferencia Censo actual, Traslados · situación actual y Actividad del periodo. No atribuyas el filtro de fechas a todos los bloques."
+        "Pulsa Estadísticas desde el mapa. Atrás y Mapa de camas permiten volver. El panel separa el censo actual y los traslados pendientes de la actividad del período histórico."
       ],
       [
-        "Censo actual",
-        "Cuenta las fichas activas, con cargo y estancia media desde el ingreso. Dos gráficos circulares muestran número y porcentaje: Ictus frente a Neurología General, y Unidad de Ictus y planta frente a ectópicos y Urgencias (incluidas UCRI, UCA y URPA). Se excluyen camas vacías y altas. La tabla conserva el detalle por ubicación."
+        "Censo y gráficos circulares",
+        "Cuenta las fichas activas por cargo y su estancia media. Los gráficos muestran número y porcentaje por cargo (Ictus / Neurología General) y ubicación (Unidad de Ictus y planta / ectópicos y Urgencias, incluidas UCRI, UCA y URPA). Se excluyen camas vacías y altas."
+      ],
+      [
+        "Ocupación de las áreas propias",
+        "Muestra ocupadas, camas registradas, libres y porcentaje de ocupación de Unidad de Ictus, planta y ambas áreas juntas. Ectópicos y Urgencias quedan fuera de ese porcentaje; sus capacidades no se deducen del número de pacientes."
+      ],
+      [
+        "Estancias prolongadas actuales",
+        "Cuenta ingresos que superan 7, 14 y 30 días naturales. Los grupos son acumulativos y no deben sumarse. El porcentaje usa los ingresos con fecha válida y se indica cuántos no pueden calcularse. Los casos con fecha ausente, inválida o futura se excluyen del cálculo."
       ],
       [
         "Planificación de salidas",
-        "Se muestran por separado Previsión de alta y Posible salida de UI, con sus listas de casos. Un paciente puede tener ambas marcas. No sumes ambos valores como si siempre fueran personas diferentes. Las listas permiten acceder a las fichas activas."
+        "Previsión de alta y Posible salida de UI tienen listas separadas. Un paciente puede tener ambas marcas. Son previsiones: no liberan la cama ni registran un traslado."
       ],
       [
-        "Traslados actuales",
-        "El panel contiene cuatro cifras: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado y Denegados. Cada caso con traslado registrado se clasifica en la situación que le corresponde. Los aceptados sin gestionar están en Pendientes de gestión; los ya gestionados, en Pendientes de traslado."
+        "Traslados y demoras",
+        "Pendientes de valoración, de gestión, de traslado y Denegados son grupos distintos. La demora muestra medianas de días naturales desde solicitud, aceptación y gestión del ciclo vigente, solo en casos aún pendientes. Incluye casos con más de 2 días y fechas calculables sobre casos que han alcanzado cada hito. Las fechas ausentes o inválidas no se cuentan como cero."
       ],
       [
-        "Listas y demoras",
-        "Traslados pendientes muestra las solicitudes abiertas y sus demoras. Traslados denegados se presenta aparte. Estas listas reflejan la solicitud vigente; un rechazo no se añade a la cifra de pendientes."
+        "Ajustar los criterios",
+        "Abre Criterios de estancia y demora, cambia los tres umbrales crecientes de estancia y el de demora, y pulsa Aplicar criterios. Se conservan en este navegador y pasan al PDF. Restablecer recupera 7, 14, 30 y 2 días."
       ],
       [
-        "Actualizar los datos",
-        "Usa Actualizar para renovar la información si el panel lleva tiempo abierto. Si aparece un error o una consulta incompleta, resuélvelo antes de utilizar las cifras. Los datos se refieren al registro introducido y pueden requerir conciliación con las fuentes asistenciales oficiales."
-      ],
-      [
-        "Imprimir y descargar las estadísticas",
-        "Imprimir y Descargar PDF actúan desde la barra, sin otra ventana de la aplicación ni abandonar la sesión. El A4 incluye los gráficos circulares, tablas e histórico, cabecera azul e icono, y pie azul con retrato y autor a la izquierda, número de página centrado y datos de la aplicación a la derecha."
-      ],
-      [
-        "Cabecera del documento",
-        "El PDF y la impresión muestran arriba a la derecha el período seleccionado y, debajo, Generado: fecha, HH:MM. La hora se muestra en formato de 24 horas, sin etiqueta de zona horaria."
+        "Documentos y actualización",
+        "Actualizar renueva el registro. Imprimir y Descargar PDF incluyen indicadores, gráficos y tablas en A4 con el mismo diseño. Arriba a la derecha figuran el período y, debajo, Generado: fecha, HH:MM, sin etiqueta horaria. El pie conserva autor, número de página y aplicación."
       ]
     ],
     "note": "Los filtros de ubicación, cargo o Mis camas del mapa no limitan las estadísticas generales del servicio."
@@ -546,7 +546,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.5.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.6.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

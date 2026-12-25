@@ -58,7 +58,7 @@ function distributionCharts(charts) {
 export function reportDefinition(selection, census, cases = [], demo = false, icon = null, brand = {}) {
   const report = selection.kind === 'summary' ? makeSummaryReport(cases)
     : selection.kind === 'activity' ? makeActivityReport(census)
-      : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics)
+      : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics, undefined, selection.indicators)
         : null;
   if (!report) throw new Error('Tipo de documento no válido.');
   const isStatistics = report.kind === 'statistics';
@@ -93,14 +93,19 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
         r.diagnosis + '\n' + [r.detail, r.actor].filter(Boolean).join(' · ')]), [96, 65, '*'])));
   } else {
     const h = report.history;
+    const indicatorSection = (group,widths) => section(group.title,table(group.headers,group.rows,widths),
+      {text:group.note,fontSize:8,color:'#60758a',margin:[0,2,0,4]});
     content.push(section('Censo actual del servicio', metrics(report.census),
       { text: 'El censo actual no depende del periodo seleccionado. Camas disponibles en el mapa: ' + report.bedCount, fontSize: 8.5 }),
+      indicatorSection(report.indicators.occupancy, ['*',100,50,70]),
       distributionCharts(report.distributions),
+      indicatorSection(report.indicators.prolonged, ['*',90,110]),
       section('Distribución actual por área', bars(report.activeZones)),
       section('Planificación de salidas', metrics(report.planning)),
       section('Previsión de alta', patients(report.forecast)),
       section('Posible salida de la Unidad de Ictus', patients(report.exitUnit)),
       section('Situación actual de traslados', bars(report.currentTransfer)),
+      indicatorSection(report.indicators.delays, ['*',70,85,110]),
       section('Traslados pendientes', patients(report.currentPending)),
       section('Solicitudes denegadas', patients(report.currentDenied)),
       { text: 'Actividad del periodo seleccionado', style: 'title', pageBreak: 'before' },
@@ -139,7 +144,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
             {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
         {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
         {stack:[{text:'Ictus GPS · Pase de Planta',fontSize:8,color:'#c7d7e8'},
-          {text:'Versión '+(brand.version || '0.2.5'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
+          {text:'Versión '+(brand.version || '0.2.6'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
       ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
     pageBreakBefore: sectionPageBreak,

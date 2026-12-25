@@ -46,7 +46,7 @@ def chrome(c,doc):
   c.setFont('Bold',49);c.drawString(48,H-158,'Pase de Planta')
   c.setFont('Bold',15);c.drawString(50,H-197,'Registro colaborativo de Neurología')
   c.setFont('Body',12);c.drawString(50,H-221,'Hospital Regional Universitario de Málaga')
-  c.setFont('Body',10);c.drawString(50,H-249,'Versión 0.2.5 · No introducir datos identificativos de pacientes')
+  c.setFont('Body',10);c.drawString(50,H-249,'Versión 0.2.6 · No introducir datos identificativos de pacientes')
   c.setFont('Bold',20);c.drawCentredString(W/2,100,'Rafael Bustamante Toledo')
   c.setFont('Body',13);c.drawCentredString(W/2,74,'Neurólogo vascular · Ictus GPS')
   # Searchable text layer for the illustrated cover.
@@ -60,13 +60,13 @@ def chrome(c,doc):
  c.saveState();c.setFillColor(NAVY);c.rect(0,H-59,W,59,fill=1,stroke=0);bed(c,M,H-44,26)
  c.setFillColor(colors.white);c.setFont('Bold',11);c.drawString(M+39,H-25,'Pase de Planta')
  c.setFont('Body',8.4);c.drawString(M+39,H-41,'Neurología · Registro colaborativo')
- c.setFont('Body',8.4);c.drawRightString(W-M,H-34,'MANUAL DE USO · 0.2.5')
+ c.setFont('Body',8.4);c.drawRightString(W-M,H-34,'MANUAL DE USO · 0.2.6')
  c.setFillColor(colors.HexColor('#122f53'));c.rect(0,0,W,58,fill=1,stroke=0)
  c.drawImage(str(ROOT/'../public/resources/rafael.jpg'),22,15,width=28,height=28,mask='auto')
  c.setFillColor(colors.white);c.setFont('Bold',8.2);c.drawString(58,35,'Rafael Bustamante Toledo')
  c.setFillColor(colors.HexColor('#bed0e5'));c.setFont('Body',6.8);c.drawString(58,23,'Neurólogo vascular · Desarrollador de apps médicas')
  c.setFillColor(colors.white);c.setFont('Body',8);c.drawCentredString(W/2,28,f'{doc.page} / {TOTAL}')
- c.setFillColor(colors.HexColor('#c7d7e8'));c.setFont('Body',8);c.drawRightString(W-22,35,'Ictus GPS · Pase de Planta');c.drawRightString(W-22,23,'Versión 0.2.5')
+ c.setFillColor(colors.HexColor('#c7d7e8'));c.setFont('Body',8);c.drawRightString(W-22,35,'Ictus GPS · Pase de Planta');c.drawRightString(W-22,23,'Versión 0.2.6')
  c.linkURL('https://rafaelbustamante.com',(22,12,270,46),relative=0,thickness=0)
  if doc.page>2:c.linkRect('', 'contents', (W/2-20,20,W/2+20,40),relative=0,thickness=0)
  c.restoreState()
@@ -75,11 +75,11 @@ class Doc(BaseDocTemplate):
   if isinstance(f,Paragraph) and hasattr(f,'bookmark'):
    key=f.bookmark;self.canv.bookmarkPage(key);self.canv.addOutlineEntry(f.getPlainText(),key,0)
    if key!='contents':self.notify('TOCEntry',(0,f.getPlainText(),self.page,key))
-doc=Doc(str(OUT),pagesize=A4,leftMargin=M,rightMargin=M,topMargin=82,bottomMargin=65,title='Manual de uso · Pase de Planta colaborativa',author='Rafael Bustamante Toledo',subject='Versión 0.2.5 · Neurología · Hospital Regional Universitario de Málaga')
+doc=Doc(str(OUT),pagesize=A4,leftMargin=M,rightMargin=M,topMargin=82,bottomMargin=65,title='Manual de uso · Pase de Planta colaborativa',author='Rafael Bustamante Toledo',subject='Versión 0.2.6 · Neurología · Hospital Regional Universitario de Málaga')
 doc.addPageTemplates(PageTemplate(id='main',frames=[Frame(M,65,CW,H-147,id='body',leftPadding=0,rightPadding=0,topPadding=0,bottomPadding=0)],onPage=chrome))
 story=[Spacer(1,1),PageBreak()]
-h=p('Índice navegable','h1');h.bookmark='contents';story.extend([h,p('Pulsa un capítulo o su número de página. Los marcadores del visor PDF permiten la misma navegación.','intro'),p('Pase de Planta 0.2.5 · Manual de uso · Actualizado el 25 de diciembre de 2026')])
-toc=TableOfContents();toc.levelStyles=[ParagraphStyle('TOC',fontName='Body',fontSize=9.7,leading=14,textColor=NAVY,spaceBefore=3,leftIndent=0,rightIndent=24)];toc.dotsMinLevel=0;story.extend([toc,Spacer(1,24),p('Cómo utilizar este manual','h2'),p('Los capítulos describen los controles de la versión 0.2.5. Consulta la guía rápida del último capítulo durante el pase y utiliza los enlaces del pie para volver a este índice.')])
+h=p('Índice navegable','h1');h.bookmark='contents';story.extend([h,p('Pulsa un capítulo o su número de página. Los marcadores del visor PDF permiten la misma navegación.','intro'),p('Pase de Planta 0.2.6 · Manual de uso · Actualizado el 25 de diciembre de 2026')])
+toc=TableOfContents();toc.levelStyles=[ParagraphStyle('TOC',fontName='Body',fontSize=9.7,leading=14,textColor=NAVY,spaceBefore=3,leftIndent=0,rightIndent=24)];toc.dotsMinLevel=0;story.extend([toc,Spacer(1,24),p('Cómo utilizar este manual','h2'),p('Los capítulos describen los controles de la versión 0.2.6. Consulta la guía rápida del último capítulo durante el pase y utiliza los enlaces del pie para volver a este índice.')])
 for i,ch in enumerate(chapters,1):
  story.append(PageBreak());h=p(f'{i:02d} · {ch["title"]}','h1');h.bookmark=f'ch{i}';story.extend([h,p(ch['intro'],'intro')])
  if ch.get('table'):

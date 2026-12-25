@@ -9,17 +9,18 @@ import * as reportModel from '../src/report-model.js';
 import * as privacy from '../src/privacy.js';
 import { createPageNavigation } from '../src/navigation.js';
 import * as pieCharts from '../src/pie-charts.js';
+import * as operationalStatistics from '../src/operational-statistics.js';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
 test('standalone UI: synthetic map, notes, reports, statistics, manual and logout', async () => {
   const dom = new JSDOM('<div id="app"></div>', { url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only', pretendToBeVisual: true });
-  const ctx=dom.getInternalVMContext(), outputs=[];
+  const ctx=dom.getInternalVMContext(), outputs=[], reportSelections=[];
   Object.defineProperty(dom.window,'crypto',{value:globalThis.crypto});
   Object.defineProperty(dom.window.navigator,'clipboard',{value:{writeText:async text=>outputs.push(['copy',text])}});
   dom.window.HTMLElement.prototype.scrollIntoView=function(){};
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
-  Object.assign(ctx,model,statistics,reportModel,privacy,pieCharts,{
+  Object.assign(ctx,model,statistics,reportModel,privacy,pieCharts,operationalStatistics,{
     createPageNavigation,
     appVersion:'0.1.0',configured:false,config:{},TextEncoder,structuredClone,
     api:{get:async()=>{throw new Error('Demo must not query server');}},
@@ -28,7 +29,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
     downloadPdfFile:(blob,filename)=>outputs.push(['download',filename]),
     printPdfFile:async()=>outputs.push(['print']),
     decodePdfFile:()=>{},sharePdfForPrinting:async()=> 'handed-off',loadManualPdf:async()=>new Blob(['%PDF-test']),
-    generateReportPdf:async selection=>({blob:new Blob(['%PDF-test']),filename:selection.kind+'.pdf'}),
+    generateReportPdf:async selection=>{reportSelections.push(structuredClone(selection));return {blob:new Blob(['%PDF-test']),filename:selection.kind+'.pdf'};},
   });
   const src=(await readFile('src/pilot.js','utf8')).replace(/^import[\s\S]*?;\n/gm,'');
   vm.runInContext(src,ctx);await turn();
@@ -56,9 +57,25 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#stats-content').querySelectorAll('figure.stat-pie svg[role="img"]').length,2);
   assert.match($('[data-chart="cargo"]').textContent,/Neurología General/);
   assert.match($('[data-chart="location"]').textContent,/Ectópicos y Urgencias/);
+  assert.ok($('[data-indicator="occupancy"]').textContent.includes('Total de áreas propias'));
+  assert.ok($('[data-indicator="prolonged"]').textContent.includes('Más de 30 días'));
+  assert.ok($('[data-indicator="delays"]').textContent.includes('Casos > 2 d'));
+  $('#indicator-settings [name="stay1"]').value='7';
+  $('#indicator-settings').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+  assert.match($('#indicator-error').textContent,/crecientes/);
+  [5,10,20].forEach((n,i)=>{$('#indicator-settings [name="stay'+i+'"]').value=n;});
+  $('#indicator-settings [name="delay"]').value='4';
+  $('#indicator-settings').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+  assert.ok($('[data-indicator="prolonged"]').textContent.includes('Más de 20 días'));
+  assert.ok($('[data-indicator="delays"]').textContent.includes('Casos > 4 d'));
+  assert.deepEqual(JSON.parse(dom.window.localStorage.getItem('pase-statistics-indicators-v1')),{stayThresholds:[5,10,20],delayThreshold:4});
+  await turn();await turn();
   assert.equal($('#stats-download').disabled,false);
   assert.equal($('.registry-notice'),null);assert.equal($('.privacy-banner'),null);
   $('#stats-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'statistics.pdf');
+  assert.deepEqual(reportSelections.at(-1).indicators,{stayThresholds:[5,10,20],delayThreshold:4});
+  $('#indicator-defaults').click();
+  assert.ok($('[data-indicator="prolonged"]').textContent.includes('Más de 30 días'));
   const returned = new Promise(resolve => dom.window.addEventListener('popstate',resolve,{once:true}));
   $('#stats-back').click();await returned;assert.ok($('#map'));
   $('#activity24').click();await turn();await turn();

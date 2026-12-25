@@ -4,6 +4,7 @@ import {
 } from './model.js';
 import { calculateStatistics, transferMetrics } from './statistics.js';
 import { censusDistributions } from './pie-charts.js';
+import { currentIndicators, indicatorTables } from './operational-statistics.js';
 
 export const reportDay = value => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -108,7 +109,7 @@ export function validateStatisticsSnapshot(value, activeCount, today = date()) {
   return statisticsSnapshot(n, n.start, n.end, n.archiveCount);
 }
 
-export function makeStatisticsReport(census, history, generatedAt = new Date().toISOString()) {
+export function makeStatisticsReport(census, history, generatedAt = new Date().toISOString(), settings) {
   const current = calculateStatistics(Object.values(census.cases), [], '', history.end, reportDay(generatedAt));
   const days = value => value === null ? 'No disponible' :
     value.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' días';
@@ -125,6 +126,7 @@ export function makeStatisticsReport(census, history, generatedAt = new Date().t
     bedCount: allBeds(census).length,
     activeZones: current.activeZones,
     distributions: censusDistributions(current),
+    indicators: indicatorTables(currentIndicators(census,reportDay(generatedAt),settings)),
     planning: [['Previsión de alta', current.forecast.length], ['Posible salida de UI', current.exitUnit.length]],
     forecast: patients(current.forecast), exitUnit: patients(current.exitUnit),
     currentTransfer: current.currentTransfer,
