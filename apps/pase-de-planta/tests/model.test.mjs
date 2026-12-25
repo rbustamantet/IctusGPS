@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { base, change, date, demoData, evolutionTime, zone, recentActivity } from '../src/model.js';
+import { calculateStatistics, statsArchiveRow } from '../src/statistics.js';
+import { statisticsSnapshot, makeSummaryReport } from '../src/report-model.js';
+import { reportDefinition } from '../src/pdf-definition.js';
+
+const newCase = () => ({ diagnosis: 'caso ficticio de prueba', admission: date(), sex: 'Mujer', age: 61, history: 'Ejemplo inventado.', focus: 'Prueba pendiente.', observations: 'NO_INCLUIR_EN_PDF' });
+const admit = () => change(base(), { action: 'admit', bed: 'B4UI1', case: newCase() }, 'Prueba').next;
+test('Madrid HH:MM and historical unknown times', () => {
+  assert.equal(evolutionTime({ at: '2026-12-24T23:05:00Z' }), '00:05');
+  assert.equal(evolutionTime({ at: '2026-07-01T22:04:00Z' }), '00:04');
+  assert.equal(evolutionTime({}), null);
+});
+test('case edit, uppercase diagnosis and immutable admission', () => {
+  let s = admit(); const id = s.cases.B4UI1.id;
+  assert.equal(s.cases.B4UI1.diagnosis, 'CASO FICTICIO DE PRUEBA');
+  assert.throws(() => change(s, { action: 'edit', bed: 'B4UI1', caseId: id, case: { ...newCase(), admission: '2020-01-01' } }, 'Otro'), /fecha inicial/);
+  s = change(s, { action: 'edit', bed: 'B4UI1', caseId: id, case: { ...newCase(), diagnosis: 'cambio de prueba', vigilance: true } }, 'Otro').next;
+  assert.equal(s.cases.B4UI1.admission, date());
+  assert.equal(s.cases.B4UI1.vigilance, true);
+  assert.equal(s.revision, 2);
+});
+test('notes, planning, transfers, move and discharge remain one ordered workflow', () => {
+  let s = admit(); const id = s.cases.B4UI1.id;
+  s = change(s, { action: 'evolve', bed: 'B4UI1', caseId: id, date: date(), text: 'Evolución ficticia', dischargeForecast: true }, 'Otro').next;
+  assert.match(evolutionTime(s.cases.B4UI1.evolutions[0]), /^\d{2}:\d{2}$/);
+  assert.equal(s.cases.B4UI1.dischargeForecast, true);
+  for (const stage of ['assessment', 'accepted', 'managed'])
+    s = change(s, { action: 'transfer', bed: 'B4UI1', caseId: id, stage, destinationCode: 'other', destinationOther: 'Centro ficticio' }, 'Prueba').next;
+  assert.equal(s.cases.B4UI1.transferEvents.length, 3);
+  assert.equal(calculateStatistics(Object.values(s.cases), [], '', date()).currentTransfer[2].count, 1);
+  s = change(s, { action: 'move', bed: 'B4UI1', caseId: id, target: 'UCRI1', createTarget: true }, 'Prueba').next;
+  assert.equal(zone('UCRI1'), 'ucri');
+  assert.equal(s.cases.UCRI1.id, id);
+  const result = change(s, { action: 'discharge', bed: 'UCRI1', caseId: id }, 'Prueba');
+  assert.equal(result.archive.id, id);
+  assert.equal(Object.keys(result.next.cases).length, 0);
+  assert.ok(recentActivity(result.next).some(r => r.type === 'discharge'));
+});
+test('rejects stale case IDs, identifiers and occupied targets without changing input', () => {
+  const s = admit(), original = JSON.stringify(s), id = s.cases.B4UI1.id;
+  assert.throws(() => change(s, { action: 'discharge', bed: 'B4UI1', caseId: 'stale' }, 'Prueba'));
+  assert.throws(() => change(s, { action: 'evolve', bed: 'B4UI1', caseId: id, text: 'Correo: paciente@example.org' }, 'Prueba'));
+  assert.throws(() => change(s, { action: 'admit', bed: 'B4UI1', case: newCase() }, 'Prueba'));
+  assert.equal(JSON.stringify(s), original);
+});
+test('full synthetic demonstration supports all three document models and statistics', () => {
+  const { s, archive } = demoData(), active = Object.values(s.cases);
+  const report = makeSummaryReport(active);
+  assert.equal(JSON.stringify(report).includes('NO_INCLUIR_EN_PDF'), false);
+  const x = calculateStatistics(active, archive.map(statsArchiveRow), '', date());
+  const history = statisticsSnapshot(x, '', date(), archive.length);
+  for (const selection of [{ kind: 'summary' }, { kind: 'activity' }, { kind: 'statistics', statistics: history }]) {
+    const doc = reportDefinition(selection, s, active, true);
+    assert.equal(doc.pageSize, 'A4');
+    assert.ok(doc.content.length > 3);
+    assert.equal(doc.footer(1, 2).stack[1].columns[1].text, '1 / 2');
+  }
+});
+test('Edge and frontend use identical domain validation; no AppDeploy backend dependency remains', async () => {
+  for (const n of ['model.js','statistics.js','privacy.js'])
+    assert.equal(await readFile('src/'+n,'utf8'), await readFile('supabase/functions/pase-de-planta/'+n,'utf8'));
+  assert.ok(!(await readFile('src/pilot.js','utf8')).includes('@appdeploy'));
+});

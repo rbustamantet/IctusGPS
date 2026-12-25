@@ -1,0 +1,621 @@
+[
+  {
+    "title": "Finalidad y confidencialidad",
+    "intro": "Una herramienta compartida para organizar el pase de visita y mantener una visión operativa de la hospitalización de Neurología.",
+    "sections": [
+      [
+        "Qué permite hacer",
+        "El registro reúne el mapa de camas, las fichas, las evoluciones, los pendientes, los traslados y las previsiones de salida. Permite consultar el censo del servicio y la actividad registrada, con una selección personal de camas para cada profesional."
+      ],
+      [
+        "Qué información puede introducirse",
+        "En esta versión de pruebas utiliza exclusivamente casos ficticios. No introduzcas datos de pacientes reales, aunque no figuren sus nombres. Tampoco copies registros de la aplicación original. El registro compartido de Pase de Planta es independiente y empieza vacío."
+      ],
+      [
+        "La cama no garantiza el anonimato",
+        "Eliminar el nombre no basta para anonimizar una ficha. La ubicación, la edad, las fechas y una circunstancia excepcional pueden facilitar la identificación. Introduce solo el contenido necesario y autorizado para la finalidad del registro."
+      ],
+      [
+        "Aviso de entrada",
+        "Después de identificarte y comprobarse tu autorización, debes marcar la aceptación y pulsar Aceptar y acceder. Sin esa confirmación no se abre el registro. No aceptar y salir cierra el acceso. La aceptación se conserva al recargar la misma pestaña y se vuelve a pedir después de cerrar sesión y entrar."
+      ],
+      [
+        "Alcance de la versión",
+        "Pase de Planta 0.1.0 es una copia independiente para pruebas, con interfaz publicada en GitHub Pages y registro compartido mediante Supabase. Se conserva la aplicación original. La demostración local no comparte datos entre dispositivos y se elimina al salir de la prueba."
+      ]
+    ],
+    "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
+  },
+  {
+    "title": "Acceso, sesión y permisos",
+    "intro": "Cada profesional utiliza su propia cuenta y accede según la autorización del equipo.",
+    "sections": [
+      [
+        "Primer acceso",
+        "Abre la dirección de Pase de Planta. Si ya tienes cuenta, escribe tu correo autorizado y tu contraseña y pulsa Entrar. Para el primer acceso pulsa Crear mi cuenta, introduce tu nombre profesional, correo y una contraseña de al menos 12 caracteres. Confirma la cuenta desde el correo recibido y vuelve a entrar. No es necesario Gmail. Crear una cuenta no concede autorización: el responsable debe haber añadido tu correo al equipo."
+      ],
+      [
+        "Cuenta sin autorización",
+        "Si aparece Cuenta sin autorización, solicita que el responsable autorice exactamente el correo de tu cuenta desde Equipo. Cada profesional mantiene su propia contraseña. No se comparte una contraseña común. Google solo aparece si se ha configurado expresamente como proveedor de acceso."
+      ],
+      [
+        "Aceptación por sesión",
+        "Lee la pantalla de confidencialidad, marca la casilla y pulsa Aceptar y acceder. La aceptación queda vinculada al usuario, a la sesión de la pestaña y a la versión del aviso. Si no puede confirmarse, el registro permanece bloqueado y aparece un mensaje para reintentarlo."
+      ],
+      [
+        "Cerrar el acceso",
+        "Usa Cerrar sesión cuando termines, especialmente en equipos compartidos. Al salir se vacían los datos de la vista y se elimina la aceptación local de la sesión. Al volver a entrar se solicita nuevamente. Cerrar solo el manual o una ficha no equivale a cerrar sesión."
+      ],
+      [
+        "Contraseña olvidada",
+        "Escribe tu correo y pulsa He olvidado la contraseña. Si existe la cuenta, recibirás un enlace para establecer una nueva contraseña. El enlace debe usarse en el mismo navegador que inició el proceso. Después podrás acceder con la nueva contraseña sin consultar el correo cada vez."
+      ]
+    ],
+    "table": {
+      "headers": [
+        "Perfil",
+        "Funciones visibles"
+      ],
+      "rows": [
+        [
+          "Profesional (staff)",
+          "Mapa, fichas, evoluciones, traslados, altas, archivo y estadísticas."
+        ],
+        [
+          "Administrador (admin)",
+          "Funciones asistenciales y gestión del equipo."
+        ],
+        [
+          "Propietario (owner)",
+          "Funciones anteriores y administración o limpieza del registro."
+        ],
+        [
+          "Demostración",
+          "Ejemplos ficticios locales, sin modificar el registro compartido."
+        ]
+      ]
+    },
+    "note": "No compartas contraseñas. La dirección pública de la aplicación no concede acceso a los registros."
+  },
+  {
+    "title": "Mapa de camas y tarjetas",
+    "intro": "El mapa distingue la ubicación del paciente y su cargo asistencial. Son dos datos diferentes.",
+    "sections": [
+      [
+        "Organización del mapa",
+        "Las zonas se presentan en este orden: Unidad de Ictus, Planta de Neurología, unidades intermedias y recuperación, ectópicos del pabellón B, ectópicos del pabellón A y Área de Urgencias. Dentro de cada zona las camas se ordenan por su código, con orden numérico."
+      ],
+      [
+        "Unidades intermedias",
+        "UCRI, UCA y URPA tienen apartados propios dentro del bloque Ectópicos · Unidades intermedias y recuperación. No se agrupan como Urgencias. UCRI corresponde a Cuidados Respiratorios Intermedios; UCA, a Cuidados Críticos de Anestesia; URPA, a Recuperación Postanestésica."
+      ],
+      [
+        "Contenido de una tarjeta ocupada",
+        "Muestra el código de cama, el cargo Ictus o Neurología General, sexo y edad si constan, días de estancia y diagnóstico principal en mayúsculas. Bajo el diagnóstico aparecen los avisos activos. Pulsa la tarjeta para abrir la ficha; los botones Resumen y Alta tienen funciones independientes."
+      ],
+      [
+        "Cama vacía y selección personal",
+        "Una cama sin ficha aparece como Sin caso cargado y permite Añadir paciente. Esto refleja el registro de la aplicación y debe contrastarse con la situación asistencial real. Una marca de selección identifica las camas elegidas para tu pase."
+      ],
+      [
+        "Contadores del mapa",
+        "Unidad de Ictus cuenta las fichas situadas allí. Ictus en planta cuenta los casos de cargo Ictus fuera de esa unidad, incluidos otros emplazamientos. Neurología General cuenta ese cargo en cualquier ubicación. Ectópicos y Urgencias agrupa ubicaciones fuera de UI y planta de Neurología."
+      ]
+    ],
+    "note": "Los cuatro contadores superiores describen conjuntos que pueden solaparse. No deben sumarse para calcular el total de pacientes."
+  },
+  {
+    "title": "Filtros y selección de mis camas",
+    "intro": "Personaliza el pase sin cambiar la ubicación, la ficha ni la selección de otros profesionales.",
+    "sections": [
+      [
+        "Todo el servicio y Mis camas",
+        "Todo el servicio permite recorrer el mapa general. Mis camas limita el mapa a la selección de tu cuenta. Si una cama esperada no aparece, comprueba primero el modo y los filtros activos."
+      ],
+      [
+        "Elegir camas",
+        "Pulsa Elegir camas, marca los códigos que quieres seguir y guarda la selección. La aplicación pasa a Mis camas. Esta preferencia pertenece a tu cuenta y no modifica las de los demás. Puedes volver a Todo el servicio en cualquier momento."
+      ],
+      [
+        "Ubicación y cargo",
+        "Ubicación permite elegir una zona concreta, incluidas UCRI, UCA y URPA por separado. Cargo permite Todos los cargos, Ictus o Neurología General. La ubicación física y la responsabilidad asistencial no son equivalentes: un caso con cargo Ictus puede estar fuera de la Unidad de Ictus."
+      ],
+      [
+        "Ocultar vacías",
+        "Activa la casilla para mostrar solo camas con ficha. Desactívala cuando necesites localizar una cama libre, admitir un caso o comprobar el mapa disponible. La ausencia de una cama en la vista filtrada no significa que se haya eliminado."
+      ],
+      [
+        "Qué cambia con los filtros",
+        "Los filtros se combinan y afectan al mapa visible. Los rótulos de ocupación de cada sección reflejan las camas mostradas. Los contadores generales superiores describen todo el registro. Novedades 24 h y Estadísticas ofrecen su propia visión global, independientemente de los filtros del mapa."
+      ],
+      [
+        "Resumen de todos",
+        "El botón reúne todos los casos activos del servicio, aunque el mapa esté filtrado o en Mis camas. Antes de copiarlo, comprueba que necesitas un resumen global. Para un solo paciente utiliza Resumen en su tarjeta."
+      ]
+    ],
+    "note": "Si el mapa indica que no hay camas visibles, restablece Todas las áreas, Todos los cargos y Todo el servicio antes de buscar un problema del registro."
+  },
+  {
+    "title": "Ingresar y editar una ficha",
+    "intro": "Cada ingreso ocupa una cama y conserva su identidad al actualizarse o moverse dentro del registro.",
+    "sections": [
+      [
+        "Crear un ingreso",
+        "Abre una cama sin caso cargado. Completa los datos disponibles y pulsa Guardar ficha. El diagnóstico y la fecha de ingreso son obligatorios; revisa la fecha antes de guardar. La edad puede quedar sin indicar y el sexo admite No indicado. La cama debe seguir libre cuando se confirme la operación."
+      ],
+      [
+        "Diagnóstico y cargo",
+        "Escribe un diagnóstico principal breve; la aplicación lo convierte a mayúsculas aunque lo introduzcas en minúsculas. El campo admite hasta 180 caracteres. Elige el cargo correcto. En la Unidad de Ictus se establece Ictus y el selector permanece desactivado."
+      ],
+      [
+        "Historia clínica",
+        "Recoge de forma sintética los antecedentes relevantes, el motivo de ingreso, los hallazgos, las pruebas y la orientación diagnóstica que sea necesario conservar. El programa guarda el texto que escribes; no lo interpreta ni completa datos ausentes."
+      ],
+      [
+        "Situación y cuestiones pendientes",
+        "Mantén aquí la situación operativa actual: pruebas pendientes, decisiones previstas y tareas concretas. Evita dejar instrucciones desactualizadas después de que se resuelvan. Las Observaciones son un campo adicional que no aparece en los resúmenes copiados; también debe estar anonimizado."
+      ],
+      [
+        "Editar una ficha existente",
+        "Abre la tarjeta y pulsa Editar ficha. Puedes actualizar el diagnóstico y los textos y, cuando corresponda, el cargo. La fecha de ingreso se muestra como solo lectura en la edición habitual. Aquí también se modifican la vigilancia y las previsiones de salida. Guarda para aplicar o cancela para conservar el estado anterior."
+      ],
+      [
+        "Comprobar el resultado",
+        "Al guardar, revisa la tarjeta y vuelve a abrir la ficha si es necesario. Si se rechaza un posible identificador o hay un conflicto de actualización, corrige el contenido o actualiza el mapa antes de reintentar."
+      ]
+    ],
+    "note": "No crees un segundo ingreso para reflejar un simple cambio interno de cama: utiliza Mover de cama."
+  },
+  {
+    "title": "Evoluciones y pendientes",
+    "intro": "Añade notas fechadas sin reemplazar la historia ni las evoluciones anteriores.",
+    "sections": [
+      [
+        "Registrar una evolución",
+        "Abre la ficha y pulsa + Evolución. Comprueba la fecha y escribe los cambios, resultados y plan. Fecha y texto son obligatorios. Al guardar se registra automáticamente la hora, mostrada en formato de 24 horas (HH:MM), con la hora de Madrid."
+      ],
+      [
+        "Fecha, hora y autoría",
+        "Cada nota muestra su fecha clínica, la hora de registro y el profesional. En notas antiguas se utiliza el instante guardado; si falta, aparece Hora no registrada. No se asignan horas supuestas."
+      ],
+      [
+        "Copiar una sola evolución",
+        "Pulsa el pequeño icono situado arriba a la derecha de la nota. Copia únicamente su texto. Al completarse la copia, el botón invierte sus colores durante 5 segundos. Si falla, se muestra un aviso y puedes seleccionar el texto para copiarlo manualmente."
+      ],
+      [
+        "Avisos en el mismo formulario",
+        "En Nueva evolución puedes cambiar Vigilancia especial, Previsión de alta y, dentro de la Unidad de Ictus, Posible salida de Unidad de Ictus. Los avisos se guardan junto a la nota; cancelar no aplica cambios."
+      ],
+      [
+        "Fecha clínica y momento de registro",
+        "La fecha clínica es la que seleccionas. La hora indica cuándo se guardó la nota. Novedades 24 h utiliza el instante completo de registro: una nota con fecha clínica anterior puede aparecer entre las novedades de hoy."
+      ],
+      [
+        "Información de seguimiento",
+        "Añadir una evolución no reemplaza la historia, la situación ni los pendientes. Utiliza Editar ficha para actualizar esos campos. Si aparece un conflicto, actualiza y comprueba la última situación antes de repetir una operación."
+      ],
+      [
+        "Responsabilidad sobre el contenido",
+        "La aplicación no genera ni evalúa la evolución mediante IA. La persona que registra la nota debe comprobar exactitud, pertinencia y anonimización."
+      ]
+    ],
+    "note": "Una nota de evolución no sustituye el registro y la comunicación que correspondan en los sistemas oficiales del centro."
+  },
+  {
+    "title": "Vigilancia y previsiones de salida",
+    "intro": "Los avisos ayudan a preparar el pase. Se activan dentro de la edición de la ficha o de una nueva evolución.",
+    "table": {
+      "headers": [
+        "Aviso",
+        "Lectura y comportamiento"
+      ],
+      "rows": [
+        [
+          "Vigilancia especial",
+          "Borde ámbar y etiqueta naranja con triángulo. Mantiene el color del cargo asistencial."
+        ],
+        [
+          "Previsión de alta",
+          "Etiqueta con cara sonriente. Indica una previsión; no realiza un alta."
+        ],
+        [
+          "Posible salida de UI",
+          "Disponible para casos situados en la Unidad de Ictus. No ejecuta un cambio de cama."
+        ],
+        [
+          "Traslado",
+          "Muestra el estado registrado del circuito externo. Se gestiona desde Traslado."
+        ]
+      ]
+    },
+    "sections": [
+      [
+        "Activar o retirar un aviso",
+        "Abre Editar ficha o + Evolución, modifica la casilla y guarda el formulario. La tarjeta muestra solamente los avisos activos bajo el diagnóstico. En el frontal no hay interruptores de vigilancia o previsión, para evitar sobrecargarlo."
+      ],
+      [
+        "Fechas y cancelación",
+        "Los avisos guardados conservan su información de fecha cuando procede. Cancelar o cerrar un formulario sin guardar mantiene los valores anteriores. Retira una previsión cuando ya no corresponda."
+      ],
+      [
+        "Cambios de ubicación",
+        "La previsión de alta puede mantenerse al mover un caso a otra cama. La marca de posible salida de UI deja de ser aplicable y se retira al moverlo fuera de la Unidad de Ictus. Comprueba siempre los avisos después de un cambio de ubicación."
+      ],
+      [
+        "Uso en el pase",
+        "Valora la vigilancia con el contexto clínico y revísala de forma explícita. El aviso es una marca manual, no una escala de gravedad, una alarma automática ni una notificación enviada al equipo."
+      ]
+    ],
+    "note": "Marcar una previsión no libera la cama ni cambia el censo. Registra por separado el movimiento interno o el alta efectiva cuando se produzcan."
+  },
+  {
+    "title": "Añadir camas y mover pacientes",
+    "intro": "El cambio de cama conserva el caso, sus evoluciones y la fecha de ingreso.",
+    "sections": [
+      [
+        "Crear una cama adicional",
+        "Desde el mapa pulsa + Añadir cama e introduce el código. Se normaliza a mayúsculas, se eliminan espacios y se asigna la zona según el código. Utiliza ejemplos como UCRI1, UCA1 o URPA1 para esas unidades, o un código de pabellón como B333.B. Comprueba la clasificación antes de usarla."
+      ],
+      [
+        "Mover a una cama existente",
+        "Abre la ficha y pulsa Mover de cama. Selecciona una cama libre y confirma el movimiento. La cama de origen queda sin caso y la ficha pasa al destino. No es un nuevo ingreso ni un alta."
+      ],
+      [
+        "Crear el destino y mover a la vez",
+        "Dentro de Mover de cama, abre Crear una cama nueva. Introduce un código que no exista y pulsa Crear cama y mover paciente. Ambas acciones se realizan en la misma operación; un código no válido o ya existente impide el movimiento."
+      ],
+      [
+        "Qué debe conservarse",
+        "Después del cambio, revisa diagnóstico, historia, evoluciones, pendientes, vigilancia, previsión de alta y traslado externo. Estos datos pertenecen al caso. La marca de posible salida de UI se retira cuando el destino queda fuera de esa unidad."
+      ],
+      [
+        "Retirar una cama adicional",
+        "Una cama adicional vacía muestra Eliminar cama. Confirma la retirada solo si ya no debe figurar. No se puede eliminar una cama ocupada ni las camas fijas desde ese control. Eliminar una cama no es el procedimiento para dar de alta a un paciente."
+      ],
+      [
+        "Códigos reservados",
+        "Las camas fijas de la Unidad de Ictus y de planta se definen en la configuración. Algunos códigos retirados no se admiten. Si un código se rechaza, revisa el mensaje en lugar de crear una variante que pueda confundirse con otra cama."
+      ]
+    ],
+    "note": "Mover de cama describe un cambio dentro del mapa. Traslado gestiona la solicitud a otro centro o servicio; son circuitos independientes."
+  },
+  {
+    "title": "Traslados a otros destinos",
+    "intro": "Registra el destino y los hitos reales de la solicitud para que el equipo comparta la misma situación.",
+    "table": {
+      "headers": [
+        "Situación",
+        "Significado operativo"
+      ],
+      "rows": [
+        [
+          "Pendiente de valoración",
+          "Solicitud que espera valoración del destino."
+        ],
+        [
+          "Pendiente de gestión",
+          "El destino ha aceptado; queda pendiente la gestión."
+        ],
+        [
+          "Pendiente de traslado",
+          "El traslado está aceptado y gestionado; falta realizarlo."
+        ],
+        [
+          "Traslado denegado",
+          "El centro o servicio ha rechazado la solicitud. No se cuenta como pendiente."
+        ]
+      ]
+    },
+    "sections": [
+      [
+        "Abrir y registrar",
+        "En la ficha pulsa Traslado. Selecciona el destino de la lista o elige Otros y especifica hospital, unidad o centro. Registra el hito que corresponda. Cada hito se guarda con la fecha del día que indica el formulario; no se introduce una fecha retrospectiva en esta pantalla."
+      ],
+      [
+        "Destinos y cambios",
+        "La lista incluye Rehabilitación, las opciones del Clínico, Axarquía, Antequera, Costa del Sol y Serranía, entre otras. En una solicitud ya registrada puedes usar Guardar cambio de destino. El cambio conserva los hitos registrados y añade su propio evento al historial."
+      ],
+      [
+        "Denegación e historial",
+        "Usa Traslado denegado y confirma cuando se produzca un rechazo. Despliega Historial de traslado para consultar fechas, destinos y autoría. No interpretes la ausencia de fecha de un hito antiguo como una fecha conocida."
+      ],
+      [
+        "Consultar las demoras",
+        "La ficha y las listas de estadísticas muestran las demoras de los hitos de la solicitud vigente. No se recargan las tarjetas del mapa con esos días. Una denegación no genera una demora pendiente. Pendientes de traslado abre el listado de solicitudes aún pendientes."
+      ]
+    ],
+    "note": "Los hitos no contactan con el centro de destino ni solicitan transporte. Registrar Pendiente de traslado tampoco libera la cama: el alta se confirma por separado."
+  },
+  {
+    "title": "Alta efectiva y archivo",
+    "intro": "El alta libera la cama y conserva la ficha en el archivo del servicio.",
+    "sections": [
+      [
+        "Dar de alta",
+        "En la tarjeta ocupada pulsa Alta. Revisa la cama y el diagnóstico que aparecen en la confirmación. Pulsa Confirmar alta cuando corresponda a la salida efectiva. Cancelar mantiene el caso ingresado."
+      ],
+      [
+        "Resultado de la operación",
+        "La cama queda libre en el mapa y la ficha completa se conserva archivada. El alta se registra con su momento de ejecución. Las estadísticas pueden seguir contabilizando el ingreso, el alta, la estancia y los hitos de traslado del caso."
+      ],
+      [
+        "Consultar el archivo",
+        "Pulsa Archivo en la barra del mapa. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
+      ],
+      [
+        "Qué ofrece esta versión",
+        "El archivo es una consulta de los casos dados de alta. La interfaz no presenta una opción para reabrir o deshacer un alta ni para editar una ficha archivada. Si se comete un error, comunícalo a la persona responsable y revisa la situación antes de crear otro ingreso."
+      ],
+      [
+        "Evitar confusiones",
+        "Previsión de alta es una marca de planificación. Posible salida de UI indica una previsión de cambio de nivel o ubicación. Un traslado externo pendiente es un circuito de gestión. Solo Confirmar alta realiza la salida efectiva del registro."
+      ],
+      [
+        "Conservación",
+        "Que la ficha figure en Archivo no equivale a disponer de una copia de seguridad independiente. La administración del propietario puede borrar tanto los casos activos como las altas archivadas. Consulta el capítulo de administración antes de usar esas opciones."
+      ]
+    ],
+    "note": "Comprueba la cama y el diagnóstico antes de confirmar: no hay un botón de deshacer alta en la interfaz actual."
+  },
+  {
+    "title": "Resúmenes y novedades de 24 horas",
+    "intro": "Dos herramientas complementarias: el resumen reúne información clínica escrita y las novedades muestran operaciones recientes.",
+    "sections": [
+      [
+        "Resumen individual y colectivo",
+        "Resumen abre el caso de una tarjeta o del archivo. Resumen de todos reúne todos los casos activos, independientemente de los filtros y de Mis camas. Incluye la fecha y hora de las evoluciones. Las Observaciones quedan excluidas del texto y del PDF."
+      ],
+      [
+        "Copiar texto",
+        "Revisa el contenido y pulsa Copiar texto. Si el portapapeles no está disponible, selecciona el texto y utiliza Copiar en el navegador. El resumen reúne lo registrado; no redacta una interpretación mediante IA."
+      ],
+      [
+        "Novedades 24 h",
+        "Muestra operaciones recientes del servicio completo: ingresos, altas, evoluciones, cambios de cama, traslados y vigilancia. Cada elemento incluye fecha y hora de registro, cama, diagnóstico y autoría cuando constan. Puede incluir pacientes ya dados de alta."
+      ],
+      [
+        "Documentos A4",
+        "Los PDF utilizan A4, estilo azul institucional, cabeceras, pies y páginas numeradas. Imprimir y Descargar PDF actúan desde el contenido abierto, sin una ventana adicional de documentos ni un control de Vista previa. El estado y los errores aparecen en la misma vista."
+      ],
+      [
+        "Imprimir y descargar PDF",
+        "En ordenador, Descargar PDF guarda el archivo e Imprimir solicita el cuadro del navegador. En Android la descarga no ordena abrir un visor desde la aplicación. Imprimir prepara el archivo; el mismo botón pasa a Imprimir ahora. Púlsalo y elige Imprimir en el selector de Android. Cancelar permite reintentar. La web no puede preseleccionar ese destino; las preferencias del navegador controlan la apertura automática de archivos descargados."
+      ],
+      [
+        "Actualización y acceso",
+        "Los documentos se generan en el navegador, también en la demostración local. Si los datos cambian durante la preparación, actualiza y vuelve a abrir el panel. Si hay una espera temporal, respeta el plazo indicado. El archivo preparado se conserva temporalmente en memoria."
+      ],
+      [
+        "Límites de las novedades",
+        "El listado comienza al activarse la función y no reconstruye operaciones previas. Si se alcanza el límite de conservación, se avisa. Ficha abre los casos que siguen activos. El número de novedades cuenta operaciones y no pacientes distintos."
+      ]
+    ],
+    "note": "Comparte y conserva el texto y los PDF únicamente en los destinos profesionales autorizados. El listado de novedades no es una auditoría exhaustiva de la hospitalización."
+  },
+  {
+    "title": "Estadísticas: situación actual",
+    "intro": "El censo y los pendientes actuales describen los casos que siguen ingresados, con independencia del periodo histórico elegido.",
+    "sections": [
+      [
+        "Abrir el panel",
+        "Pulsa Estadísticas desde el mapa. Mapa de camas permite volver. El panel diferencia Censo actual, Traslados · situación actual y Actividad del periodo. No atribuyas el filtro de fechas a todos los bloques."
+      ],
+      [
+        "Censo actual",
+        "Pacientes ingresados cuenta todas las fichas activas. Cargo Ictus y Neurología General desglosan el cargo. Estancia media actual utiliza los días transcurridos desde el ingreso de los pacientes que aún permanecen en el registro. Ingresados por ubicación muestra la distribución física."
+      ],
+      [
+        "Planificación de salidas",
+        "Se muestran por separado Previsión de alta y Posible salida de UI, con sus listas de casos. Un paciente puede tener ambas marcas. No sumes ambos valores como si siempre fueran personas diferentes. Las listas permiten acceder a las fichas activas."
+      ],
+      [
+        "Traslados actuales",
+        "El panel contiene cuatro cifras: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado y Denegados. Cada caso con traslado registrado se clasifica en la situación que le corresponde. Los aceptados sin gestionar están en Pendientes de gestión; los ya gestionados, en Pendientes de traslado."
+      ],
+      [
+        "Listas y demoras",
+        "Traslados pendientes muestra las solicitudes abiertas y sus demoras. Traslados denegados se presenta aparte. Estas listas reflejan la solicitud vigente; un rechazo no se añade a la cifra de pendientes."
+      ],
+      [
+        "Actualizar los datos",
+        "Usa Actualizar para renovar la información si el panel lleva tiempo abierto. Si aparece un error o una consulta incompleta, resuélvelo antes de utilizar las cifras. Los datos se refieren al registro introducido y pueden requerir conciliación con las fuentes asistenciales oficiales."
+      ],
+      [
+        "Imprimir y descargar las estadísticas",
+        "Imprimir y Descargar PDF actúan desde la barra de estadísticas, sin abrir otra ventana de la aplicación. En ordenador permiten imprimir o descargar sin abandonar la sesión. El A4 lleva banda azul e icono, firma abajo a la izquierda entre dos líneas horizontales y página a la derecha, sin publicidad de plataformas. Incluye las tablas y gráficos del periodo."
+      ]
+    ],
+    "note": "Los filtros de ubicación, cargo o Mis camas del mapa no limitan las estadísticas generales del servicio."
+  },
+  {
+    "title": "Estadísticas: actividad y estancias",
+    "intro": "El bloque histórico utiliza ingresos y altas registrados, no solo el censo que permanece en el mapa.",
+    "table": {
+      "headers": [
+        "Indicador",
+        "Cómo se interpreta"
+      ],
+      "rows": [
+        [
+          "Ingresos en el periodo",
+          "Casos cuya fecha de ingreso pertenece al intervalo, activos o archivados."
+        ],
+        [
+          "Altas efectivas",
+          "Altas registradas dentro del intervalo."
+        ],
+        [
+          "Estancia media al alta",
+          "Media de días naturales entre ingreso y alta de las altas con fechas válidas del periodo."
+        ],
+        [
+          "Ingresos totales del registro",
+          "Casos activos y archivados del conjunto del registro; no depende del periodo seleccionado."
+        ]
+      ]
+    },
+    "sections": [
+      [
+        "Seleccionar el intervalo",
+        "Elige Últimos 7 días, Mes actual, Todo el registro o Intervalo personalizado. En este último puedes cambiar Desde y Hasta. Revisa ambas fechas y pulsa Actualizar cuando necesites renovar los datos."
+      ],
+      [
+        "Consulta del archivo",
+        "El panel carga el archivo de altas para calcular la actividad. Los indicadores históricos se muestran al terminar la consulta, para evitar cifras incompletas. Si aparece Continuar consulta o un error, completa la carga o reintenta antes de interpretar el resultado. Imprimir y Descargar PDF se activan al completar la consulta. También están disponibles en la demostración ficticia."
+      ],
+      [
+        "Gráficos y desglose",
+        "Los ingresos se representan por día y, en intervalos largos, por mes. Las tablas muestran el cargo y la ubicación del ingreso cuando constan. Para registros antiguos sin esos datos iniciales se utiliza el valor actual o el último conocido y se muestra una advertencia."
+      ],
+      [
+        "Hitos de traslado",
+        "Actividad de traslados en el periodo cuenta eventos por fecha: solicitudes, aceptaciones, gestiones, cambios de destino y denegaciones. Incluye casos archivados. Un mismo traslado puede aportar varios hitos; estas cifras no equivalen a pacientes distintos."
+      ],
+      [
+        "Días de estancia",
+        "Se calculan por días naturales transcurridos. Un ingreso y un alta en el mismo día dan 0 días. Cambiar de cama no crea otro ingreso ni reinicia la estancia. Las fechas operativas se interpretan con la referencia horaria de Madrid."
+      ]
+    ],
+    "note": "El PDF conserva el periodo elegido y las advertencias de datos antiguos. El censo y los traslados actuales no dependen de ese periodo. Los indicadores describen la actividad registrada; no son una medida validada de complejidad o calidad asistencial."
+  },
+  {
+    "title": "Equipo y administración del registro",
+    "intro": "Los controles de equipo y limpieza dependen del perfil de acceso.",
+    "sections": [
+      [
+        "Invitar a un profesional",
+        "En Equipo, el administrador escribe el correo del profesional y pulsa Autorizar correo. Esta acción añade el correo a la lista de acceso, sin enviar mensajes. Comparte después la dirección de Pase de Planta. El destinatario crea y confirma su propia cuenta con el correo autorizado. Retirar acceso impide nuevas consultas y cambios con esa cuenta."
+      ],
+      [
+        "Revisar miembros y retirar acceso",
+        "En Equipo se listan los miembros autorizados y su rol. Para los perfiles staff aparece Retirar acceso, con confirmación. Revisa que se trata de la persona correcta. No uses cuentas compartidas para evitar la gestión individual de accesos."
+      ],
+      [
+        "Administrar registro",
+        "Solo el propietario dispone de este control. Borrar todos los datos de ingresos elimina casos activos, altas archivadas y estadísticas asociadas, conservando todas las camas. Restablecer mapa completo elimina además las camas adicionales y mantiene las fijas del servicio."
+      ],
+      [
+        "Confirmación escrita",
+        "Ambas operaciones afectan a todo el equipo y exigen escribir exactamente BORRAR. Cancelar o una confirmación diferente no ejecutan la limpieza. La aplicación advierte de que no puede deshacerse desde la interfaz."
+      ],
+      [
+        "Limpieza interrumpida",
+        "Durante el proceso se bloquea temporalmente la edición. Si se interrumpe, el propietario puede usar Continuar limpieza; el resto del equipo puede actualizar el estado. No inicies otro reinicio para intentar resolver una limpieza pendiente."
+      ],
+      [
+        "Cuándo utilizarlo",
+        "Reserva la limpieza para una decisión expresa y coordinada de administración. No es una forma de corregir una ficha, un traslado o un alta concreta. La interfaz no ofrece una restauración de los datos borrados."
+      ]
+    ],
+    "note": "No pruebes el borrado sobre el registro compartido en uso. La demostración no modifica ni permite limpiar los datos reales del servicio."
+  },
+  {
+    "title": "Demostración, sincronización y dispositivos",
+    "intro": "La demostración permite aprender el manejo; el registro compartido requiere conexión y autorización.",
+    "sections": [
+      [
+        "Entrenar con la demostración",
+        "Desde el acceso pulsa Ver demostración ficticia o usa Demostración desde el mapa. Los ejemplos y los cambios permanecen en la sesión local de la pestaña y no llegan al registro compartido. Puedes practicar fichas, movimientos, avisos y altas sin alterar el censo del equipo."
+      ],
+      [
+        "Persistencia local",
+        "La demostración conserva su estado al recargar la misma pestaña. Salir de prueba elimina su sesión local. No la utilices como una copia del registro compartido ni como almacenamiento duradero; su contenido es independiente."
+      ],
+      [
+        "Actualización automática",
+        "El registro consulta cambios aproximadamente cada 30 segundos si la página está visible y no hay una edición o un diálogo abierto. También se revisa al recuperar el foco cuando es posible. Usa Actualizar cuando necesites confirmar el estado. Esto no equivale a edición simultánea en tiempo real."
+      ],
+      [
+        "Conflictos y conexión",
+        "La aplicación comprueba la revisión compartida antes de aceptar cambios. Si otra operación se ha adelantado, actualiza y revisa el caso antes de repetir. Sin conexión o acceso disponible no se guardan cambios en el servidor; no hay una cola de trabajo sin conexión que deba darse por enviada."
+      ],
+      [
+        "Móvil y escritorio",
+        "Los controles se adaptan al tamaño de pantalla. Desplázate dentro de los formularios para revisar todos los campos y sus botones. En Android puedes usar la opción de instalación o añadir a pantalla de inicio que ofrezca tu navegador; el procedimiento depende del navegador y del dispositivo."
+      ],
+      [
+        "Abrir el PDF",
+        "Desde Manual de uso puedes abrir, descargar o imprimir el manual. Descargar manual PDF solicita guardar el archivo. En ordenador Imprimir manual abre el cuadro nativo; en Android prepara el archivo y cambia a Imprimir ahora. Púlsalo y elige Imprimir en el selector del sistema. Son los mismos controles de los informes y permiten probar sin datos clínicos, sin una ventana adicional de documentos."
+      ]
+    ],
+    "note": "Antes de cerrar una ficha o cambiar de dispositivo, comprueba que el guardado se ha confirmado y que el mapa refleja el cambio."
+  },
+  {
+    "title": "Guía rápida y resolución de incidencias",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.1.0.",
+    "table": {
+      "headers": [
+        "Necesidad o incidencia",
+        "Acción recomendada"
+      ],
+      "rows": [
+        [
+          "Empezar el pase",
+          "Iniciar sesión, aceptar confidencialidad, actualizar y elegir el modo y los filtros."
+        ],
+        [
+          "No encuentro una cama",
+          "Volver a Todo el servicio, Todas las áreas y Todos los cargos; desactivar Ocultar vacías."
+        ],
+        [
+          "Actualizar la situación",
+          "Editar ficha para la síntesis y pendientes; + Evolución para una nota fechada."
+        ],
+        [
+          "Marcar vigilancia o salida",
+          "Editar ficha o + Evolución, cambiar la casilla y guardar."
+        ],
+        [
+          "Cambio interno de cama",
+          "Mover de cama; seleccionar destino libre o crearlo dentro del mismo formulario."
+        ],
+        [
+          "Solicitud externa",
+          "Traslado; elegir destino y registrar cada hito real con su fecha de registro."
+        ],
+        [
+          "Paciente que sale del registro",
+          "Alta, comprobar cama y diagnóstico, Confirmar alta; consultar después en Archivo."
+        ],
+        [
+          "Cuenta sin autorización",
+          "Solicitar autorización para el correo de la cuenta."
+        ],
+        [
+          "No se confirma el aviso",
+          "Reintentar la aceptación; no intentar acceder al registro mientras esté bloqueado."
+        ],
+        [
+          "Conflicto al guardar",
+          "Actualizar, comprobar el último estado y evitar duplicar una operación ya guardada."
+        ],
+        [
+          "Error de identificadores",
+          "Revisar todos los textos y retirar los datos identificativos antes de guardar."
+        ],
+        [
+          "No se copia el resumen",
+          "Seleccionar el texto y usar Copiar desde el navegador o el dispositivo."
+        ],
+        [
+          "Estadísticas sin histórico",
+          "Esperar la consulta completa del archivo o usar Continuar consulta / Actualizar."
+        ],
+        [
+          "PDF que no se abre",
+          "Reintentar Descargar PDF. Para imprimir en Android, preparar el documento y pulsar Imprimir ahora; elegir Imprimir en el selector del sistema."
+        ]
+      ]
+    },
+    "sections": [
+      [
+        "Cerrar el pase",
+        "Revisa las cuestiones pendientes y retira avisos que ya no correspondan. Confirma los movimientos y altas efectivos. Comprueba el último estado compartido y cierra sesión al terminar."
+      ],
+      [
+        "Comunicar una incidencia",
+        "Anota la acción intentada, el mensaje de error, la hora y el dispositivo. Evita enviar capturas o textos con información que permita identificar pacientes. El autor enlazado al pie de la aplicación es Rafael Bustamante Toledo."
+      ]
+    ]
+  }
+]

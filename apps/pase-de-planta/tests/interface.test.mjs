@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFile } from 'node:fs/promises';
+import { JSDOM } from 'jsdom';
+import * as model from '../src/model.js';
+import * as statistics from '../src/statistics.js';
+import * as reportModel from '../src/report-model.js';
+import * as privacy from '../src/privacy.js';
+const turn = () => new Promise(resolve => setImmediate(resolve));
+
+test('standalone UI: synthetic map, notes, reports, statistics, manual and logout', async () => {
+  const dom = new JSDOM('<div id="app"></div>', { url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only', pretendToBeVisual: true });
+  const ctx=dom.getInternalVMContext(), outputs=[];
+  Object.defineProperty(dom.window,'crypto',{value:globalThis.crypto});
+  Object.defineProperty(dom.window.navigator,'clipboard',{value:{writeText:async text=>outputs.push(['copy',text])}});
+  dom.window.HTMLElement.prototype.scrollIntoView=function(){};
+  dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  Object.assign(ctx,model,statistics,reportModel,privacy,{
+    appVersion:'0.1.0',configured:false,config:{},TextEncoder,structuredClone,
+    api:{get:async()=>{throw new Error('Demo must not query server');}},
+    auth:{getUser:async()=>null,signOut:async()=>{}},
+    desktopDocuments:()=>true,disposePdfResources:()=>{},
+    downloadPdfFile:(blob,filename)=>outputs.push(['download',filename]),
+    printPdfFile:async()=>outputs.push(['print']),
+    decodePdfFile:()=>{},sharePdfForPrinting:async()=> 'handed-off',loadManualPdf:async()=>new Blob(['%PDF-test']),
+    generateReportPdf:async selection=>({blob:new Blob(['%PDF-test']),filename:selection.kind+'.pdf'}),
+  });
+  const src=(await readFile('src/pilot.js','utf8')).replace(/^import[\s\S]*?;\n/gm,'');
+  vm.runInContext(src,ctx);await turn();
+  const $=selector=>dom.window.document.querySelector(selector);
+  assert.match($('#app').textContent,/conexión del registro compartido está pendiente/);
+  assert.equal($('#signin'),null);
+  $('#demo').click();await turn();
+  assert.match($('.trial-notice').textContent,/no se comparte/);
+  assert.ok($('#map').textContent.includes('B4UI1'));
+  $('#allSummary').click();assert.ok($('#modal').open);
+  $('#report-download').click();await turn();await turn();
+  assert.equal(outputs.at(-1)[0],'download');assert.equal(outputs.at(-1)[1],'summary.pdf');
+  assert.ok(!$('#modal').textContent.includes('Vista previa'));
+  $('#report-print').click();await turn();await turn();assert.equal(outputs.at(-1)[0],'print');
+  $('#close').click();$('#stats').click();await turn();
+  assert.equal($('#stats-download').disabled,false);
+  $('#stats-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'statistics.pdf');
+  $('#stats-back').click();$('#activity24').click();
+  $('#report-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'activity.pdf');
+  $('#close').click();
+  vm.runInContext("openCase(Object.values(s.cases).find(c => c.evolutions?.length).bed)",ctx);
+  const copy=$('[data-copy-evolution]');assert.ok(copy);copy.click();await turn();
+  assert.ok(copy.classList.contains('copied'));assert.equal(outputs.at(-1)[0],'copy');
+  $('#evolve').click();
+  $('#eform [name="text"]').value='Nota de prueba de interfaz.';
+  $('#esave').click();await turn();
+  assert.equal(vm.runInContext("Object.values(s.cases).some(c => c.evolutions?.at(-1)?.text === 'Nota de prueba de interfaz.')",ctx),true);
+  assert.equal($('#modal').open,false);
+  $('#close').click();$('#help').click();
+  assert.match($('#modal a').getAttribute('href'),/Manual_Pase_de_Planta.pdf/);
+  $('#manual-download').click();await turn();await turn();
+  assert.equal(outputs.at(-1)[1],'Manual_Pase_de_Planta.pdf');
+  $('#close').click();$('#logout').click();await turn();
+  assert.equal(dom.window.sessionStorage.getItem('pase_demo_fictional_v1'),null);
+  assert.ok($('#demo'));dom.window.close();
+});

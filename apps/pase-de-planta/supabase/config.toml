@@ -1,0 +1,5 @@
+project_id = "pase-de-planta"
+
+[functions.pase-de-planta]
+# JWT is verified in the function with auth.getUser(), supporting asymmetric keys.
+verify_jwt = false

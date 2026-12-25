@@ -1,0 +1,15 @@
+{
+  "id": "/www/pase-de-planta/",
+  "name": "Pase de Planta",
+  "short_name": "Pase de Planta",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eff4f9",
+  "theme_color": "#123b77",
+  "icons": [
+    {"src":"./resources/cama-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"./resources/cama-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

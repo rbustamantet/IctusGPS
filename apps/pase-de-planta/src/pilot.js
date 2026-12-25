@@ -1,0 +1,1719 @@
+import './styles.css';
+import { version as appVersion } from '../package.json';
+import { PRIVACY_NOTICE_VERSION, validPrivacySession } from './privacy.js';
+import { api, auth, configured, config } from './connection.js';
+import { generateReportPdf } from './pdf-generator.js';
+import {
+  fixed,
+  zones,
+  intermediateZones,
+  zone,
+  cargoName,
+  date,
+  displayDate,
+  base,
+  allBeds,
+  bedCode,
+  validBed,
+  change,
+  summary,
+  transferLabel,
+  transferStages,
+  transferDestinations,
+  destinationSelection,
+  eventDates,
+  diagnosisTitle,
+  sevenDays,
+  demoData,
+  stayDays,
+  transferDelays,
+  recentActivity,
+  activityGroups,
+  evolutionTime,
+} from './model.js';
+import { calculateStatistics, statsArchiveRow, transferPending } from './statistics.js';
+import { statisticsSnapshot } from './report-model.js';
+import { desktopDocuments, decodePdfFile, downloadPdfFile, printPdfFile, loadManualPdf, disposePdfResources, sharePdfForPrinting } from './pdf-actions.js';
+const $ = s => document.querySelector(s);
+const e = s =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ]
+  );
+const bedIcon =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V6m18 13v-8a2 2 0 0 0-2-2H8v6m-5 0h18M3 19v-4m18 4v-4"/><path d="M5 9h3v6H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Z"/></svg>';
+let s = base(),
+  selected = [],
+  mode = 'all',
+  cargo = 'all',
+  area = 'all',
+  hide = false,
+  user = null,
+  role = null,
+  demo = false,
+  archive = [],
+  cursor = null,
+  pending = false,
+  timer,
+  lastError = '',
+  statsPage = false,
+  statsLoadId = 0,
+  statsRange = 'seven',
+  statsStart = sevenDays()[0],
+  statsEnd = date(),
+  statsArchive = [],
+  statsCursor = null,
+  statsRevision = null,
+  statsComplete = false,
+  lastMapDay = null;
+const demoKey = 'pase_demo_fictional_v1';
+const previousDemoKey = 'pase_demo_retired';
+const privacySessionKey = 'pase_privacy_session_v1';
+let privacySession = null, privacyAccepted = false;
+function clearPrivacySession() {
+  privacySession = null;
+  privacyAccepted = false;
+  try { sessionStorage.removeItem(privacySessionKey); } catch { /* Memory still clears. */ }
+}
+function preparePrivacySession() {
+  privacyAccepted = false;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(privacySessionKey) || 'null');
+    if (saved?.userId === user.userId && saved.version === PRIVACY_NOTICE_VERSION && validPrivacySession(saved.sessionId)) {
+      privacySession = saved.sessionId;
+      return;
+    }
+  } catch { /* Show the notice again when session storage cannot be read. */ }
+  privacySession = crypto.randomUUID();
+  try {
+    sessionStorage.setItem(privacySessionKey, JSON.stringify({
+      userId: user.userId, version: PRIVACY_NOTICE_VERSION, sessionId: privacySession,
+    }));
+  } catch { /* The acknowledgment remains valid for this page only. */ }
+}
+function checkedPrivacySession() {
+  if (!user || !privacyAccepted || !validPrivacySession(privacySession))
+    throw new Error('Acepta primero la advertencia de confidencialidad al entrar.');
+  return privacySession;
+}
+const registryApi = {
+  get(path, config = {}) {
+    return api.get(path, { ...config, params: { ...config.params, privacySession: checkedPrivacySession() } });
+  },
+  post(path, body = {}) {
+    return api.post(path, { ...body, privacySession: checkedPrivacySession() });
+  },
+  put(path, body = {}) {
+    return api.put(path, { ...body, privacySession: checkedPrivacySession() });
+  },
+};
+function privacyScreen(message = '') {
+  if (!user || !['staff', 'admin', 'owner'].includes(role)) { loginScreen(); return; }
+  privacyAccepted = false;
+  shell('<main class="privacy-page"><section class="privacy-notice" aria-labelledby="privacy-title">' +
+    '<p class="overline">ACCESO AL REGISTRO</p><h1 id="privacy-title">Confidencialidad de los pacientes</h1>' +
+    '<p class="privacy-important">No se pueden introducir datos que permitan identificar a los pacientes.</p>' +
+    '<p>No incluyas en ningún campo:</p><ul><li>Nombre y apellidos.</li>' +
+    '<li>DNI, NIE, NUHSA o número de historia clínica.</li>' +
+    '<li>Fecha de nacimiento, teléfono, domicilio o correo electrónico.</li>' +
+    '<li>Otros datos o combinaciones de datos que permitan reconocer a la persona.</li></ul>' +
+    '<p>Esta copia está en pruebas. Utiliza exclusivamente casos ficticios. No introduzcas información de pacientes reales, aunque omitas su nombre.</p>' +
+    '<label class="check privacy-check"><input type="checkbox" id="privacy-check">' +
+    '<span>He leído la advertencia y utilizaré únicamente casos ficticios en esta prueba.</span></label>' +
+    '<p class="error" id="privacy-error" role="alert">' + e(message) + '</p>' +
+    '<div class="privacy-actions"><button id="privacy-exit">No aceptar y salir</button>' +
+    '<button id="privacy-accept" class="primary" disabled>Aceptar y acceder</button></div>' +
+    '<p class="hint">Esta aceptación se solicita una vez por sesión.</p></section></main>');
+  const check = $('#privacy-check'), button = $('#privacy-accept');
+  check.onchange = () => { button.disabled = !check.checked; };
+  $('#privacy-exit').onclick = logout;
+  button.onclick = async () => {
+    if (!check.checked || button.disabled) return;
+    button.disabled = true;
+    check.disabled = true;
+    const acceptingUser = user.userId, acceptingSession = privacySession;
+    $('#privacy-error').textContent = '';
+    try {
+      const result = (await api.post('/api/privacy/accept', {
+        privacySession, version: PRIVACY_NOTICE_VERSION, accepted: true,
+      })).data;
+      if (user?.userId !== acceptingUser || privacySession !== acceptingSession || demo) return;
+      if (result.accepted !== true || result.version !== PRIVACY_NOTICE_VERSION)
+        throw new Error('No se pudo confirmar la aceptación. Vuelve a intentarlo.');
+      privacyAccepted = true;
+      await loadRegistry();
+    } catch (err) {
+      if (user?.userId !== acceptingUser || privacySession !== acceptingSession || demo) return;
+      privacyAccepted = false;
+      if (err?.response?.status === 409) {
+        clearPrivacySession();
+        preparePrivacySession();
+      }
+      $('#privacy-error').textContent = fmtErr(err);
+      check.disabled = false;
+      button.disabled = !check.checked;
+    }
+  };
+}
+async function loadRegistry() {
+  const loadingUser = user?.userId, loadingSession = privacySession;
+  const [x, p] = await Promise.all([
+    registryApi.get('/api/census'), registryApi.get('/api/preferences'),
+  ]);
+  if (!privacyAccepted || user?.userId !== loadingUser || privacySession !== loadingSession || demo) return;
+  s = x.data;
+  selected = p.data.selected || [];
+  draw();
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (privacyAccepted && !document.hidden && !pending && !documentOperations && !$('#modal')?.open) refresh(false);
+  }, 30000);
+  window.removeEventListener('focus', refreshOnFocus);
+  window.addEventListener('focus', refreshOnFocus);
+}
+function refreshOnFocus() {
+  if (!demo && privacyAccepted && !pending && !documentOperations && !$('#modal')?.open) refresh(false);
+}
+
+const fmtErr = err =>
+  err?.response?.data?.error ||
+  err?.response?.data?.message ||
+  err?.message ||
+  'No se pudo completar la operación.';
+function status(t, err = false) {
+  const el = $('#status');
+  if (el) {
+    el.textContent = t;
+    el.classList.toggle('error', err);
+  }
+}
+function footer() {
+  return '<footer><a class="author" href="https://rafaelbustamante.com" target="_blank" rel="noopener"><img src="./resources/rafael.webp" alt="Retrato de Rafael Bustamante Toledo"><span><strong>Rafael Bustamante Toledo</strong><small>Neurólogo vascular · Desarrollador de apps médicas</small></span></a><span class="footer-meta">Ictus GPS · Pase de Planta<small>Versión ' + e(appVersion) + '</small></span></footer>';
+}
+function header() {
+  return (
+    '<header><div class="brand"><img src="./resources/cama-512.png" alt=""><div><strong>Pase de Planta</strong><small>Neurología · Ictus GPS</small></div></div><div class="headright">' +
+    (demo
+      ? '<span class="chip">Demostración ficticia</span>'
+      : user
+        ? '<span>' + e(user.name || 'Profesional') + '</span>'
+        : '') +
+    (demo || user
+      ? '<button id="logout" class="outline">' +
+        (demo ? 'Salir de prueba' : 'Cerrar sesión') +
+        '</button>'
+      : '') +
+    '</div></header><aside class="trial-notice">PRUEBAS · Solo casos ficticios. ' + (demo ? 'Demostración local: no se comparte entre dispositivos.' : 'Registro independiente de la aplicación original.') + '</aside>'
+  );
+}
+function shell(html) {
+  $('#app').innerHTML =
+    header() +
+    html +
+    footer() +
+    '<dialog id="modal"><div id="modal-content"></div></dialog>';
+  $('#logout')?.addEventListener('click', logout);
+}
+function alertPanel(text) {
+  return '<div class="alert">' + e(text) + '</div>';
+}
+function loginScreen(msg = '', creating = false) {
+  shell('<main class="welcome"><div class="intro"><img src="./resources/cama-512.png" alt=""><h1>Pase de Planta</h1><p>El mapa compartido para el pase de visita de Neurología.</p><div class="features"><span>Mapa de camas</span><span>Evolución y archivo</span><span>Informes A4</span></div></div><section class="login"><h2>' +
+    (creating ? 'Crear mi cuenta' : 'Acceso del equipo') + '</h2>' +
+    (!configured ? '<p class="alert">La conexión del registro compartido está pendiente. Ya puedes probar todas las funciones con los casos ficticios de la demostración local.</p>' :
+      '<p>Utiliza un correo autorizado por el responsable. No es necesario que sea Gmail.</p><form id="access-form">' +
+      (creating ? '<label>Nombre profesional<input id="access-name" autocomplete="name" maxlength="120" required></label>' : '') +
+      '<label>Correo electrónico<input id="access-email" type="email" autocomplete="username" maxlength="254" required></label><label>Contraseña<input id="access-password" type="password" autocomplete="' +
+      (creating ? 'new-password' : 'current-password') + '" minlength="12" maxlength="128" required></label><button id="signin" class="primary wide" type="submit">' +
+      (creating ? 'Crear cuenta' : 'Entrar') + '</button></form><button id="toggle-account" class="wide">' +
+      (creating ? 'Ya tengo cuenta' : 'Crear mi cuenta') + '</button>' +
+      (!creating ? '<button id="recover" class="wide">He olvidado la contraseña</button>' : '<p class="tiny">Crear una cuenta no concede acceso: el correo debe estar autorizado y confirmado. Utiliza al menos 12 caracteres.</p>') +
+      (config.googleEnabled ? '<button id="google" class="wide">Continuar con Google</button>' : '')) +
+    '<p id="access-message" role="status">' + e(msg) + '</p><button id="demo" class="wide">Probar con casos ficticios</button><p class="tiny">Versión de pruebas. Exclusivamente datos ficticios. No sustituye a la historia clínica oficial.</p></section></main>');
+  $('#demo').onclick = startDemo;
+  $('#toggle-account')?.addEventListener('click', () => loginScreen('', !creating));
+  $('#access-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!$('#access-form').reportValidity()) return;
+    const button = $('#signin'); button.disabled = true;
+    try {
+      clearPrivacySession();
+      if (creating) {
+        const active = await auth.signUp($('#access-email').value.trim(), $('#access-password').value, $('#access-name').value.trim());
+        if (!active) { loginScreen('Revisa tu correo para confirmar la cuenta. Después podrás entrar con tu contraseña.'); return; }
+      } else await auth.signIn($('#access-email').value.trim(), $('#access-password').value);
+      await boot();
+    } catch (error) { $('#access-message').textContent = fmtErr(error); }
+    finally { if (button.isConnected) button.disabled = false; }
+  });
+  $('#recover')?.addEventListener('click', async () => {
+    const email = $('#access-email');
+    if (!email.value || !email.reportValidity()) { email.focus(); return; }
+    try { await auth.reset(email.value.trim()); $('#access-message').textContent = 'Si existe una cuenta con ese correo, recibirás instrucciones para recuperar la contraseña.'; }
+    catch (error) { $('#access-message').textContent = fmtErr(error); }
+  });
+  $('#google')?.addEventListener('click', async () => { try { await auth.google(); } catch (error) { $('#access-message').textContent = fmtErr(error); } });
+}
+function recoveryScreen() {
+  shell('<main class="welcome"><section class="login"><h1>Nueva contraseña</h1><form id="recovery-form"><label>Contraseña de al menos 12 caracteres<input type="password" id="new-password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="primary" type="submit">Guardar contraseña</button></form><p id="recovery-status" role="status"></p></section></main>');
+  $('#recovery-form').onsubmit = async event => {
+    event.preventDefault(); const button = event.target.querySelector('button'); button.disabled = true;
+    try { await auth.updatePassword($('#new-password').value); history.replaceState(null, '', location.pathname); clearPrivacySession(); await boot(); }
+    catch (error) { $('#recovery-status').textContent = fmtErr(error); button.disabled = false; }
+  };
+}
+async function logout() {
+  disposePdfResources();
+  clearInterval(timer);
+  window.removeEventListener('focus', refreshOnFocus);
+  statsPage = false;
+  statsLoadId++;
+  const endingPrivacySession = privacySession;
+  clearPrivacySession();
+  const wasDemo = demo;
+  if (wasDemo) sessionStorage.removeItem(demoKey);
+  reportArchiveCases.clear();
+  demo = false;
+  user = null;
+  role = null;
+  s = base();
+  archive = [];
+  statsArchive = [];
+  selected = [];
+  loginScreen();
+  if (!wasDemo) {
+    if (validPrivacySession(endingPrivacySession)) {
+      try { await api.post('/api/privacy/end', { privacySession: endingPrivacySession }); }
+      catch { /* Local access is already closed; still clear the authentication session. */ }
+    }
+    try { await auth.signOut(); }
+    catch (err) { loginScreen('No se pudo completar el cierre de sesión: ' + fmtErr(err)); }
+  }
+}
+function startDemo() {
+  clearInterval(timer);
+  demo = true;
+  mode = 'all'; cargo = 'all'; area = 'all'; hide = false;
+  try {
+    const d =
+      JSON.parse(sessionStorage.getItem(demoKey) || 'null') || demoData();
+    s = d.s;
+    archive = d.archive;
+    selected = d.selected;
+    demoCounts = d.counts;
+  } catch {
+    const d = demoData();
+    s = d.s;
+    archive = d.archive;
+    selected = d.selected;
+    demoCounts = d.counts;
+  }
+  keepDemo();
+  draw();
+}
+let demoCounts = {};
+function keepDemo() {
+  sessionStorage.setItem(
+    demoKey,
+    JSON.stringify({ s, archive, selected, counts: demoCounts })
+  );
+}
+async function boot() {
+  if (sessionStorage.getItem(demoKey) || sessionStorage.getItem(previousDemoKey)) {
+    if (sessionStorage.getItem(previousDemoKey)) {
+      // Preserve the previous local example separately; never touch the shared census.
+      sessionStorage.setItem(previousDemoKey + '_backup', sessionStorage.getItem(previousDemoKey));
+      sessionStorage.removeItem(previousDemoKey);
+    }
+    startDemo();
+    return;
+  }
+  shell('<main class="welcome"><p>Comprobando acceso…</p></main>');
+  try {
+    user = await auth.getUser();
+    if (!user) {
+      loginScreen();
+      return;
+    }
+    if (new URLSearchParams(location.search).get('recovery') === '1') { recoveryScreen(); return; }
+    const me = (await api.get('/api/me')).data;
+    role = me.role;
+    if (!['staff', 'admin', 'owner'].includes(role)) {
+      shell(
+        '<main class="welcome"><section class="login"><h2>Cuenta sin autorización</h2><p>Solicita que la persona responsable autorice tu correo electrónico. No tienes acceso a los datos del registro.</p><button id="demo">Ver demostración ficticia</button></section></main>'
+      );
+      $('#demo').onclick = startDemo;
+      return;
+    }
+    preparePrivacySession();
+    const acknowledgment = (await api.get('/api/privacy/status', {
+      params: { privacySession },
+    })).data;
+    if (acknowledgment.accepted === true && acknowledgment.version === PRIVACY_NOTICE_VERSION) {
+      privacyAccepted = true;
+      await loadRegistry();
+    } else privacyScreen();
+  } catch (err) {
+    loginScreen('No se pudo comprobar el acceso: ' + fmtErr(err));
+  }
+}
+async function refresh(force = true) {
+  if (demo || !privacyAccepted || !user) return;
+  if (pending) return;
+  const refreshingSession = privacySession;
+  try {
+    const x = (await registryApi.get('/api/census')).data;
+    if (!privacyAccepted || privacySession !== refreshingSession || !user || demo) return;
+    if (x.revision !== s.revision || force) {
+      const wasResetting = !!s.resetJob;
+      s = x;
+      if (wasResetting || s.resetJob) draw();
+      else if (statsPage) showStats();
+      else renderMap();
+    } else if (!statsPage && lastMapDay !== date()) {
+      renderMap();
+    }
+    updateActivityCount();
+    status(
+      'Sincronizado · ' +
+        new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+    );
+  } catch (err) {
+    status(
+      'Sin conexión o acceso no disponible. No se guardarán cambios. ' +
+        fmtErr(err),
+      true
+    );
+  }
+}
+function draw() {
+  if (!demo && !privacyAccepted) { privacyScreen(); return; }
+  statsPage = false;
+  statsLoadId++;
+  if (!demo && s.resetJob) {
+    shell('<main class="welcome"><section class="login"><h2>Limpieza del registro en curso</h2>' +
+      '<p>La edición está temporalmente bloqueada mientras se eliminan los datos anteriores.</p>' +
+      (role === 'owner' ? '<button id="resumeReset" class="primary wide">Continuar limpieza</button>' : '') +
+      '<button id="refreshReset" class="wide">Actualizar estado</button><p id="status"></p></section></main>');
+    $('#resumeReset')?.addEventListener('click', () => continueReset());
+    $('#refreshReset').onclick = () => refresh();
+    return;
+  }
+  shell(
+    '<main class="dashboard"><div class="page-head"><div><p class="overline">PASE DE VISITA · NEUROLOGÍA</p><h1>Pase de Planta</h1><p class="subtitle">Hospital Regional Universitario de Málaga · Registro colaborativo</p></div><div class="datebox"><span>Fecha de actividad</span><strong>' +
+      displayDate(date()) +
+      '</strong><button class="small" id="help">Manual de uso</button></div></div>' +
+      '<div class="' + (demo ? 'pilot' : 'registry-notice') + '">' +
+      (demo
+        ? 'PRUEBA LOCAL · Solo ejemplos ficticios. Los cambios no llegan al servidor.'
+        : 'Acceso profesional · No introducir datos identificativos de pacientes.') +
+      '</div>' +
+      '<div class="metrics" id="metrics"></div><div class="nav"><button data-mode="all" class="active">Todo el servicio</button><button data-mode="mine">Mis camas</button><button id="selectBeds">Elegir camas</button><span class="spacer"></span><button id="activity24">Novedades 24 h <span id="activityCount" class="activity-count">0</span></button><button id="archive">Archivo</button><button id="stats">Estadísticas</button>' +
+      (!demo && ['admin', 'owner'].includes(role)
+        ? '<button id="team">Equipo</button>'
+        : '') +
+      (!demo ? '<button id="openDemo">Demostración</button>' : '') +
+      (!demo && role === 'owner' ? '<button id="resetRegistry" class="danger">Administrar registro</button>' : '') +
+      '</div>' +
+      '<section class="controls"><div><label>Ubicación<select id="area"><option value="all">Todas las áreas</option>' +
+      zones
+        .map(([v, n]) => '<option value="' + v + '">' + n + '</option>')
+        .join('') +
+      '</select></label><label>Cargo<select id="cargo"><option value="all">Todos los cargos</option><option value="ictus">Ictus</option><option value="general">Neurología General</option></select></label><label class="check"><input type="checkbox" id="hide" ' +
+      (hide ? 'checked' : '') +
+      '> Ocultar vacías</label></div><div><button id="allSummary">Resumen de todos</button><button id="addBed" class="primary">＋ Añadir cama</button></div></section>' +
+      '<div class="sync"><span id="status">' +
+      (demo ? 'Demostración local' : 'Sincronizado con el servicio') +
+      '</span><button id="refresh" class="small">Actualizar</button><button id="transferList" class="small">Pendientes de traslado</button></div><div id="map"></div></main>'
+  );
+  $('#area').value = area;
+  $('#cargo').value = cargo;
+  $('#area').onchange = ev => {
+    area = ev.target.value;
+    renderMap();
+  };
+  $('#cargo').onchange = ev => {
+    cargo = ev.target.value;
+    renderMap();
+  };
+  $('#hide').onchange = ev => {
+    hide = ev.target.checked;
+    renderMap();
+  };
+  document.querySelectorAll('[data-mode]').forEach(
+    b =>
+      (b.onclick = () => {
+        mode = b.dataset.mode;
+        renderMap();
+      })
+  );
+  $('#selectBeds').onclick = choose;
+  $('#activity24').onclick = showActivity;
+  $('#archive').onclick = () => openArchive();
+  $('#stats').onclick = showStats;
+  $('#team')?.addEventListener('click', showTeam);
+  $('#openDemo')?.addEventListener('click', startDemo);
+  $('#resetRegistry')?.addEventListener('click', resetMenu);
+  $('#allSummary').onclick = () => showSummary(Object.values(s.cases));
+  $('#addBed').onclick = addBed;
+  $('#refresh').onclick = () => refresh();
+  $('#transferList').onclick = transfers;
+  $('#help').onclick = help;
+  renderMap();
+}
+function renderMap() {
+  if (!demo && !privacyAccepted) return;
+  lastMapDay = date();
+  updateActivityCount();
+  const cases = Object.values(s.cases),
+    counts = [
+      ['Unidad de Ictus', cases.filter(c => zone(c.bed) === 'ui').length, '◉'],
+      [
+        'Ictus en planta',
+        cases.filter(c => c.cargo === 'ictus' && zone(c.bed) !== 'ui').length,
+        '⌁',
+      ],
+      [
+        'Neurología General',
+        cases.filter(c => c.cargo === 'general').length,
+        '✚',
+      ],
+      [
+        'Ectópicos y Urgencias',
+        cases.filter(c => !['ui', 'ward'].includes(zone(c.bed))).length,
+        '↗',
+      ],
+    ];
+  $('#metrics').innerHTML = counts
+    .map(
+      ([t, n, i]) =>
+        '<div class="metric"><span>' +
+        i +
+        '</span><div><strong>' +
+        n +
+        '</strong><small>' +
+        t +
+        '</small></div></div>'
+    )
+    .join('');
+  document
+    .querySelectorAll('[data-mode]')
+    .forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  let beds = allBeds(s).filter(
+    b =>
+      (mode !== 'mine' || selected.includes(b)) &&
+      (area === 'all' || zone(b) === area) &&
+      (!hide || s.cases[b]) &&
+      (cargo === 'all' ||
+        (s.cases[b]
+          ? s.cases[b].cargo === cargo
+          : zone(b) === 'ui'
+            ? cargo === 'ictus'
+            : true))
+  );
+  const renderZone = ([z, label, description], grouped = false) => {
+    const bs = beds.filter(b => zone(b) === z);
+    if (!bs.length && area === 'all') return '';
+    const heading = grouped ? 'h3' : 'h2';
+    const title = grouped ? z.toUpperCase() : label;
+    return (
+      '<section class="' + (grouped ? 'intermediate-unit' : 'zone') + '">' +
+      '<div class="zonehead"><div><' + heading + '>' + e(title) +
+      '</' + heading + '>' +
+      (description ? '<span>' + e(description) + '</span>' : '') +
+      '</div><span>' +
+      bs.filter(b => s.cases[b]).length + ' ocupadas / ' + bs.length +
+      '</span></div><div class="bedgrid">' +
+      (bs.length ? bs.map(card).join('') :
+        '<p class="muted">No hay camas con estos filtros.</p>') +
+      '</div></section>'
+    );
+  };
+  const visibleZones = zones.filter(([z]) => area === 'all' || area === z);
+  const midZones = visibleZones.filter(([z]) => intermediateZones.includes(z));
+  const intermediatePanels = midZones.map(entry => renderZone(entry, true)).join('');
+  const intermediatePanel = intermediatePanels
+    ? '<section class="zone intermediate-zone" aria-labelledby="intermediate-heading">' +
+      '<h2 id="intermediate-heading">Ectópicos · Unidades intermedias y recuperación</h2>' +
+      intermediatePanels + '</section>'
+    : '';
+  $('#map').innerHTML =
+    visibleZones.map(entry => {
+      if (!intermediateZones.includes(entry[0])) return renderZone(entry);
+      return entry[0] === midZones[0]?.[0] ? intermediatePanel : '';
+    }).join('') ||
+    '<section class="empty">No hay camas visibles. Cambia los filtros o elige las camas de tu pase.</section>';
+  document
+    .querySelectorAll('[data-open]')
+    .forEach(b => (b.onclick = () => openCase(b.dataset.open)));
+  document
+    .querySelectorAll('[data-summary]')
+    .forEach(
+      b => (b.onclick = () => showSummary([s.cases[b.dataset.summary]]))
+    );
+  document
+    .querySelectorAll('[data-discharge]')
+    .forEach(b => (b.onclick = () => discharge(b.dataset.discharge)));
+  document
+    .querySelectorAll('[data-remove]')
+    .forEach(b => (b.onclick = () => removeBed(b.dataset.remove)));
+
+}
+function card(b) {
+  const c = s.cases[b];
+  return (
+    '<article class="bed ' +
+    (c ? c.cargo : zone(b) === 'ui' ? 'ictus emptybed' : 'emptybed') +
+    (c?.vigilance ? ' watch-active' : '') +
+    '"><button class="bedmain" data-open="' +
+    e(b) +
+    '"><div class="bedcode">' +
+    bedIcon +
+    '<strong>' +
+    e(b) +
+    '</strong>' +
+    (selected.includes(b) ? '<span class="selectedmark">✓</span>' : '') +
+    '</div>' +
+    (c
+      ? '<span class="tag">' +
+        cargoName(c.cargo) +
+        '</span><div class="sex">' +
+        (c.sex === 'Varón' ? '♂' : c.sex === 'Mujer' ? '♀' : '◌') +
+        ' ' +
+        e(c.sex) +
+        (c.age !== null ? ' · ' + c.age + ' años' : '') +
+        '</div><div class="stay-label" title="Días naturales desde la fecha de ingreso">Estancia: ' +
+        e(stayLabel(c)) + '</div><h3>' +
+        e(diagnosisTitle(c.diagnosis)) +
+        '</h3>' +
+        cardNotices(c)
+      : '<p class="muted">Sin caso cargado</p><span class="addpatient">＋ Añadir paciente</span>') +
+    '</button>' +
+    (c
+      ? '<div class="bedbuttons"><button data-summary="' +
+        e(b) +
+        '">Resumen</button><button class="danger" data-discharge="' +
+        e(b) +
+        '">Alta</button></div>'
+      : !fixed.includes(b)
+        ? '<button data-remove="' +
+          e(b) +
+          '" class="delete">Eliminar cama</button>'
+        : '') +
+    '</article>'
+  );
+}
+function modal(title, body, actions = '') {
+  disposePdfResources();
+  const d = $('#modal');
+  d.onclose = disposePdfResources;
+  $('#modal-content').innerHTML =
+    '<div class="modalhead"><h2>' +
+    e(title) +
+    '</h2><button id="close" aria-label="Cerrar">×</button></div><div class="modalbody">' +
+    body +
+    '<p class="error" id="modal-error" role="alert"></p></div>' +
+    (actions ? '<div class="modalfoot">' + actions + '</div>' : '');
+  $('#close').onclick = () => d.close();
+  if (!d.open) d.showModal();
+}
+function merror(err) {
+  const el = $('#modal-error');
+  if (el) el.textContent = typeof err === 'string' ? err : fmtErr(err);
+  else status(typeof err === 'string' ? err : fmtErr(err), true);
+}
+function close() {
+  if ($('#modal').open) $('#modal').close();
+}
+async function mutate(m, afterSave) {
+  if (!demo && !privacyAccepted) { privacyScreen(); return; }
+  if (pending) return;
+  pending = true;
+  const mutationSession = privacySession, mutationUser = user?.userId;
+  const request = {
+    ...m,
+    revision: s.revision,
+    requestId: crypto.randomUUID(),
+  };
+  try {
+    if (demo) {
+      const r = change(s, request, 'Demostración');
+      s = r.next;
+      if (r.archive) archive.push(r.archive);
+      if (r.admission)
+        demoCounts[r.admission] = (demoCounts[r.admission] || 0) + 1;
+      keepDemo();
+    } else {
+      const result = (await registryApi.post('/api/change', request)).data;
+      if (!privacyAccepted || user?.userId !== mutationUser || privacySession !== mutationSession || demo) return;
+      s = result;
+    }
+    close();
+    renderMap();
+    status(
+      demo
+        ? 'Cambio guardado en la prueba'
+        : 'Cambio guardado · Todos los profesionales verán la actualización'
+    );
+    if (afterSave) afterSave();
+  } catch (err) {
+    merror(err);
+    status('Cambio no confirmado. Revisa antes de repetir. ' + fmtErr(err), true);
+    if (!$('#modal')?.open) renderMap();
+    if (!demo && err?.response?.status === 409) {
+      merror(
+        'Otro profesional modificó el registro. Cierra esta ficha, pulsa Actualizar y revisa el caso antes de repetir.'
+      );
+    }
+  } finally {
+    pending = false;
+  }
+}
+const opts = (values, selected) =>
+  values
+    .map(
+      ([v, l]) =>
+        '<option value="' +
+        e(v) +
+        '" ' +
+        (v === selected ? 'selected' : '') +
+        '>' +
+        e(l) +
+        '</option>'
+    )
+    .join('');
+const smileIcon = '<svg class="notice-smile" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 3 7 3 8 0"/><path d="M8.5 8.5v1m7-1v1"/></svg>';
+function cardNotices(c) {
+  const badges = [];
+  if (c.vigilance) {
+    badges.push('<span class="transfer watch-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3v1"/></svg>Vigilancia especial</span>');
+  }
+  if (c.transfer && c.transfer !== 'none') {
+    badges.push('<span class="transfer">↗ ' + e(transferLabel(c.transfer)) + '</span>');
+  }
+  if (c.dischargeForecast) {
+    badges.push('<span class="transfer planning-notice">' + smileIcon + 'Previsión de alta</span>');
+  }
+  if (zone(c.bed) === 'ui' && c.unitExit) {
+    badges.push('<span class="transfer planning-notice">Posible salida de Unidad de Ictus</span>');
+  }
+  return badges.length ? '<div class="bed-notices">' + badges.join('') + '</div>' : '';
+}
+function planningFields(c) {
+  const item = (flag, label) => '<label class="plan-check' + (c[flag] ? ' on' : '') + '">' +
+    '<input type="checkbox" name="' + flag + '" ' + (c[flag] ? 'checked' : '') + '>' +
+    '<span>' + e(label) +
+    (c[flag] && c[flag + 'At'] ? '<small>Desde ' + displayDate(c[flag + 'At']) + '</small>' : '') +
+    '</span></label>';
+  return '<fieldset class="planning-fields"><legend>Planificación asistencial</legend><div class="planning">' +
+    item('dischargeForecast', 'Previsión de alta') +
+    (zone(c.bed) === 'ui' ? item('unitExit', 'Posible salida de Unidad de Ictus') : '') +
+    '</div></fieldset>';
+}
+function planningValues(form, c) {
+  return {
+    dischargeForecast: form.elements.dischargeForecast.checked,
+    ...(zone(c.bed) === 'ui' ? { unitExit: form.elements.unitExit.checked } : {}),
+  };
+}
+function planningBadges(c, showDates = false) {
+  const flags = [
+    ['dischargeForecast', 'Previsión de alta'],
+    ...(zone(c.bed) === 'ui' ? [['unitExit', 'Posible salida de Unidad de Ictus']] : []),
+  ].filter(([flag]) => c[flag] === true);
+  return flags.length ? '<div class="planning-badges">' + flags.map(([flag, label]) =>
+    '<span class="transfer planning-notice">' + (flag === 'dischargeForecast' ? smileIcon : '') + e(label) +
+    (showDates && c[flag + 'At'] ? '<small>Desde ' + displayDate(c[flag + 'At']) + '</small>' : '') +
+    '</span>').join('') + '</div>' : '';
+}
+function vigilanceField(c) {
+  return '<label class="plan-check watch-check' + (c.vigilance ? ' on' : '') + '">' +
+    '<input type="checkbox" name="vigilance" ' + (c.vigilance ? 'checked' : '') + '>' +
+    '<span>Vigilancia especial</span></label>';
+}
+function openCase(b) {
+  const c = s.cases[b];
+  if (!c) {
+    editCase(b, null);
+    return;
+  }
+  modal(
+    b + ' · ' + diagnosisTitle(c.diagnosis),
+    '<div class="sectioninfo">' +
+      e(c.sex) +
+      (c.age !== null ? ' · ' + c.age + ' años' : '') +
+      ' · ' +
+      cargoName(c.cargo) +
+      ' · Ingreso ' +
+      displayDate(c.admission) + ' · Estancia: ' + e(stayLabel(c)) +
+      '</div>' +
+      (c.vigilance ? '<p class="plan-heading">Vigilancia especial' + (c.vigilanceAt ? ' · desde ' + displayDate(c.vigilanceAt) : '') + '</p>' : '') +
+      planningBadges(c, true) +
+      '<div class="clinical"><h3>Historia</h3><div>' +
+      e(c.history || 'No consta') +
+      '</div><h3>Situación y pendientes</h3><div>' +
+      e(c.focus || 'No consta') +
+      '</div><h3>Traslado</h3>' +
+      transferOverview(c) +
+      '<h3>Observaciones</h3><div>' +
+      e(c.observations || 'No consta') +
+      '</div><h3>Evoluciones</h3>' +
+      ((c.evolutions || []).length
+        ? c.evolutions.map((n, index) =>
+            '<section class="timeline evolution-note"><div class="evolution-heading"><strong>' +
+            displayDate(n.date) + ' · <span title="Hora de registro (Madrid)">' +
+            e(evolutionTime(n) || 'Hora no registrada') + '</span> · ' + e(n.actor) + '</strong>' +
+            '<button type="button" class="copy-evolution" data-copy-evolution="' + index +
+            '" aria-label="Copiar texto de esta evolución" title="Copiar texto de esta evolución">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>' +
+            '<p>' + e(n.text) + '</p><span class="copy-note-status sr-only" role="status"></span></section>'
+          ).join('')
+        : '<p class="muted">Sin evoluciones registradas</p>') +
+      '</div>',
+    '<button id="edit">Editar ficha</button><button id="move">Mover de cama</button><button id="transferOpen">↗ Traslado</button><button class="primary" id="evolve">＋ Evolución</button>'
+  );
+  $('#edit').onclick = () => editCase(b, c);
+  $('#move').onclick = () => move(b, c);
+  $('#transferOpen').onclick = () => transferForm(b);
+  $('#evolve').onclick = () => evolve(b, c);
+  $('#modal').querySelectorAll('[data-copy-evolution]').forEach(button => {
+    button.onclick = () => copyEvolution(button, c.evolutions[Number(button.dataset.copyEvolution)].text);
+  });
+}
+const copyResetTimers = new WeakMap();
+async function copyEvolution(button, text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    clearTimeout(copyResetTimers.get(button));
+    button.classList.add('copied');
+    button.setAttribute('aria-label', 'Texto de evolución copiado');
+    button.setAttribute('title', 'Texto copiado');
+    const feedback = button.closest('.evolution-note')?.querySelector('.copy-note-status');
+    if (feedback) feedback.textContent = 'Texto de evolución copiado';
+    copyResetTimers.set(button, setTimeout(() => {
+      button.classList.remove('copied');
+      button.setAttribute('aria-label', 'Copiar texto de esta evolución');
+      button.setAttribute('title', 'Copiar texto de esta evolución');
+      if (feedback) feedback.textContent = '';
+      copyResetTimers.delete(button);
+    }, 5000));
+  } catch {
+    merror('No se pudo copiar. Selecciona el texto de la evolución y utiliza Copiar.');
+  }
+}
+function editCase(b, c) {
+  const v = c || {
+    sex: 'No indicado',
+    age: null,
+    diagnosis: '',
+    cargo: zone(b) === 'ui' ? 'ictus' : 'general',
+    admission: date(),
+    history: '',
+    focus: '',
+    observations: '',
+  };
+  modal(
+    (c ? 'Editar ficha' : 'Añadir paciente') + ' · ' + b,
+    '<form id="caseform"><div class="fields"><label>Sexo<select name="sex">' +
+      opts(
+        [
+          ['No indicado', 'No indicado'],
+          ['Varón', 'Varón'],
+          ['Mujer', 'Mujer'],
+        ],
+        v.sex
+      ) +
+      '</select></label><label>Edad<input type="number" min="0" max="120" name="age" value="' +
+      e(v.age) +
+      '"></label><label>Fecha de ingreso<input type="date" name="admission" value="' +
+      e(v.admission) +
+      '" ' +
+      (c ? 'readonly' : '') +
+      ' required></label><label>Cargo<select name="cargo" ' +
+      (zone(b) === 'ui' ? 'disabled' : '') +
+      '>' +
+      opts(
+        [
+          ['ictus', 'Ictus'],
+          ['general', 'Neurología General'],
+        ],
+        v.cargo
+      ) +
+      '</select></label></div><label>Diagnóstico<input name="diagnosis" class="diagnosis-input" required maxlength="180" value="' +
+      e(diagnosisTitle(v.diagnosis)) +
+      '" placeholder="Diagnóstico principal"></label><label>Historia clínica<textarea name="history" rows="5">' +
+      e(v.history) +
+      '</textarea></label><label>Situación y cuestiones pendientes<textarea name="focus" rows="3">' +
+      e(v.focus) +
+      '</textarea></label><label>Observaciones (no se incluyen en el resumen)<textarea name="observations" rows="2">' +
+      e(v.observations) +
+      '</textarea></label>' + (c ? vigilanceField(c) + planningFields(c) : '') +
+      '</form>',
+    '<button id="cancel">Cancelar</button><button class="primary" id="save">Guardar ficha</button>'
+  );
+  $('#cancel').onclick = close;
+  $('#save').onclick = () => {
+    const f = $('#caseform');
+    if (!f.reportValidity()) return;
+    const data = Object.fromEntries(new FormData(f));
+    if (c) Object.assign(data, planningValues(f, c), { vigilance: f.elements.vigilance.checked });
+    mutate({ action: c ? 'edit' : 'admit', bed: b, caseId: c?.id, case: data });
+  };
+}
+function stayLabel(c) {
+  const days = stayDays(c.admission);
+  return days === null ? 'No consta' : days + (days === 1 ? ' día' : ' días');
+}
+function transferDelayCompact(c) {
+  const delays = transferDelays(c);
+  if (!delays.length) return '';
+  return '<small class="transfer-delay">' + delays.map(d => d.days + ' d desde ' + e(d.label.toLowerCase())).join(' · ') + '</small>';
+}
+function transferDelayPanel(c) {
+  const delays = transferDelays(c);
+  if (!delays.length) return '';
+  return '<div class="delay-panel"><h4>Demora del traslado</h4><div class="delay-items">' +
+    delays.map(d => '<div><small>Desde ' + e(d.label.toLowerCase()) + '</small><strong>' +
+      d.days + (d.days === 1 ? ' día' : ' días') + '</strong><small>' + displayDate(d.date) + '</small></div>').join('') +
+    '</div><small class="muted">Días naturales desde los hitos de la solicitud vigente.</small></div>';
+}
+function latestTransferDate(c) {
+  const events = c.transferEvents || [];
+  const event = [...events].reverse().find(item => item.stage === c.transfer);
+  return event ? displayDate(event.date) : 'Fecha no registrada';
+}
+function transferOverview(c) {
+  if (!c.transfer || c.transfer === 'none') return '<p class="muted">Sin traslado registrado.</p>';
+  const dates = eventDates(c);
+  return '<div class="transfer-overview"><div><strong>' +
+    e(transferLabel(c.transfer)) + '</strong> · ' + e(latestTransferDate(c)) +
+    '</div><p>' + e(c.destination || 'Destino no indicado') + '</p>' +
+    '<ul class="milestone-compact">' +
+    [...transferStages, ['declined', transferLabel('declined')]].filter(([key]) => dates[key]).map(([key, label]) =>
+      '<li>' + e(label) + '<strong>' + displayDate(dates[key]) + '</strong></li>'
+    ).join('') + '</ul>' + transferDelayPanel(c) + '</div>';
+}
+function transferForm(b) {
+  const c = s.cases[b];
+  if (!c) return;
+  const destination = destinationSelection(c);
+  const dates = eventDates(c);
+  const active = c.transfer || 'none';
+  const actions = transferStages.map(([key, label], index) => {
+    const current = active === key;
+    const labelDate = dates[key] ? displayDate(dates[key]) :
+      current ? 'Fecha no registrada' : 'Sin registrar';
+    return '<div class="transfer-step ' + (dates[key] ? 'recorded' : '') + (current ? ' current' : '') + '">' +
+      '<span class="step-icon" aria-hidden="true">' + (dates[key] ? '✓' : ['↗', '✓', '→'][index]) + '</span>' +
+      '<div class="step-info"><strong>' + e(label) + '</strong><small>' + labelDate + '</small></div>' +
+      '<button data-stage="' + key + '" class="' + (current ? '' : 'primary') +
+      '" aria-label="' + e((current && dates[key] ? 'Registrado: ' : 'Registrar: ') + label) + '"' +
+      (current && dates[key] ? ' disabled' : '') + '>' +
+      (current && dates[key] ? 'Registrado' : 'Registrar') + '</button></div>';
+  }).join('');
+  const history = (c.transferEvents || []).slice().reverse().map(event =>
+    '<div class="transfer-history-item"><strong>' + displayDate(event.date) + ' · ' +
+    e(event.stage === 'destination' ? 'Cambio de destino' : transferLabel(event.stage)) +
+    '</strong>' + (event.destination ? '<small>' + e(event.destination) + '</small>' : '') +
+    '<small>' + e(event.actor || '') + '</small></div>').join('');
+  modal('Traslado · ' + b,
+    '<div class="transfer-header"><h3>' + e(diagnosisTitle(c.diagnosis)) + '</h3>' +
+    '<span class="transfer-state">' + e(transferLabel(active)) + '</span></div>' +
+    '<form id="transfer-form"><label>Destino del traslado<select name="destinationCode" id="transfer-destination">' +
+    opts(transferDestinations, destination.code) + '</select></label>' +
+    '<label id="other-destination" ' + (destination.code === 'other' ? '' : 'hidden') +
+    '>Especificar otro destino<input id="other-destination-input" maxlength="180" value="' +
+    e(destination.other) + '" placeholder="Hospital, unidad o centro"></label></form>' +
+    '<h3 class="transfer-heading">Solicitud y gestión del traslado</h3>' +
+    '<p class="muted transfer-hint">Pendiente de gestión: aceptado por el destino. Pendiente de traslado: aceptado y gestionado. Cada hito se guarda con la fecha de hoy (' + displayDate(date()) + ').</p>' +
+    '<div class="transfer-steps">' + actions + '</div>' + transferDelayPanel(c) +
+    (active !== 'none' ? '<div class="transfer-secondary"><button id="save-destination">Guardar cambio de destino</button>' +
+      (active === 'declined' && dates.declined
+        ? '<span class="transfer-state">' + e(transferLabel('declined')) + ' · ' + displayDate(dates.declined) + '</span>'
+        : '<button id="decline-transfer" class="danger">' + e(transferLabel('declined')) + '</button>') +
+      '</div>' : '') +
+    (history ? '<details class="transfer-log"><summary>Historial de traslado</summary>' + history + '</details>' : '') +
+    '<p class="muted transfer-hint">Gestionar el traslado no libera la cama. El alta se registra por separado.</p>',
+    '<button id="back-patient">Volver a la ficha</button>');
+  const sel = $('#transfer-destination');
+  const other = $('#other-destination-input');
+  const syncOther = () => {
+    const required = sel.value === 'other';
+    $('#other-destination').hidden = !required;
+    other.required = required;
+  };
+  sel.onchange = syncOther;
+  syncOther();
+  const save = stage => {
+    if (!$('#transfer-form').reportValidity()) return;
+    if (stage === 'declined' && !confirm('¿Registrar que el servicio o centro de destino ha denegado el traslado?')) return;
+    mutate({
+      action: 'transfer',
+      bed: b,
+      caseId: c.id,
+      stage,
+      destinationCode: sel.value,
+      destinationOther: other.value,
+    }, () => transferForm(b));
+  };
+  $('#modal').querySelectorAll('[data-stage]').forEach(button => {
+    button.onclick = () => save(button.dataset.stage);
+  });
+  $('#save-destination')?.addEventListener('click', () => save('destination'));
+  $('#decline-transfer')?.addEventListener('click', () => save('declined'));
+  $('#back-patient').onclick = () => openCase(b);
+}
+function evolve(b, c) {
+  modal(
+    'Nueva evolución · ' + b,
+    '<form id="eform"><label>Fecha<input type="date" name="date" value="' +
+      date() +
+      '" required></label><p class="hint">La hora de registro se guarda automáticamente y se muestra en formato de 24 horas (HH:MM), con la hora de Madrid.</p><label>Evolución<textarea rows="8" name="text" required placeholder="Hallazgos, evolución y plan"></textarea></label>' +
+      vigilanceField(c) + planningFields(c) +
+      '</form>',
+    '<button class="primary" id="esave">Guardar evolución</button>'
+  );
+  $('#esave').onclick = () => {
+    const f = $('#eform');
+    if (f.reportValidity())
+      mutate({
+        action: 'evolve',
+        bed: b,
+        caseId: c.id,
+        ...Object.fromEntries(new FormData(f)),
+        vigilance: f.elements.vigilance.checked,
+        ...planningValues(f, c),
+      });
+  };
+}
+function move(b, c) {
+  const available = allBeds(s).filter(x => !s.cases[x]);
+  modal(
+    'Traslado interno · ' + b,
+    '<label>Cama de destino<select id="target"' + (available.length ? '' : ' disabled') + '>' +
+      (available.length
+        ? opts(available.map(x => [x, x]), '')
+        : '<option value="">No hay camas libres</option>') +
+      '</select></label>' +
+      '<details class="move-new-bed"' + (available.length ? '' : ' open') + '>' +
+      '<summary>＋ Crear una cama nueva</summary>' +
+      '<form id="move-create-form"><label>Código de la nueva cama' +
+      '<input id="move-new-code" required maxlength="24" autocomplete="off" placeholder="B333.B o UCRI1"></label>' +
+      '<p class="muted">Se añadirá al mapa y recibirá este paciente en una sola operación.</p>' +
+      '<button class="primary" type="submit">Crear cama y mover paciente</button></form></details>' +
+      '<p>Se conservarán su fecha de ingreso, historia y evoluciones. No se contabiliza un nuevo ingreso.</p>',
+    '<button id="moveCancel">Cancelar</button>' +
+    '<button class="primary" id="moveYes"' + (available.length ? '' : ' disabled') +
+    '>Confirmar cambio de cama</button>'
+  );
+  $('#moveCancel').onclick = close;
+  $('#moveYes').onclick = () =>
+    mutate({
+      action: 'move',
+      bed: b,
+      caseId: c.id,
+      target: $('#target').value,
+    });
+  $('#move-create-form').onsubmit = ev => {
+    ev.preventDefault();
+    const dest = bedCode($('#move-new-code').value);
+    if (!validBed(dest)) return merror('Código de cama de destino no válido.');
+    if (allBeds(s).includes(dest))
+      return merror('La cama ya existe. Selecciónala en el listado si está libre.');
+    if (s.extra.length >= 100) return merror('Límite de camas adicionales.');
+    mutate({ action: 'move', bed: b, caseId: c.id, target: dest, createTarget: true },
+      () => openCase(dest));
+  };
+}
+function discharge(b) {
+  const c = s.cases[b];
+  if (!c) return;
+  modal(
+    'Dar de alta · ' + b,
+    '<p>Se liberará la cama y se conservará la ficha completa en el archivo del servicio.</p><strong>' +
+      e(diagnosisTitle(c.diagnosis)) +
+      '</strong>',
+    '<button id="cancel">Cancelar</button><button id="confirm" class="danger">Confirmar alta</button>'
+  );
+  $('#cancel').onclick = close;
+  $('#confirm').onclick = () =>
+    mutate({ action: 'discharge', bed: b, caseId: c.id });
+}
+function removeBed(b) {
+  modal(
+    'Eliminar cama · ' + b,
+    '<p>Se retirará del mapa general una cama adicional vacía.</p>',
+    '<button id="cancel">Cancelar</button><button class="danger" id="confirm">Eliminar cama</button>'
+  );
+  $('#cancel').onclick = close;
+  $('#confirm').onclick = () => mutate({ action: 'removeBed', bed: b });
+}
+function addBed() {
+  modal(
+    'Añadir cama',
+    '<label>Código de cama<input id="newbed" placeholder="B333.B"></label><p>Se asignará automáticamente a su zona según el código. Para cuidados intermedios o recuperación, usa UCRI, UCA o URPA seguido del número de cama (por ejemplo, UCRI1).</p>',
+    '<button class="primary" id="confirm">Crear cama</button>'
+  );
+  $('#confirm').onclick = () =>
+    mutate({ action: 'addBed', bed: bedCode($('#newbed').value) });
+}
+function choose() {
+  let bs = allBeds(s).filter(
+    b => cargo === 'all' || s.cases[b]?.cargo === cargo
+  );
+  modal(
+    'Seleccionar mis camas',
+    '<p>Esta selección pertenece a tu cuenta y no modifica las de los demás.</p><div class="checkboxgrid">' +
+      bs
+        .map(
+          b =>
+            '<label class="check"><input type="checkbox" value="' +
+            e(b) +
+            '" ' +
+            (selected.includes(b) ? 'checked' : '') +
+            '> ' +
+            e(b) +
+            (s.cases[b] ? ' · ' + e(diagnosisTitle(s.cases[b].diagnosis)) : '') +
+            '</label>'
+        )
+        .join('') +
+      '</div>',
+    '<button class="primary" id="save">Guardar selección</button>'
+  );
+  $('#save').onclick = async () => {
+    const next = [
+      ...selected.filter(b => !bs.includes(b)),
+      ...Array.from($('#modal').querySelectorAll('input:checked')).map(
+        x => x.value
+      ),
+    ];
+    try {
+      if (!demo) await registryApi.put('/api/preferences', { selected: next });
+      selected = next;
+      if (demo) keepDemo();
+      mode = 'mine';
+      close();
+      renderMap();
+    } catch (err) {
+      merror(err);
+    }
+  };
+}
+function resetMenu() {
+  if (demo || role !== 'owner') return;
+  modal('Administrar registro · Solo propietario',
+    '<div class="reset-options">' +
+    '<button id="resetAdmissions" class="reset-option"><strong>Borrar todos los datos de ingresos</strong><small>Elimina casos activos, altas archivadas y estadísticas. Conserva todas las camas.</small></button>' +
+    '<button id="resetMap" class="reset-option"><strong>Restablecer mapa completo</strong><small>Elimina los mismos datos y las camas adicionales. Conserva las camas fijas del servicio.</small></button></div>' +
+    '<p class="reset-warning">Estas operaciones afectan al registro compartido de todo el equipo.</p>',
+    '<button id="cancelReset">Cancelar</button>');
+  $('#resetAdmissions').onclick = () => confirmReset('admissions');
+  $('#resetMap').onclick = () => confirmReset('map');
+  $('#cancelReset').onclick = close;
+}
+function confirmReset(mode) {
+  if (demo || role !== 'owner') return;
+  const map = mode === 'map';
+  modal(map ? 'Restablecer mapa completo' : 'Borrar datos de ingresos',
+    '<p class="reset-warning">Se eliminarán los casos activos, las altas archivadas y las estadísticas de ingresos.' +
+    (map ? ' También desaparecerán las camas adicionales; las camas fijas se conservarán.' : ' Se conservará el mapa de camas.') +
+    ' Esta acción no se puede deshacer desde la aplicación.</p>' +
+    '<p>Para confirmar, escribe <strong>BORRAR</strong>.</p>' +
+    '<label>Confirmación<input id="resetPhrase" autocomplete="off" placeholder="BORRAR"></label>',
+    '<button id="resetBack">Volver</button><button class="danger" id="resetCommit" disabled>Confirmar borrado</button>');
+  $('#resetBack').onclick = resetMenu;
+  $('#resetPhrase').oninput = () => { $('#resetCommit').disabled = $('#resetPhrase').value !== 'BORRAR'; };
+  $('#resetCommit').onclick = async () => {
+    if (pending || $('#resetPhrase').value !== 'BORRAR') return;
+    pending = true;
+    $('#resetCommit').disabled = true;
+    try {
+      s = (await registryApi.post('/api/reset/begin', {
+        revision: s.revision, requestId: crypto.randomUUID(), mode, confirmation: 'BORRAR',
+      })).data;
+      close();
+      draw();
+    } catch (err) {
+      merror(fmtErr(err) + ' Actualiza el mapa antes de volver a intentarlo.');
+      $('#resetCommit').disabled = false;
+      return;
+    } finally { pending = false; }
+    await continueReset();
+  };
+}
+async function continueReset() {
+  if (demo || role !== 'owner' || !s.resetJob || pending) return;
+  pending = true;
+  if ($('#resumeReset')) $('#resumeReset').disabled = true;
+  try {
+    // Bounded batches. If interrupted, the same owner can resume without repeating the reset.
+    for (let i = 0; i < 20 && s.resetJob; i++) {
+      status('Eliminando ' + (s.resetJob.phase === 'archive' ? 'archivo' : 'estadísticas') + '…');
+      s = (await registryApi.post('/api/reset/step', {
+        revision: s.revision, requestId: s.resetJob.id,
+      })).data;
+    }
+    cursor = null;
+    draw();
+    status(s.resetJob ? 'Limpieza pendiente. Pulsa Continuar limpieza.' : 'Registro limpiado correctamente.');
+  } catch (err) {
+    status('Limpieza pendiente. Actualiza el estado antes de continuar. ' + fmtErr(err), true);
+    if ($('#resumeReset')) $('#resumeReset').disabled = false;
+  } finally { pending = false; }
+}
+let documentOperations = 0;
+let statsReportActions = null;
+function reportButtons() {
+  return '<button id="report-print">Imprimir</button><button id="report-download">Descargar PDF</button>';
+}
+function reportStatusPanel() {
+  return '<p id="report-status" class="report-status" role="status" aria-live="polite" tabindex="-1"></p>';
+}
+function bindReportActions(selection, options = {}) {
+  const prefix = options.prefix || 'report';
+  const reportStatus = $('#' + prefix + '-status');
+  const printButton = $('#' + prefix + '-print');
+  const buttons = [printButton, $('#' + prefix + '-download')];
+  const bindingUser = user?.userId, bindingSession = privacySession;
+  const available = options.available || (() => true);
+  const active = options.active || (() => $('#modal')?.open);
+  const context = options.context || (() => String(s.revision));
+  let busy = false, retryAt = 0, cachedPdf = null, cachedFile = null, cachedContext = null;
+  const reveal = () => reportStatus.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+  const ready = key => cachedFile && cachedPdf && cachedContext === key &&
+    Date.parse(cachedPdf.expiresAt) > Date.now() + 5000;
+  let lastContext = context();
+  const label = () => {
+    const key = context();
+    if (key !== lastContext) {
+      cachedPdf = null; cachedFile = null; cachedContext = null;
+      reportStatus.textContent = '';
+      lastContext = key;
+    }
+    printButton.textContent = !desktopDocuments() && ready(key) ? 'Imprimir ahora' : 'Imprimir';
+  };
+  const generate = async delivery => {
+    if (busy || Date.now() < retryAt || !available()) return;
+    const requestContext = context();
+    const readyAtClick = ready(requestContext);
+    busy = true;
+    documentOperations++;
+    buttons.forEach(button => { button.disabled = true; });
+    const requester = user?.userId, session = privacySession;
+    const revision = s.revision;
+    const current = () => reportStatus.isConnected && active() && available() && context() === requestContext &&
+      user?.userId === requester && requester === bindingUser && (demo || privacyAccepted) &&
+      privacySession === session && session === bindingSession;
+    reportStatus.classList.remove('error');
+    reportStatus.textContent = readyAtClick ? 'Preparando salida…' : 'Preparando documento…';
+    reveal();
+    let deadline, fileDeadline;
+    try {
+      if (!current()) return;
+      if (!readyAtClick) {
+        cachedPdf = null; cachedFile = null; cachedContext = null;
+        const selected = typeof selection === 'function' ? selection() : selection;
+        const cs = selected.caseIds ? selected.caseIds.map(id =>
+          Object.values(s.cases).find(c => c.id === id) || reportArchiveCases.get(id)).filter(Boolean) : [];
+        if (selected.kind === 'summary' && cs.length !== selected.caseIds.length)
+          throw new Error('Algún caso ha cambiado. Abre otra vez el resumen.');
+        const result = await Promise.race([generateReportPdf(selected, s, cs, demo),
+          new Promise((resolve, reject) => { deadline = setTimeout(() => reject(new Error('La preparación está tardando demasiado. Vuelve a intentarlo.')), 40000); })]);
+        clearTimeout(deadline);
+        if (!current()) return;
+        cachedFile = { blob: result.blob, filename: result.filename };
+        cachedPdf = { id: crypto.randomUUID(), filename: result.filename,
+          expiresAt: new Date(Date.now() + 300000).toISOString(), warnings: [] };
+        cachedContext = requestContext;
+      }
+      if (!current()) return;
+      if (!ready(requestContext)) throw new Error('El PDF ha caducado durante la preparación. Vuelve a intentarlo.');
+      if (delivery === 'download') {
+        downloadPdfFile(cachedFile.blob, cachedFile.filename);
+        reportStatus.textContent = 'Descarga iniciada: ' + cachedFile.filename + '. La aplicación permanece abierta.';
+      } else if (desktopDocuments()) {
+        reportStatus.textContent = 'Abriendo el cuadro de impresión…';
+        await printPdfFile(cachedFile.blob);
+        if (current()) reportStatus.textContent = 'Se ha solicitado el cuadro de impresión. La aplicación conserva la sesión.';
+      } else if (!readyAtClick) {
+        // Rendering can outlast browser user activation. Reuse this same button.
+        reportStatus.textContent = 'PDF preparado. Pulsa Imprimir ahora y elige Imprimir en el selector de Android.';
+      } else {
+        // No await or network operation precedes this call on a ready-button tap.
+        const result = await sharePdfForPrinting(cachedFile.blob, cachedFile.filename);
+        if (current()) reportStatus.textContent = result === 'cancelled'
+          ? 'Selección cancelada. Puedes volver a pulsar Imprimir ahora.'
+          : result === 'unsupported'
+            ? 'Este dispositivo no ofrece el selector para imprimir. Utiliza Descargar PDF y la opción Imprimir de Android.'
+            : 'Documento entregado al sistema. La impresión se completa desde la opción Imprimir de Android.';
+      }
+      if (current() && cachedPdf.warnings?.length) reportStatus.append(' Revisa el formato antes de utilizarlo.');
+      reveal();
+    } catch (failure) {
+      if (!current()) return;
+      if (!ready(requestContext)) { cachedPdf = null; cachedFile = null; cachedContext = null; }
+      reportStatus.classList.add('error');
+      const wait = Number(failure?.response?.data?.retryAfterSeconds);
+      if (wait > 0) {
+        const delay = Math.min(wait, 86400) * 1000;
+        retryAt = Date.now() + delay;
+        setTimeout(() => { if (current() && !busy) buttons.forEach(button => { button.disabled = false; }); }, delay);
+      }
+      reportStatus.textContent = fmtErr(failure) + (wait > 0 ? ' Reintenta dentro de ' + Math.ceil(wait) + ' segundos.' : ' Puedes volver a intentarlo.');
+      reveal();
+    } finally {
+      clearTimeout(deadline); clearTimeout(fileDeadline);
+      busy = false;
+      documentOperations = Math.max(0, documentOperations - 1);
+      if (current()) {
+        label();
+        if (Date.now() >= retryAt) buttons.forEach(button => { button.disabled = false; });
+      }
+    }
+  };
+  buttons[0].onclick = () => generate('print');
+  buttons[1].onclick = () => generate('download');
+  return { refresh: label, busy: () => busy };
+}
+
+const reportArchiveCases = new Map();
+function showSummary(cs) {
+  for (const c of cs.filter(Boolean)) reportArchiveCases.set(c.id, c);
+  const text = cs
+    .filter(Boolean)
+    .map(summary)
+    .join('\n\n══════════════════════════\n\n');
+  modal(
+    'Resumen clínico',
+    reportStatusPanel() + '<pre id="summary">' + e(text || 'No hay pacientes.') + '</pre>',
+    '<button id="copy" class="primary">Copiar texto</button>' + reportButtons()
+  );
+  bindReportActions({ kind: 'summary', caseIds: cs.filter(Boolean).map(c => c.id) });
+  $('#copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      $('#copy').textContent = 'Copiado';
+    } catch {
+      merror('Selecciona el texto y utiliza Copiar.');
+    }
+  };
+}
+async function openArchive(next = false) {
+  try {
+    let rows;
+    if (demo) rows = archive;
+    else {
+      const r = (
+        await registryApi.get('/api/archive', {
+          params: next && cursor ? { cursor } : {},
+        })
+      ).data;
+      rows = r.items;
+      cursor = r.nextToken || null;
+    }
+    modal(
+      'Archivo de altas',
+      '<p>Fichas conservadas después del alta.</p>' +
+        (rows.length
+          ? rows
+              .map(
+                (r, i) =>
+                  '<div class="archiverow"><div><strong>' +
+                  e(r.bed) +
+                  ' · ' +
+                  e(diagnosisTitle(r.diagnosis)) +
+                  '</strong><small>Alta ' +
+                  displayDate(r.dischargedAt) +
+                  '</small></div><button data-archive="' +
+                  i +
+                  '">Resumen</button></div>'
+              )
+              .join('')
+          : '<p class="empty">No hay altas archivadas.</p>'),
+      (!demo && cursor ? '<button id="next">Página siguiente</button>' : '') +
+        '<button id="back">Cerrar</button>'
+    );
+    $('#back').onclick = close;
+    $('#next')?.addEventListener('click', () => openArchive(true));
+    $('#modal')
+      .querySelectorAll('[data-archive]')
+      .forEach(
+        b => (b.onclick = () => showSummary([rows[Number(b.dataset.archive)]]))
+      );
+  } catch (err) {
+    modal('Archivo', alertPanel(fmtErr(err)));
+  }
+}
+function statsMetric(label, value, note = '') {
+  return '<div class="stat-kpi"><span>' + e(label) + '</span><strong>' + e(value) +
+    '</strong>' + (note ? '<small>' + e(note) + '</small>' : '') + '</div>';
+}
+const daysLabel = n => n === null ? '—' : n.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' d';
+function statsTable(rows) {
+  return '<div class="stat-table">' + rows.map(([label, count]) =>
+    '<div><span>' + e(label) + '</span><strong>' + e(count) + '</strong></div>').join('') + '</div>';
+}
+function statsPatients(cs, transfer = false) {
+  if (!cs.length) return '<p class="muted">No hay pacientes en este grupo.</p>';
+  return '<div class="stat-patient-list">' + [...cs].sort((a,b) => a.bed.localeCompare(b.bed, 'es', {numeric:true})).map(c =>
+    '<div class="stat-patient"><div><strong>' + e(c.bed) + '</strong> · ' + e(diagnosisTitle(c.diagnosis)) +
+    (transfer ? '<small>' + e(transferLabel(c.transfer)) + ' · ' + e(c.destination || 'Destino no indicado') +
+      ' · ' + e(latestTransferDate(c)) + '</small>' + transferDelayCompact(c) : '<small>' + e(cargoName(c.cargo)) + '</small>') +
+    '</div><button data-stat-bed="' + e(c.bed) + '">Ficha</button></div>').join('') + '</div>';
+}
+function updateRange() {
+  const today = date();
+  if (statsRange === 'seven') { statsStart = sevenDays(today)[0]; statsEnd = today; }
+  if (statsRange === 'month') { statsStart = today.slice(0,7) + '-01'; statsEnd = today; }
+  if (statsRange === 'all') { statsStart = ''; statsEnd = today; }
+}
+function statisticsExportReady() {
+  return statsPage && statsComplete && statsRevision === s.revision && !s.resetJob &&
+    $('#stats-start')?.value === statsStart && $('#stats-end')?.value === statsEnd;
+}
+function updateStatisticsExportButtons() {
+  const ready = statisticsExportReady() && !statsReportActions?.busy();
+  statsReportActions?.refresh();
+  const hint = $('#stats-export-hint');
+  if (hint) hint.textContent = !statsComplete ? 'Consultando el histórico. Los documentos PDF se activarán al terminar.'
+      : ready ? desktopDocuments() ? 'A4 · Descargar PDF guarda el archivo e Imprimir solicita el cuadro de impresión, sin ventanas intermedias de la aplicación.' : 'A4 · Descarga directa. Para imprimir, prepara el PDF y pulsa Imprimir ahora en este mismo lugar; elige Imprimir en Android.'
+        : 'Actualiza las estadísticas y comprueba el intervalo de fechas antes de exportar.';
+  ['print', 'download'].forEach(action => {
+    const button = $('#stats-' + action);
+    if (!button) return;
+    button.disabled = !ready;
+    button.title = ready ? 'Exportar las estadísticas del periodo seleccionado' : 'Espera a que termine la consulta del histórico';
+  });
+}
+function bindStatisticsReportActions() {
+  return bindReportActions(() => {
+    const x = calculateStatistics(Object.values(s.cases), statsArchive, statsStart, statsEnd);
+    return { kind: 'statistics', statistics: statisticsSnapshot(x, statsStart, statsEnd, statsArchive.length) };
+  }, {
+    prefix: 'stats', available: statisticsExportReady, active: () => statsPage,
+    context: () => JSON.stringify([s.revision, statsRevision, statsStart, statsEnd, statsArchive.length]),
+  });
+}
+
+function drawStatistics() {
+  if (!statsPage || !$('#stats-content')) return;
+  updateStatisticsExportButtons();
+  const active = Object.values(s.cases);
+  const x = calculateStatistics(active, statsArchive, statsStart, statsEnd);
+  const current = '<section class="stat-section"><div class="stat-section-head"><div><h2>Censo actual</h2><p>No depende del intervalo histórico seleccionado.</p></div></div>' +
+    '<div class="stat-kpis">' +
+    statsMetric('Pacientes ingresados', x.active, allBeds(s).length + ' camas en el mapa') +
+    statsMetric('Cargo Ictus', x.activeIctus) + statsMetric('Neurología General', x.activeGeneral) +
+    statsMetric('Estancia media actual', daysLabel(x.activeStay), 'Pacientes aún ingresados') + '</div>' +
+    '<div class="stat-two"><div class="stat-panel"><h3>Ingresados por ubicación</h3>' +
+      statsTable(x.activeZones.map(z => [z.label, z.count])) + '</div>' +
+      '<div class="stat-panel"><h3>Planificación de salidas</h3><div class="stat-kpis compact">' +
+        statsMetric('Previsión de alta', x.forecast.length) + statsMetric('Posible salida de UI', x.exitUnit.length) +
+        '</div><h4>Previsión de alta</h4>' + statsPatients(x.forecast) +
+        '<h4>Posible salida de Unidad de Ictus</h4>' + statsPatients(x.exitUnit) + '</div></div></section>';
+  const pending = '<section class="stat-section"><div class="stat-section-head"><div><h2>Traslados · situación actual</h2><p>Pacientes que siguen ingresados; una denegación no se cuenta como pendiente.</p></div></div>' +
+    '<div class="stat-kpis">' +
+    x.currentTransfer.map(t => statsMetric(t.label, t.count)).join('') + '</div>' +
+    '<div class="stat-two"><div class="stat-panel"><h3>Traslados pendientes</h3>' + statsPatients(x.currentPending,true) +
+    '</div><div class="stat-panel"><h3>Traslados denegados</h3>' + statsPatients(x.currentDenied,true) + '</div></div></section>';
+  let history;
+  if (!statsComplete) {
+    history = '<section class="stat-section"><h2>Actividad del periodo</h2><p class="muted">Los indicadores históricos se mostrarán al terminar de consultar el archivo, para evitar cifras incompletas.</p></section>';
+  } else {
+    const max = Math.max(1, ...x.timeline.map(r => r.total));
+    history = '<section class="stat-section"><div class="stat-section-head"><div><h2>Actividad del periodo</h2><p>' +
+      (statsStart ? displayDate(statsStart) : 'Desde el primer registro') + ' — ' + displayDate(statsEnd) + '</p></div></div>' +
+      '<div class="stat-kpis">' + statsMetric('Ingresos en el periodo', x.admitted) +
+      statsMetric('Altas efectivas', x.discharged) +
+      statsMetric('Estancia media al alta', daysLabel(x.meanStay), x.staySample + ' altas con fechas válidas') +
+      statsMetric('Ingresos totales del registro', x.totalAll, 'Todos los periodos') + '</div>' +
+      '<div class="stat-two"><div class="stat-panel"><h3>Ingresos por ' + (x.monthly ? 'mes' : 'día') + '</h3><div class="stat-chart">' +
+      x.timeline.map(r => '<div class="barrow"><span>' + (x.monthly ? e(r.day.slice(5) + '/' + r.day.slice(0,4)) : displayDate(r.day)) +
+        '</span><div class="bar"><i style="width:' + (100*r.total/max) + '%"></i></div><b>' + r.total + '</b></div>').join('') +
+      '</div></div><div class="stat-panel"><h3>Ingresos por cargo</h3>' +
+      statsTable([['Ictus',x.admittedIctus],['Neurología General',x.admittedGeneral]]) + '<h3>Ingresos por ubicación</h3>' +
+      statsTable(x.admissionZones.map(z => [z.label,z.count])) +
+      (x.legacy ? '<p class="stat-note">' + x.legacy + ' ingresos anteriores no tienen cargo o ubicación inicial registrados: se usa el dato actual o último conocido.</p>' : '') +
+      '</div></div><div class="stat-panel stat-events"><h3>Actividad de traslados en el periodo</h3><p class="muted">Hitos registrados por fecha, incluidos pacientes dados de alta. Una solicitud puede tener varios hitos.</p><div class="stat-kpis">' +
+      x.transferHistory.map(t => statsMetric(t.label,t.count)).join('') + '</div></div>' +
+      '<p class="stat-note">Estancias calculadas en días naturales transcurridos entre ingreso y alta (o hoy para el censo actual). Los cambios de cama no son ingresos nuevos.</p></section>';
+  }
+  $('#stats-content').innerHTML = current + pending + history;
+  $('#stats-content').querySelectorAll('[data-stat-bed]').forEach(button => {
+    button.onclick = () => { const bed = button.dataset.statBed; draw(); openCase(bed); };
+  });
+}
+async function loadStatsArchive(append = false) {
+  const token = ++statsLoadId;
+  if (!append) {
+    statsArchive = [];
+    statsCursor = null;
+    statsComplete = false;
+    statsRevision = s.revision;
+  }
+  const stateEl = $('#stats-load');
+  if (!stateEl) return;
+  stateEl.innerHTML = '<span>Consultando el archivo de altas…</span>';
+  drawStatistics();
+  try {
+    if (demo) {
+      statsArchive = archive.map(statsArchiveRow);
+      statsComplete = true;
+    } else {
+      for (let i = 0; i < 15; i++) {
+        const r = (await registryApi.get('/api/statistics/archive', { params: {
+          revision: statsRevision, ...(statsCursor ? { cursor: statsCursor } : {}),
+        } })).data;
+        if (token !== statsLoadId || !statsPage) return;
+        statsArchive.push(...r.items);
+        statsCursor = r.nextToken || null;
+        if (!statsCursor) { statsComplete = true; break; }
+      }
+    }
+    if (token !== statsLoadId || !statsPage) return;
+    stateEl.innerHTML = statsComplete
+      ? '<span>Archivo actualizado · ' + statsArchive.length + ' altas registradas</span>'
+      : '<span>Archivo en curso · ' + statsArchive.length + ' altas consultadas</span><button id="stats-more">Continuar consulta</button>';
+    $('#stats-more')?.addEventListener('click', () => loadStatsArchive(true));
+    drawStatistics();
+  } catch (err) {
+    if (token !== statsLoadId || !statsPage) return;
+    stateEl.innerHTML = '<span class="error">' + e(fmtErr(err)) + '</span><button id="stats-retry">Actualizar estadísticas</button>';
+    $('#stats-retry').onclick = () => demo ? showStats() : refresh();
+  }
+}
+function showStats() {
+  statsReportActions = null;
+  statsPage = true;
+  updateRange();
+  shell('<main class="dashboard statistics-page"><div class="page-head"><div><p class="overline">ACTIVIDAD ASISTENCIAL · NEUROLOGÍA</p><h1>Estadísticas</h1><p class="subtitle">Censo, ingresos, estancias y planificación de traslados y altas</p></div><button id="stats-back" class="primary">← Mapa de camas</button></div>' +
+    '<div class="' + (demo ? 'pilot' : 'registry-notice') + '">' + (demo ? 'PRUEBA LOCAL · Solo ejemplos ficticios. Los cambios no llegan al servidor.' :
+      'Acceso profesional · No introducir datos identificativos de pacientes.') + '</div>' +
+    '<div class="stats-toolbar"><label>Periodo histórico<select id="stats-range">' +
+      opts([['seven','Últimos 7 días'],['month','Mes actual'],['all','Todo el registro'],['custom','Intervalo personalizado']], statsRange) +
+      '</select></label><label>Desde<input id="stats-start" type="date" max="' + date() + '" value="' + e(statsStart) + '"></label>' +
+      '<label>Hasta<input id="stats-end" type="date" max="' + date() + '" value="' + e(statsEnd) + '"></label>' +
+      '<button id="stats-refresh">Actualizar</button><div class="stats-export-actions" role="group" aria-label="Documentos de estadísticas">' +
+      '<button id="stats-print" disabled>Imprimir</button>' +
+      '<button id="stats-download" disabled>Descargar PDF</button></div><span id="status" role="status"></span></div>' +
+    '<p id="stats-export-hint" class="report-hint" role="status"></p><p id="stats-status" class="report-status" role="status" aria-live="polite"></p>' +
+    '<div id="stats-load" class="stats-load" role="status"></div><div id="stats-content"></div></main>');
+  $('#stats-back').onclick = draw;
+  $('#stats-refresh').onclick = () => demo ? showStats() : refresh();
+  statsReportActions = bindStatisticsReportActions();
+  const applyRange = () => {
+    $('#stats-start').value = statsStart;
+    $('#stats-end').value = statsEnd;
+    $('#stats-start').disabled = statsRange !== 'custom';
+    $('#stats-end').disabled = statsRange !== 'custom';
+  };
+  applyRange();
+  $('#stats-range').onchange = ev => {
+    statsRange = ev.target.value;
+    if (statsRange === 'custom' && !statsStart) statsStart = sevenDays()[0];
+    updateRange(); applyRange(); drawStatistics();
+  };
+  const changeDates = () => {
+    const start = $('#stats-start').value, end = $('#stats-end').value;
+    if (!start || !end || start > end || end > date()) {
+      ['print', 'download'].forEach(action => { $('#stats-' + action).disabled = true; });
+      $('#stats-export-hint').textContent = 'Selecciona un intervalo de fechas válido para exportar.';
+      status('Selecciona un intervalo de fechas válido.', true); return;
+    }
+    statsStart = start; statsEnd = end; status(''); drawStatistics();
+  };
+  $('#stats-start').onchange = changeDates;
+  $('#stats-end').onchange = changeDates;
+  loadStatsArchive();
+}
+function updateActivityCount() {
+  const counter = $('#activityCount');
+  if (counter) counter.textContent = recentActivity(s).length;
+}
+const activityTime = at => new Date(at).toLocaleString('es-ES', {
+  timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+function showActivity() {
+  const rows = recentActivity(s);
+  updateActivityCount();
+  const trackedAt = Date.parse(s.activitySince);
+  const startedRecently = !Number.isFinite(trackedAt) || trackedAt > Date.now() - 86400000;
+  const truncated = Date.parse(s.activityTruncatedAt) >= Date.now() - 86400000;
+  const groups = activityGroups.map(([type, label]) => {
+    const items = rows.filter(row => row.type === type);
+    return '<section class="activity-group"><h3>' + e(label) + '<span>' + items.length + '</span></h3>' +
+      (items.length ? items.map(row => {
+        const c = Object.values(s.cases).find(c => c.id === row.caseId);
+        return '<article class="activity-row"><div class="activity-clock">' + e(activityTime(row.at)) + '</div>' +
+          '<div class="activity-info"><strong>' + e(row.type === 'move' ? row.bed + ' → ' + row.target : row.bed) +
+          '</strong><span> · ' + e(row.diagnosis) + '</span>' +
+          (row.detail ? '<small>' + e(row.detail) + '</small>' : '') +
+          '<small>' + e(row.actor) + '</small></div>' +
+          (c ? '<button data-activity-case="' + e(c.id) + '">Ficha</button>' : '') + '</article>';
+      }).join('') : '<p class="muted">Sin novedades.</p>') + '</section>';
+  }).join('');
+  modal('Novedades · últimas 24 horas',
+    reportStatusPanel() + '<p class="activity-caption">Operaciones registradas en el servicio durante las últimas 24 horas, independientemente de los filtros del mapa.</p>' +
+    (startedRecently ? '<p class="activity-notice">El registro de novedades comienza con esta versión. No se reconstruyen operaciones anteriores.</p>' : '') +
+    (truncated ? '<p class="activity-notice">Se ha alcanzado el límite de conservación de novedades. Se muestran las más recientes.</p>' : '') +
+    '<div class="activity-total"><strong>' + rows.length + '</strong><span>registros de actividad</span></div>' + groups,
+    '<button id="activity-close">Cerrar</button>' + reportButtons());
+  bindReportActions({ kind: 'activity' });
+  $('#activity-close').onclick = close;
+  $('#modal').querySelectorAll('[data-activity-case]').forEach(button => {
+    button.onclick = () => {
+      const c = Object.values(s.cases).find(c => c.id === button.dataset.activityCase);
+      if (c) openCase(c.bed);
+    };
+  });
+}
+function transfers() {
+  const cs = Object.values(s.cases).filter(
+    transferPending
+  );
+  modal(
+    'Pendientes de traslado',
+    cs.length
+      ? cs
+          .map(
+            c =>
+              '<div class="archiverow"><div><strong>' +
+              e(c.bed) +
+              ' · ' +
+              e(diagnosisTitle(c.diagnosis)) +
+              '</strong><small>' +
+              e(transferLabel(c.transfer)) +
+              ' · ' +
+              e(latestTransferDate(c)) +
+              '</small><small>' +
+              e(c.destination || 'Destino no indicado') +
+              '</small>' + transferDelayCompact(c) + '</div><button data-trans="' +
+              e(c.bed) +
+              '">Ficha</button></div>'
+          )
+          .join('')
+      : '<p>No hay traslados pendientes registrados.</p>'
+  );
+  $('#modal')
+    .querySelectorAll('[data-trans]')
+    .forEach(b => (b.onclick = () => openCase(b.dataset.trans)));
+}
+async function showTeam() {
+  try {
+    const { members } = (await registryApi.get('/api/team')).data;
+    modal(
+      'Equipo del servicio',
+      '<p>Autoriza únicamente los correos del equipo de pruebas. Después, cada profesional crea y confirma su cuenta con ese correo. Esta acción no envía mensajes.</p><label>Correo profesional<input id="email" type="email" placeholder="Correo del compañero"></label><button class="primary" id="invite">Autorizar correo</button><p id="invite-feedback"></p><h3>Miembros autorizados</h3>' +
+        members
+          .map(
+            m =>
+              '<div class="archiverow"><div><strong>' +
+              e(m.name || m.email || 'Profesional') +
+              '</strong><small>' +
+              e(m.role) +
+              '</small></div>' +
+              (m.role === 'staff'
+                ? '<button data-revoke="' +
+                  e(m.userId) +
+                  '">Retirar acceso</button>'
+                : '') +
+              '</div>'
+          )
+          .join('')
+    );
+    $('#invite').onclick = async () => {
+      const el = $('#email');
+      if (!el.reportValidity() || !el.value) return;
+      try {
+        const r = (await registryApi.post('/api/team/invite', { email: el.value }))
+          .data;
+        $('#invite-feedback').textContent = 'Correo autorizado. Comparte con el destinatario el enlace: ' + r.joinUrl;
+      } catch (err) {
+        merror(err);
+      }
+    };
+    $('#modal')
+      .querySelectorAll('[data-revoke]')
+      .forEach(
+        b =>
+          (b.onclick = async () => {
+            if (!confirm('¿Retirar el acceso de este profesional?')) return;
+            try {
+              await registryApi.post('/api/team/remove', { userId: b.dataset.revoke });
+              showTeam();
+            } catch (err) {
+              merror(err);
+            }
+          })
+      );
+  } catch (err) {
+    modal('Equipo', alertPanel(fmtErr(err)));
+  }
+}
+function help() {
+  modal(
+    'Manual de uso · Versión ' + appVersion,
+    '<p class="manual-pdf"><a href="./resources/Manual_Pase_de_Planta.pdf" target="_blank" rel="noopener">Abrir manual completo en PDF</a><span>Índice navegable, instrucciones de acceso y guía de incidencias. Se abre en otra pestaña.</span></p><p id="manual-document-status" role="status"></p>' +
+    '<section class="release-note"><h3>Versión ' + e(appVersion) + ' · 25/12/2026</h3>' +
+    '<p>Versión 1.0 de Pase de Planta colaborativa: mapa compartido y selección de camas, fichas y evoluciones, cambios de cama, traslados fechados, vigilancia especial, previsiones de alta y salida de Unidad de Ictus, archivo, novedades y estadísticas.</p>' +
+    '<p>Pase de Planta 0.1.0 conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. En esta versión se trabaja exclusivamente con casos ficticios.</p></section>' +
+    '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Usa Todo el servicio, ubicación, cargo o Mis camas para organizar el pase. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha con casos ficticios de prueba. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados y en Novedades 24 h tienes Imprimir y Descargar PDF, con formato A4 institucional. En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. Imprimir prepara el archivo; pulsa Imprimir ahora en el mismo botón y elige Imprimir en el selector del sistema. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Resumen de todos incluye todos los casos activos del servicio, independientemente de los filtros del mapa. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El propietario dispone de Administrar registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. Introduce únicamente casos ficticios de prueba. No sustituye a la historia clínica oficial.</p>',
+    '<button id="manual-download">Descargar manual PDF</button><button id="manual-print" class="primary">Imprimir manual</button>'
+  );
+  const manualStatus = $('#manual-document-status');
+  const controls = [$('#manual-download'), $('#manual-print')];
+  let manualBlob = null;
+  const manualAction = async action => {
+    const readyAtClick = !!manualBlob;
+    controls.forEach(button => { button.disabled = true; });
+    documentOperations++;
+    manualStatus.textContent = 'Preparando manual…';
+    manualStatus.scrollIntoView?.({ block: 'nearest' });
+    const current = () => manualStatus.isConnected && $('#modal')?.open;
+    try {
+      const blob = manualBlob || await loadManualPdf();
+      if (!current()) return;
+      manualBlob = blob;
+      if (action === 'download') {
+        downloadPdfFile(blob, 'Manual_Pase_de_Planta.pdf');
+        manualStatus.textContent = 'Descarga del manual iniciada.';
+      } else if (desktopDocuments()) {
+        await printPdfFile(blob);
+        if (current()) manualStatus.textContent = 'Se ha solicitado el cuadro de impresión del manual.';
+      } else if (!readyAtClick) {
+        manualStatus.textContent = 'Manual preparado. Pulsa Imprimir ahora y elige Imprimir en Android.';
+      } else {
+        const result = await sharePdfForPrinting(blob, 'Manual_Pase_de_Planta.pdf');
+        if (current()) manualStatus.textContent = result === 'cancelled'
+          ? 'Selección cancelada. Puedes volver a pulsar Imprimir ahora.'
+          : result === 'unsupported' ? 'Utiliza Descargar manual PDF y la opción Imprimir de Android.'
+            : 'Manual entregado al sistema para completar la impresión.';
+      }
+    } catch (failure) { if (current()) manualStatus.textContent = fmtErr(failure); }
+    finally {
+      documentOperations = Math.max(0, documentOperations - 1);
+      if (current()) {
+        controls[1].textContent = !desktopDocuments() && manualBlob ? 'Imprimir ahora' : 'Imprimir manual';
+        controls.forEach(button => { button.disabled = false; });
+      }
+    }
+  };
+  controls[0].onclick = () => manualAction('download');
+  controls[1].onclick = () => manualAction('print');
+}
+boot();
+
+
+
+
+
+
+
+
+

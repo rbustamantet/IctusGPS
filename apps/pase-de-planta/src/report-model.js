@@ -1,0 +1,140 @@
+import {
+  activityGroups, recentActivity, displayDate, diagnosisTitle, cargoName,
+  transferLabel, transferHistoryText, zone, evolutionTime, allBeds, zones, date, transferDelays,
+} from './model.js';
+import { calculateStatistics, transferMetrics } from './statistics.js';
+
+export const reportDay = value => new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+}).format(new Date(value));
+
+export const reportDateTime = value => {
+  const at = new Date(value);
+  if (!Number.isFinite(at.getTime())) return 'Fecha no registrada';
+  return new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(at);
+};
+
+export function makeSummaryReport(cases, generatedAt = new Date().toISOString()) {
+  return {
+    kind: 'summary', title: cases.length === 1 ? 'Resumen clínico' : 'Resumen clínico del servicio',
+    generatedAt, subtitle: cases.length + (cases.length === 1 ? ' caso' : ' casos'),
+    cases: cases.map(c => ({
+      bed: c.bed, diagnosis: diagnosisTitle(c.diagnosis),
+      meta: [c.sex || 'Sexo no indicado', c.age == null ? null : c.age + ' años',
+        cargoName(c.cargo), 'Ingreso: ' + displayDate(c.admission),
+        c.dischargedAt ? 'Alta: ' + reportDateTime(c.dischargedAt) : null].filter(Boolean).join(' · '),
+      history: c.history || 'No consta', focus: c.focus || 'No consta',
+      notices: [c.vigilance ? 'Vigilancia especial' : null,
+        c.dischargeForecast ? 'Previsión de alta' : null,
+        zone(c.bed) === 'ui' && c.unitExit ? 'Posible salida de Unidad de Ictus' : null].filter(Boolean),
+      transfer: c.transfer && c.transfer !== 'none'
+        ? transferLabel(c.transfer) + ' · ' + (c.destination || 'Destino no indicado') +
+          (transferHistoryText(c) ? '\n' + transferHistoryText(c) : '') : 'Sin traslado registrado',
+      evolutions: [...(c.evolutions || [])].map(n => ({
+        date: displayDate(n.date), time: evolutionTime(n) || 'Hora no registrada',
+        actor: n.actor || 'Profesional', text: n.text || '',
+      })),
+    })),
+  };
+}
+
+export function makeActivityReport(census, asOf = Date.now()) {
+  const rows = recentActivity(census, asOf);
+  const cutoff = asOf - 86400000;
+  const tracking = Date.parse(census.activitySince);
+  return {
+    kind: 'activity', title: 'Novedades de las últimas 24 horas',
+    generatedAt: new Date(asOf).toISOString(),
+    subtitle: reportDateTime(cutoff) + ' — ' + reportDateTime(asOf),
+    count: rows.length,
+    notices: [!Number.isFinite(tracking) || tracking > cutoff
+      ? 'El registro de novedades comienza con la activación de esta función. No se reconstruyen operaciones anteriores.' : null,
+      Date.parse(census.activityTruncatedAt) >= cutoff
+        ? 'Se ha alcanzado el límite de conservación: se muestran las operaciones más recientes.' : null].filter(Boolean),
+    groups: activityGroups.map(([type, title]) => ({ title,
+      rows: rows.filter(row => row.type === type).map(row => ({
+        at: reportDateTime(row.at),
+        bed: row.type === 'move' ? row.bed + ' → ' + row.target : row.bed,
+        diagnosis: diagnosisTitle(row.diagnosis), detail: row.detail || '', actor: row.actor || 'Profesional',
+      })),
+    })),
+  };
+}
+
+// A statistics export captures the completed historical query already displayed.
+// No archived clinical text is sent; current-state data is rebuilt on the server.
+export function statisticsSnapshot(x, start, end, archiveCount) {
+  return {
+    complete: true, start, end, archiveCount,
+    admitted: x.admitted, discharged: x.discharged, totalAll: x.totalAll,
+    meanStay: x.meanStay, staySample: x.staySample,
+    admittedIctus: x.admittedIctus, admittedGeneral: x.admittedGeneral, legacy: x.legacy,
+    monthly: x.monthly, timeline: x.timeline.map(row => ({ day: row.day, total: row.total })),
+    admissionZones: x.admissionZones.map(row => ({ key: row.key, count: row.count })),
+    transferHistory: x.transferHistory.map(row => ({ stage: row.stage, count: row.count })),
+  };
+}
+
+export function validateStatisticsSnapshot(value, activeCount, today = date()) {
+  const count = n => Number.isSafeInteger(n) && n >= 0 && n <= 10000000;
+  const day = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+    Number.isFinite(Date.parse(d)) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
+  const n = value;
+  if (!n || n.complete !== true || (n.start !== '' && !day(n.start)) || !day(n.end) ||
+      n.end > today || (n.start && n.start > n.end) || typeof n.monthly !== 'boolean') return null;
+  const keys = ['archiveCount', 'admitted', 'discharged', 'totalAll', 'staySample',
+    'admittedIctus', 'admittedGeneral', 'legacy'];
+  if (!keys.every(key => count(n[key])) || n.totalAll < activeCount ||
+      n.totalAll > activeCount + n.archiveCount || n.admitted > n.totalAll ||
+      n.discharged > n.archiveCount || n.staySample > n.discharged || n.legacy > n.admitted ||
+      n.admittedIctus + n.admittedGeneral > n.admitted ||
+      (n.staySample === 0 ? n.meanStay !== null :
+        typeof n.meanStay !== 'number' || !Number.isFinite(n.meanStay) || n.meanStay < 0 || n.meanStay > 366000)) return null;
+  if (!Array.isArray(n.timeline) || n.timeline.length > 1200 ||
+      n.timeline.some((row, i) => !row || !count(row.total) ||
+        (n.monthly ? !/^\d{4}-(0[1-9]|1[0-2])$/.test(row.day) : !day(row.day)) ||
+        (n.start && row.day < n.start.slice(0, n.monthly ? 7 : 10)) ||
+        row.day > n.end.slice(0, n.monthly ? 7 : 10) || (i > 0 && row.day <= n.timeline[i - 1].day)) ||
+      n.timeline.reduce((sum, row) => sum + row.total, 0) !== n.admitted) return null;
+  const validRows = (rows, expected, key) => Array.isArray(rows) && rows.length === expected.length &&
+    expected.every(([id], i) => rows[i]?.[key] === id && count(rows[i].count));
+  if (!validRows(n.admissionZones, zones, 'key') ||
+      n.admissionZones.reduce((sum, row) => sum + row.count, 0) !== n.admitted ||
+      !validRows(n.transferHistory, transferMetrics, 'stage')) return null;
+  return statisticsSnapshot(n, n.start, n.end, n.archiveCount);
+}
+
+export function makeStatisticsReport(census, history, generatedAt = new Date().toISOString()) {
+  const current = calculateStatistics(Object.values(census.cases), [], '', history.end, reportDay(generatedAt));
+  const days = value => value === null ? 'No disponible' :
+    value.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' días';
+  const patients = cases => [...cases].sort((a, b) => a.bed.localeCompare(b.bed, 'es', { numeric: true }))
+    .map(c => ({ bed: c.bed, diagnosis: diagnosisTitle(c.diagnosis), cargo: cargoName(c.cargo),
+      transfer: transferLabel(c.transfer), destination: c.destination || 'Destino no indicado',
+      delays: transferDelays(c, reportDay(generatedAt)).map(d => d.days + ' d desde ' + d.label.toLowerCase()).join(' · '),
+    }));
+  return {
+    kind: 'statistics', title: 'Estadísticas de actividad asistencial', generatedAt,
+    subtitle: (history.start ? displayDate(history.start) : 'Desde el primer registro') + ' — ' + displayDate(history.end),
+    census: [['Pacientes ingresados', current.active], ['Cargo Ictus', current.activeIctus],
+      ['Neurología General', current.activeGeneral], ['Estancia media actual', days(current.activeStay)]],
+    bedCount: allBeds(census).length,
+    activeZones: current.activeZones,
+    planning: [['Previsión de alta', current.forecast.length], ['Posible salida de UI', current.exitUnit.length]],
+    forecast: patients(current.forecast), exitUnit: patients(current.exitUnit),
+    currentTransfer: current.currentTransfer,
+    currentPending: patients(current.currentPending), currentDenied: patients(current.currentDenied),
+    history: {
+      metrics: [['Ingresos en el periodo', history.admitted], ['Altas efectivas', history.discharged],
+        ['Estancia media al alta', days(history.meanStay)], ['Ingresos totales del registro', history.totalAll]],
+      staySample: history.staySample, archiveCount: history.archiveCount, legacy: history.legacy,
+      cargo: [['Ictus', history.admittedIctus], ['Neurología General', history.admittedGeneral]],
+      admissionZones: zones.map(([key, label], i) => ({ key, label, count: history.admissionZones[i].count })),
+      transferHistory: transferMetrics.map(([stage, label], i) => ({ stage, label, count: history.transferHistory[i].count })),
+      monthly: history.monthly, timeline: history.timeline,
+    },
+  };
+}

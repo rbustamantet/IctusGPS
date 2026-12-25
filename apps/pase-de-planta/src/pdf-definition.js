@@ -1,0 +1,110 @@
+import { makeSummaryReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
+
+const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
+const label = text => ({ text, style: 'section', margin: [0, 13, 0, 7] });
+const empty = text => ({ text: text || 'Sin registros.', color: '#60758a', margin: [0, 3, 0, 6] });
+const table = (headers, rows, widths) => rows.length ? ({
+  table: { headerRows: 1, widths: widths || headers.map(() => '*'), body: [
+    headers.map(text => ({ text, bold: true, color: 'white', fillColor: blue })),
+    ...rows.map((row, i) => row.map(value => ({ text: String(value ?? '—'), fillColor: i % 2 ? 'white' : pale }))),
+  ] }, layout: { hLineWidth: () => .35, vLineWidth: () => 0, hLineColor: () => line,
+    paddingLeft: () => 7, paddingRight: () => 7, paddingTop: () => 7, paddingBottom: () => 7 },
+  margin: [0, 2, 0, 8], fontSize: 8.5,
+}) : empty();
+const metrics = rows => table(['Indicador', 'Resultado'], rows, ['*', 132]);
+
+function bars(rows) {
+  if (!rows.length) return empty();
+  const max = Math.max(1, ...rows.map(row => row.count));
+  return rows.map(row => ({ margin: [0, 2, 0, 4], columns: [
+    { text: row.label || row.key || row.day, width: 177, fontSize: 8.5 },
+    { width: 255, canvas: [{ type: 'rect', x: 0, y: 1, w: 240, h: 9, color: pale },
+      { type: 'rect', x: 0, y: 1, w: Math.max(0, 240 * row.count / max), h: 9, color: '#2970b3' }] },
+    { text: String(row.count), width: '*', fontSize: 8.5, alignment: 'right' },
+  ] }));
+}
+const patients = rows => table(['Cama', 'Diagnóstico', 'Situación'], rows.map(c => [
+  c.bed, c.diagnosis, [c.cargo, c.transfer, c.destination, c.delays].filter(Boolean).join('\n'),
+]), [57, '*', 155]);
+
+export function reportDefinition(selection, census, cases = [], demo = false, icon = null) {
+  const report = selection.kind === 'summary' ? makeSummaryReport(cases)
+    : selection.kind === 'activity' ? makeActivityReport(census)
+      : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics)
+        : null;
+  if (!report) throw new Error('Tipo de documento no válido.');
+  const content = [
+    { text: report.title, style: 'title' },
+    { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },
+    { text: 'Generado: ' + reportDateTime(report.generatedAt) + ' · Hora de Madrid · ' +
+      (demo ? 'DEMOSTRACIÓN LOCAL · CASOS FICTICIOS' : 'REGISTRO COMPARTIDO DE PRUEBAS · CASOS FICTICIOS'),
+      fontSize: 8, color: '#516a80', margin: [0, 0, 0, 12] },
+  ];
+  if (report.kind === 'summary') {
+    if (!report.cases.length) content.push(empty('No hay casos seleccionados.'));
+    for (const [i, c] of report.cases.entries()) {
+      content.push({ text: c.bed + ' · ' + c.diagnosis, style: 'section', margin: [0, i ? 18 : 0, 0, 5], headlineLevel: 1 },
+        { text: c.meta, fontSize: 8.5, color: '#556e84', margin: [0, 0, 0, 6] });
+      if (c.notices.length) content.push({ text: c.notices.join(' · '), bold: true, color: '#8b590b', margin: [0, 0, 0, 6] });
+      content.push(label('Historia clínica'), { text: c.history }, label('Situación y pendientes'), { text: c.focus },
+        label('Traslado'), { text: c.transfer }, label('Evoluciones'));
+      if (!c.evolutions.length) content.push(empty('Sin evoluciones registradas.'));
+      for (const n of c.evolutions) content.push({ unbreakable: false, stack: [
+        { text: n.date + ' · ' + n.time + ' · ' + n.actor, bold: true, fontSize: 8.5, margin: [0, 5, 0, 4] },
+        { text: n.text, margin: [0, 0, 0, 7] },
+      ] });
+    }
+  } else if (report.kind === 'activity') {
+    content.push({ text: report.count + ' operaciones registradas', bold: true });
+    report.notices.forEach(text => content.push({ text, color: '#8b590b', margin: [0, 5, 0, 5] }));
+    for (const group of report.groups) content.push(label(group.title),
+      table(['Fecha y hora', 'Cama', 'Actividad'], group.rows.map(r => [r.at, r.bed,
+        r.diagnosis + '\n' + [r.detail, r.actor].filter(Boolean).join(' · ')]), [96, 65, '*']));
+  } else {
+    const h = report.history;
+    content.push(label('Censo actual del servicio'), metrics(report.census),
+      { text: 'El censo actual no depende del periodo seleccionado. Camas disponibles en el mapa: ' + report.bedCount, fontSize: 8.5 },
+      label('Distribución actual por área'), ...bars(report.activeZones),
+      label('Planificación de salidas'), metrics(report.planning),
+      label('Previsión de alta'), patients(report.forecast),
+      label('Posible salida de la Unidad de Ictus'), patients(report.exitUnit),
+      label('Situación actual de traslados'), ...bars(report.currentTransfer),
+      label('Traslados pendientes'), patients(report.currentPending),
+      label('Solicitudes denegadas'), patients(report.currentDenied),
+      { text: 'Actividad del periodo seleccionado', style: 'title', pageBreak: 'before' },
+      { text: report.subtitle, margin: [0, 0, 0, 10] }, metrics(h.metrics),
+      { text: 'Altas consultadas: ' + h.archiveCount + ' · Altas con estancia calculable: ' + h.staySample +
+        (h.legacy ? ' · Ingresos históricos sin cargo de origen: ' + h.legacy : ''), fontSize: 8.5 },
+      label('Ingresos por cargo'), metrics(h.cargo),
+      label('Área de ingreso'), ...bars(h.admissionZones),
+      label('Hitos de traslado registrados en el periodo'), ...bars(h.transferHistory),
+      label(h.monthly ? 'Ingresos por mes' : 'Ingresos por día'),
+      ...bars(h.timeline.map(r => ({ label: r.day, count: r.total }))),
+      table([h.monthly ? 'Mes' : 'Día', 'Ingresos'], h.timeline.map(r => [r.day, r.total]), ['*', 90]));
+  }
+  return {
+    info: { title: report.title + ' · Pase de Planta', author: 'Rafael Bustamante Toledo', subject: 'Casos ficticios de prueba' },
+    pageSize: 'A4', pageMargins: [43, 98, 43, 67], compress: true,
+    defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.22, color: ink },
+    styles: { title: { fontSize: 22, bold: true, color: blue, margin: [0, 0, 0, 8] },
+      section: { fontSize: 12, bold: true, color: blue } },
+    header: () => ({ stack: [
+      { canvas: [{ type: 'rect', x: 0, y: 0, w: 595.28, h: 72, color: blue }] },
+      { columns: [icon ? { width: 52, stack: [{ image: icon, width: 38, height: 38 }] } :
+          { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38"><path d="M4 31V8M34 31V16H15V25H4M34 25H4M8 16H13V24H8Z" fill="none" stroke="white" stroke-width="2"/></svg>', width: 38, margin: [0, 0, 14, 0] },
+        { stack: [{ text: 'Pase de Planta', color: 'white', bold: true, fontSize: 15 },
+          { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: 9, margin: [0, 4, 0, 0] }], width: '*' },
+      ], absolutePosition: { x: 43, y: 17 } },
+    ] }),
+    footer: (page, total) => ({ margin: [43, 9, 43, 0], stack: [
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 509.28, y2: 0, lineWidth: .6, lineColor: line }] },
+      { columns: [{ stack: [
+        { text: 'Rafael Bustamante Toledo', bold: true, color: blue, fontSize: 8 },
+        { text: 'Neurólogo vascular · Desarrollador de Ictus GPS', fontSize: 7.3, margin: [0, 3, 0, 0] },
+      ] }, { text: page + ' / ' + total, alignment: 'right', width: 70, fontSize: 8 }], margin: [0, 6, 0, 6] },
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 509.28, y2: 0, lineWidth: .6, lineColor: line }] },
+    ] }),
+    pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,
+    content,
+  };
+}

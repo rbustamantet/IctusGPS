@@ -1,0 +1,21 @@
+{
+  "name": "pase-de-planta",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "pdfmake": "0.2.23"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.15",
+    "jsdom": "27.0.1",
+    "vite": "8.0.0"
+  }
+}
