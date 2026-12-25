@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import pdfMake from 'pdfmake/build/pdfmake.js';
+import fonts from 'pdfmake/build/vfs_fonts.js';
+import { reportDefinition } from '../src/pdf-definition.js';
+import { calculateStatistics } from '../src/statistics.js';
+import { statisticsSnapshot } from '../src/report-model.js';
+
+pdfMake.addVirtualFileSystem(fonts.pdfMake?.vfs || fonts);
+const fixture = count => {
+  const cases = Array.from({length:count},(_,i)=>({id:'ficticio-'+i,bed:'B4UI'+(i+1),
+    cargo:'ictus',diagnosis:'DIAGNÓSTICO FICTICIO '+i,admission:'2026-12-25',unitExit:true}));
+  const census={cases:Object.fromEntries(cases.map(c=>[c.bed,c])),extra:[]};
+  const history=statisticsSnapshot(calculateStatistics(cases,[],'2026-12-25','2026-12-25'),'2026-12-25','2026-12-25',0);
+  return reportDefinition({kind:'statistics',statistics:history},census);
+};
+const render = doc => new Promise(resolve=>pdfMake.createPdf(doc)._getPages({},resolve));
+const lines = page => page.items.filter(item=>item.type==='line').map(item=>({
+  text:item.item.inlines.map(inline=>inline.text).join(''),y:item.item.y,
+}));
+const section = doc => doc.content.find(node=>node.stack?.[0]?.text==='Posible salida de la Unidad de Ictus');
+
+test('PDF moves the whole patient section to the next page when the remaining space is insufficient',async()=>{
+  const doc=fixture(2), group=section(doc);
+  doc.content=[{canvas:[{type:'rect',x:0,y:0,w:1,h:605,color:'#ffffff'}]},group];
+  const pages=await render(doc);
+  assert.equal(pages.length,2);
+  assert.ok(!lines(pages[0]).some(l=>l.text.includes('Posible salida') || l.text==='Cama'));
+  const body=lines(pages[1]);
+  for(const text of ['Posible salida de la Unidad de Ictus','Cama','B4UI1','B4UI2'])
+    assert.ok(body.some(l=>l.text===text),text);
+});
+
+test('PDF tables longer than one page repeat headers and retain every complete patient row',async()=>{
+  const doc=fixture(65),group=section(doc);
+  doc.content=[{text:'Contenido anterior',margin:[0,0,0,120]},group];
+  const pages=await render(doc);
+  assert.ok(pages.length>3);
+  const contentPages=pages.map(lines);
+  assert.ok(!contentPages[0].some(l=>l.text.includes('Posible salida')));
+  assert.ok(contentPages[1].some(l=>l.text.includes('Posible salida')));
+  for(let i=0;i<65;i++){
+    const bed='B4UI'+(i+1);
+    const rowPage=contentPages.find(p=>p.some(l=>l.text===bed));
+    assert.ok(rowPage,bed);
+    assert.ok(rowPage.some(l=>l.text==='Cama'));
+    assert.ok(rowPage.some(l=>l.text==='DIAGNÓSTICO FICTICIO '+i));
+    assert.equal(contentPages.filter(p=>p.some(l=>l.text===bed)).length,1);
+  }
+  for(const page of contentPages.slice(1)){
+    assert.ok(page.some(l=>/^B4UI\d+$/.test(l.text)),'No heading-only or blank continuation page');
+    assert.ok(page.filter(l=>l.y>=98 && l.y<775).every(l=>l.y<760),'Body stays above the footer');
+  }
+});
+
+test('oversized clinical narratives continue without truncation or a blank initial page',async()=>{
+  const history=Array.from({length:260},(_,i)=>'Registro_ficticio_'+String(i).padStart(3,'0')+'.').join(' ');
+  const c={id:'ficticio',bed:'B4UI1',cargo:'ictus',diagnosis:'CASO FICTICIO',admission:'2026-12-25',history};
+  const doc=reportDefinition({kind:'summary'},{cases:{B4UI1:c}},[c]);
+  const group=doc.content.find(n=>n.headlineLevel===2);
+  // Reproduce the larger spacing used between patient summaries at a fresh page.
+  group.margin=[0,18,0,0];
+  doc.content=[group];
+  const pages=await render(doc),text=pages.map(lines).map(p=>p.map(l=>l.text).join(' ')).join(' ');
+  assert.ok(pages.length>1);
+  assert.ok(lines(pages[0]).some(l=>l.text.includes('B4UI1')));
+  assert.ok(lines(pages[0]).some(l=>l.text.includes('Registro_ficticio_000.')));
+  for(let i=0;i<260;i++) assert.ok(text.includes('Registro_ficticio_'+String(i).padStart(3,'0')+'.'));
+});

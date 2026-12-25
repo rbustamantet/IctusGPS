@@ -375,7 +375,7 @@
       ],
       [
         "Documentos A4",
-        "Los PDF utilizan A4, estilo azul institucional, cabeceras, pies y páginas numeradas. Imprimir y Descargar PDF actúan desde el contenido abierto, sin una ventana adicional de documentos ni un control de Vista previa. El estado y los errores aparecen en la misma vista."
+        "Los PDF usan A4, estilo azul, cabeceras, pies y páginas numeradas. Las secciones pasan completas a la hoja siguiente si caben en ella. Las tablas largas repiten cabecera y conservan filas completas. Imprimir y Descargar PDF actúan sin ventanas adicionales ni Vista previa."
       ],
       [
         "Imprimir y descargar PDF",
@@ -546,7 +546,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.4.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.5.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

@@ -46,7 +46,7 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 
 ## Validación de esta entrega
 
-`npm test` cubre 37 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+`npm test` cubre 40 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
 
 El mapa y las estadísticas usan el historial del navegador. Atrás vuelve al mapa, Adelante restaura estadísticas, y las actualizaciones de datos no añaden entradas duplicadas. La restauración exige que el acceso siga autorizado y el aviso aceptado.
 
@@ -61,3 +61,7 @@ Cada escritura exige confirmación y anonimización explícitas; registra la ace
 ## Gráficos del censo actual (0.2.4)
 
 Estadísticas muestra dos gráficos circulares con número y porcentaje: cargo Ictus frente a Neurología General, y Unidad de Ictus y planta de Neurología frente a ectópicos y Urgencias. UCRI, UCA y URPA se incluyen en ectópicos. Reflejan solo los casos activos de todo el servicio, sin aplicar filtros del mapa ni del periodo histórico. Web, PDF e impresión usan los mismos datos y gráficos vectoriales. Con censo vacío se indica Sin pacientes sin representar porcentajes ficticios.
+
+## Paginación de informes (0.2.5)
+
+La impresión y los PDF trasladan a la página siguiente las secciones que no caben en el espacio restante. Las tablas que exceden una hoja continúan con cabecera repetida y filas completas. Los textos extensos pueden continuar en otra página sin truncarse.

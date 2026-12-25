@@ -2,10 +2,21 @@ import { makeSummaryReport, makeActivityReport, makeStatisticsReport, reportDate
 import { chartPercent, pieChartSvg } from './pie-charts.js';
 
 const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
-const label = text => ({ text, style: 'section', margin: [0, 13, 0, 7] });
+// Keep a section together when it fits on a sheet. Oversized sections remain
+// breakable, so long tables and clinical narratives never lose content.
+const section = (title, ...body) => ({
+  headlineLevel: 2, margin: [0, 13, 0, 0],
+  stack: [{ text: title, style: 'section', margin: [0, 0, 0, 7] }, ...body.flat()],
+});
+function sectionPageBreak(node, following) {
+  if (node.headlineLevel === 2 && node.pageNumbers.length > 1)
+    // Allow the spacing above a section already starting at the page top.
+    return node.startPosition.top > 98 + 20;
+  return node.headlineLevel === 1 && following.length === 0;
+}
 const empty = text => ({ text: text || 'Sin registros.', color: '#60758a', margin: [0, 3, 0, 6] });
 const table = (headers, rows, widths) => rows.length ? ({
-  table: { headerRows: 1, widths: widths || headers.map(() => '*'), body: [
+  table: { headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: widths || headers.map(() => '*'), body: [
     headers.map(text => ({ text, bold: true, color: 'white', fillColor: blue })),
     ...rows.map((row, i) => row.map(value => ({ text: String(value ?? '—'), fillColor: i % 2 ? 'white' : pale }))),
   ] }, layout: { hLineWidth: () => .35, vLineWidth: () => 0, hLineColor: () => line,
@@ -62,45 +73,45 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
   if (report.kind === 'summary') {
     if (!report.cases.length) content.push(empty('No hay casos seleccionados.'));
     for (const [i, c] of report.cases.entries()) {
-      content.push({ text: c.bed + ' · ' + c.diagnosis, style: 'section', margin: [0, i ? 18 : 0, 0, 5], headlineLevel: 1 },
-        { text: c.meta, fontSize: 8.5, color: '#556e84', margin: [0, 0, 0, 6] });
-      if (c.notices.length) content.push({ text: c.notices.join(' · '), bold: true, color: '#8b590b', margin: [0, 0, 0, 6] });
-      content.push(label('Historia clínica'), { text: c.history }, label('Situación y pendientes'), { text: c.focus },
-        label('Traslado'), { text: c.transfer }, label('Evoluciones'));
-      if (!c.evolutions.length) content.push(empty('Sin evoluciones registradas.'));
-      for (const n of c.evolutions) content.push({ unbreakable: false, stack: [
-        { text: n.date + ' · ' + n.time + ' · ' + n.actor, bold: true, fontSize: 8.5, margin: [0, 5, 0, 4] },
-        { text: n.text, margin: [0, 0, 0, 7] },
-      ] });
+      content.push({ headlineLevel: 2, margin: [0, i ? 18 : 13, 0, 0], stack: [
+        { text: c.bed + ' · ' + c.diagnosis, style: 'section', margin: [0, 0, 0, 5] },
+        { text: c.meta, fontSize: 8.5, color: '#556e84', margin: [0, 0, 0, 6] },
+        ...(c.notices.length ? [{ text: c.notices.join(' · '), bold: true, color: '#8b590b', margin: [0, 0, 0, 6] }] : []),
+        { text: 'Historia clínica', style: 'section', margin: [0, 13, 0, 7] }, { text: c.history },
+      ] }, section('Situación y pendientes', { text: c.focus }),
+        section('Traslado', { text: c.transfer }),
+        section('Evoluciones', c.evolutions.length ? c.evolutions.map((n, index) => ({ headlineLevel: index ? 2 : undefined, margin: [0, 5, 0, 0], stack: [
+          { text: n.date + ' · ' + n.time + ' · ' + n.actor, bold: true, fontSize: 8.5, margin: [0, 0, 0, 4] },
+          { text: n.text, margin: [0, 0, 0, 7] },
+        ] })) : empty('Sin evoluciones registradas.')));
     }
   } else if (report.kind === 'activity') {
     content.push({ text: report.count + ' operaciones registradas', bold: true });
     report.notices.forEach(text => content.push({ text, color: '#8b590b', margin: [0, 5, 0, 5] }));
-    for (const group of report.groups) content.push(label(group.title),
+    for (const group of report.groups) content.push(section(group.title,
       table(['Fecha y hora', 'Cama', 'Actividad'], group.rows.map(r => [r.at, r.bed,
-        r.diagnosis + '\n' + [r.detail, r.actor].filter(Boolean).join(' · ')]), [96, 65, '*']));
+        r.diagnosis + '\n' + [r.detail, r.actor].filter(Boolean).join(' · ')]), [96, 65, '*'])));
   } else {
     const h = report.history;
-    content.push(label('Censo actual del servicio'), metrics(report.census),
-      { text: 'El censo actual no depende del periodo seleccionado. Camas disponibles en el mapa: ' + report.bedCount, fontSize: 8.5 },
+    content.push(section('Censo actual del servicio', metrics(report.census),
+      { text: 'El censo actual no depende del periodo seleccionado. Camas disponibles en el mapa: ' + report.bedCount, fontSize: 8.5 }),
       distributionCharts(report.distributions),
-      label('Distribución actual por área'), ...bars(report.activeZones),
-      label('Planificación de salidas'), metrics(report.planning),
-      label('Previsión de alta'), patients(report.forecast),
-      label('Posible salida de la Unidad de Ictus'), patients(report.exitUnit),
-      label('Situación actual de traslados'), ...bars(report.currentTransfer),
-      label('Traslados pendientes'), patients(report.currentPending),
-      label('Solicitudes denegadas'), patients(report.currentDenied),
+      section('Distribución actual por área', bars(report.activeZones)),
+      section('Planificación de salidas', metrics(report.planning)),
+      section('Previsión de alta', patients(report.forecast)),
+      section('Posible salida de la Unidad de Ictus', patients(report.exitUnit)),
+      section('Situación actual de traslados', bars(report.currentTransfer)),
+      section('Traslados pendientes', patients(report.currentPending)),
+      section('Solicitudes denegadas', patients(report.currentDenied)),
       { text: 'Actividad del periodo seleccionado', style: 'title', pageBreak: 'before' },
       metrics(h.metrics),
       { text: 'Altas consultadas: ' + h.archiveCount + ' · Altas con estancia calculable: ' + h.staySample +
         (h.legacy ? ' · Ingresos históricos sin cargo de origen: ' + h.legacy : ''), fontSize: 8.5 },
-      label('Ingresos por cargo'), metrics(h.cargo),
-      label('Área de ingreso'), ...bars(h.admissionZones),
-      label('Hitos de traslado registrados en el periodo'), ...bars(h.transferHistory),
-      label(h.monthly ? 'Ingresos por mes' : 'Ingresos por día'),
-      ...bars(h.timeline.map(r => ({ label: r.day, count: r.total }))),
-      table([h.monthly ? 'Mes' : 'Día', 'Ingresos'], h.timeline.map(r => [r.day, r.total]), ['*', 90]));
+      section('Ingresos por cargo', metrics(h.cargo)),
+      section('Área de ingreso', bars(h.admissionZones)),
+      section('Hitos de traslado registrados en el periodo', bars(h.transferHistory)),
+      section(h.monthly ? 'Ingresos por mes' : 'Ingresos por día', bars(h.timeline.map(r => ({ label: r.day, count: r.total }))),
+      table([h.monthly ? 'Mes' : 'Día', 'Ingresos'], h.timeline.map(r => [r.day, r.total]), ['*', 90])));
   }
   return {
     info: { title: report.title + ' · Pase de Planta', author: 'Rafael Bustamante Toledo', subject: demo ? 'Casos ficticios de demostración' : 'Registro de Neurología' },
@@ -128,10 +139,10 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
             {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
         {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
         {stack:[{text:'Ictus GPS · Pase de Planta',fontSize:8,color:'#c7d7e8'},
-          {text:'Versión '+(brand.version || '0.2.4'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
+          {text:'Versión '+(brand.version || '0.2.5'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
       ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
-    pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,
+    pageBreakBefore: sectionPageBreak,
     content,
   };
 }
