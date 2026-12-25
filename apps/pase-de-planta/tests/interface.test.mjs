@@ -58,6 +58,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.match($('[data-chart="cargo"]').textContent,/Neurología General/);
   assert.match($('[data-chart="location"]').textContent,/Ectópicos y Urgencias/);
   assert.ok($('[data-indicator="occupancy"]').textContent.includes('Total de áreas propias'));
+  assert.ok($('[data-indicator="service-occupancy"]').textContent.includes('28 / 28'));
+  assert.ok($('[data-indicator="service-occupancy"]').textContent.includes('100 %'));
+  assert.ok($('[data-indicator="service-occupancy"]').textContent.includes('Sin exceso sobre la dotación'));
   assert.ok($('[data-indicator="prolonged"]').textContent.includes('Más de 30 días'));
   assert.ok($('[data-indicator="delays"]').textContent.includes('Casos > 2 d'));
   $('#indicator-settings [name="stay1"]').value='7';

@@ -1,6 +1,9 @@
 import { allBeds, zone, date, transferDelays } from './model.js';
 import { elapsedDays, transferPending } from './statistics.js';
 
+// Assigned service capacity confirmed by the owner: 7 stroke-unit + 21 ward beds.
+export const assignedBedCapacity = Object.freeze({ ui: 7, ward: 21, total: 28 });
+
 export const defaultIndicatorSettings = () => ({ stayThresholds: [7, 14, 30], delayThreshold: 2 });
 export function indicatorSettings(value = defaultIndicatorSettings()) {
   const thresholds = value?.stayThresholds, delay = value?.delayThreshold;
@@ -51,7 +54,10 @@ export function currentIndicators(census, today = date(), settings = defaultIndi
       missing: eligible.length-values.length, median: median(values),
       above: values.length ? values.filter(n => n > config.delayThreshold).length : null };
   });
-  return { settings: config, occupancy, prolonged, validStays: stays.length,
+  const serviceOccupancy = { occupied: active.length, assigned: assignedBedCapacity.total,
+    percent: 100 * active.length / assignedBedCapacity.total,
+    excess: Math.max(0, active.length-assignedBedCapacity.total) };
+  return { settings: config, serviceOccupancy, occupancy, prolonged, validStays: stays.length,
     missingStays: active.length-stays.length, active: active.length, pending: pending.length, delays };
 }
 
@@ -59,6 +65,12 @@ export function currentIndicators(census, today = date(), settings = defaultIndi
 export function indicatorTables(indicators) {
   const n=indicators;
   return {
+    serviceOccupancy: { title:'Ocupación frente a dotación asignada', headers:['Indicador','Resultado'],
+      rows:[['Ingresados en todas las ubicaciones',n.serviceOccupancy.occupied],
+        ['Camas asignadas al servicio',n.serviceOccupancy.assigned],
+        ['Ocupación respecto a dotación',indicatorPercent(n.serviceOccupancy.percent)],
+        ['Pacientes por encima de la dotación',n.serviceOccupancy.excess]],
+      note:'Total de ingresados, incluidos ectópicos y Urgencias, dividido entre 28 camas asignadas (7 de Unidad de Ictus y 21 de planta). Puede superar el 100 %. La dotación no aumenta al añadir camas al mapa.' },
     occupancy: { title:'Ocupación de las áreas propias', headers:['Área','Ocupadas / camas','Libres','Ocupación'],
       rows:n.occupancy.map(r=>[r.label,r.occupied+' / '+r.capacity,r.free,indicatorPercent(r.percent)]),
       note:'Se calcula sobre las camas registradas de la Unidad de Ictus y la planta. Ectópicos y Urgencias quedan fuera de este porcentaje.' },

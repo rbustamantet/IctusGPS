@@ -46,7 +46,7 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 
 ## Validación de esta entrega
 
-`npm test` cubre 44 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+`npm test` cubre 45 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
 
 El mapa y las estadísticas usan el historial del navegador. Atrás vuelve al mapa, Adelante restaura estadísticas, y las actualizaciones de datos no añaden entradas duplicadas. La restauración exige que el acceso siga autorizado y el aviso aceptado.
 
@@ -71,3 +71,7 @@ La impresión y los PDF trasladan a la página siguiente las secciones que no ca
 La ocupación actual usa las camas registradas de la Unidad de Ictus y la planta, con desglose y total de áreas propias. No utiliza los ectópicos ni Urgencias como capacidad del servicio. Las estancias prolongadas cuentan los casos que superan 7, 14 y 30 días naturales; los grupos son acumulativos y el porcentaje usa los ingresos con fecha válida, indicando los no calculables. Los traslados pendientes muestran mediana de días desde solicitud, aceptación y gestión en el ciclo vigente, casos que superan 2 días y registros con fecha sobre casos que han alcanzado cada hito. Fechas ausentes, inválidas o futuras no se convierten en cero.
 
 Los cuatro umbrales pueden ajustarse desde Criterios de estancia y demora y quedan guardados en este navegador. Pantalla, impresión y PDF usan los mismos datos, reglas y criterios. El intervalo histórico y los filtros del mapa no alteran estos indicadores actuales.
+
+## Ocupación frente a dotación asignada (0.2.7)
+
+El indicador principal divide todos los pacientes activos del servicio, incluidos ectópicos y Urgencias, entre las 28 camas asignadas confirmadas por el propietario (7 de Unidad de Ictus y 21 de planta). Destaca ingresados / dotación, porcentaje sin limitar al 100 % y pacientes por encima de la dotación. Añadir camas al mapa no aumenta el denominador. La ocupación física por área se conserva como desglose. Pantalla, impresión y PDF utilizan el mismo cálculo.

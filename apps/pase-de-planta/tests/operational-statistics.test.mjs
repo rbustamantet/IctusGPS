@@ -67,3 +67,18 @@ test('custom thresholds are validated and PDF reports use the same current figur
  assert.match(JSON.stringify(definition.content),/Casos > 4 d/);
  assert.match(JSON.stringify(definition.content),/Más de 20 días/);
 });
+
+test('service occupancy counts every active patient against the fixed assigned capacity and may exceed 100 percent',()=>{
+ const active=Array.from({length:37},(_,i)=>({...cases[0],id:'ficticio-'+i,bed:i<7?'B4UI'+(i+1):'URG'+i}));
+ const s={cases:Object.fromEntries(active.map(c=>[c.bed,c])),extra:active.slice(7).map(c=>c.bed)};
+ const n=currentIndicators(s,today);
+ assert.deepEqual(n.serviceOccupancy,{occupied:37,assigned:28,percent:100*37/28,excess:9});
+ assert.ok(n.occupancy[2].percent<100);
+ assert.deepEqual(currentIndicators({...s,extra:[...s.extra,'URG99','UCRI99']},today).serviceOccupancy,n.serviceOccupancy);
+ for(const count of [0,27,28,29]){
+  const subset={...s,cases:Object.fromEntries(active.slice(0,count).map(c=>[c.bed,c]))};
+  const result=currentIndicators(subset,today).serviceOccupancy;
+  assert.equal(result.percent,100*count/28);assert.equal(result.excess,Math.max(0,count-28));
+ }
+ assert.equal(indicatorTables(n).serviceOccupancy.rows[2][1],'132,1 %');
+});

@@ -394,7 +394,7 @@
   },
   {
     "title": "Estadísticas: situación actual",
-    "intro": "El botón Atrás del navegador o del móvil vuelve de Estadísticas al mapa de camas y conserva la sesión, igual que Mapa de camas. El censo y los pendientes actuales describen los casos que siguen ingresados, con independencia del periodo histórico elegido.",
+    "intro": "Censo, ocupación, estancias prolongadas y traslados muestran la situación actual, con independencia del período histórico. Atrás vuelve al mapa de camas.",
     "sections": [
       [
         "Abrir el panel",
@@ -405,8 +405,8 @@
         "Cuenta las fichas activas por cargo y su estancia media. Los gráficos muestran número y porcentaje por cargo (Ictus / Neurología General) y ubicación (Unidad de Ictus y planta / ectópicos y Urgencias, incluidas UCRI, UCA y URPA). Se excluyen camas vacías y altas."
       ],
       [
-        "Ocupación de las áreas propias",
-        "Muestra ocupadas, camas registradas, libres y porcentaje de ocupación de Unidad de Ictus, planta y ambas áreas juntas. Ectópicos y Urgencias quedan fuera de ese porcentaje; sus capacidades no se deducen del número de pacientes."
+        "Ocupación frente a dotación asignada",
+        "Destaca todos los ingresados, incluidos ectópicos y Urgencias, frente a 28 camas asignadas (7 de Unidad de Ictus y 21 de planta), con porcentaje y exceso sobre dotación. Puede superar el 100 %. Añadir camas al mapa no aumenta la dotación. Debajo se conserva la ocupación física de las áreas propias."
       ],
       [
         "Estancias prolongadas actuales",
@@ -546,7 +546,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.6.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.7.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

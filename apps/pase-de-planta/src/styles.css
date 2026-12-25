@@ -1376,3 +1376,17 @@ pre {
   .indicator-criteria form { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .indicator-table th, .indicator-table td { padding:9px 5px; font-size:12px; }
 }
+
+.service-occupancy { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:20px; border:1px solid #c9daeb; border-radius:12px; background:#edf4fc; }
+.service-occupancy > div { display:flex; flex-direction:column; gap:7px; }
+.service-occupancy strong { color:#153c70; font-variant-numeric:tabular-nums; line-height:1.1; }
+.service-occupancy-ratio { font-size:42px; letter-spacing:-1px; }
+.service-occupancy-percent { font-size:38px; }
+.service-occupancy span { font-size:13px; color:#526f87; }
+.service-occupancy.over-capacity { border-color:#e4c28b; background:#fff6e8; }
+.service-occupancy.over-capacity strong { color:#94520d; }
+@media(max-width:480px) {
+  .service-occupancy { grid-template-columns:1fr; padding:15px; gap:16px; }
+  .service-occupancy-ratio { font-size:38px; }
+  .service-occupancy-percent { font-size:34px; }
+}
