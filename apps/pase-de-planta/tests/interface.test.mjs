@@ -10,17 +10,19 @@ import * as privacy from '../src/privacy.js';
 import { createPageNavigation } from '../src/navigation.js';
 import * as pieCharts from '../src/pie-charts.js';
 import * as operationalStatistics from '../src/operational-statistics.js';
+import * as paseTools from '../src/pase-tools.js';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
 test('standalone UI: synthetic map, notes, reports, statistics, manual and logout', async () => {
   const dom = new JSDOM('<div id="app"></div>', { url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only', pretendToBeVisual: true });
   const ctx=dom.getInternalVMContext(), outputs=[], reportSelections=[];
+  dom.window.confirm=()=>true;
   Object.defineProperty(dom.window,'crypto',{value:globalThis.crypto});
   Object.defineProperty(dom.window.navigator,'clipboard',{value:{writeText:async text=>outputs.push(['copy',text])}});
   dom.window.HTMLElement.prototype.scrollIntoView=function(){};
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
-  Object.assign(ctx,model,statistics,reportModel,privacy,pieCharts,operationalStatistics,{
+  Object.assign(ctx,model,statistics,reportModel,privacy,pieCharts,operationalStatistics,paseTools,{
     createPageNavigation,
     appVersion:'0.1.0',configured:false,config:{},TextEncoder,structuredClone,
     api:{get:async()=>{throw new Error('Demo must not query server');}},
@@ -44,10 +46,17 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('[data-area="ui"]').click(); $('[data-area="urpa"]').click();
   assert.ok($('#map').textContent.includes('B4UI1'));assert.ok($('#map').textContent.includes('URPA3'));assert.ok(!$('#map').textContent.includes('B442.A'));
   $('#all-areas').click();assert.ok($('#map').textContent.includes('B442.A'));
+  $('#bed-search-toggle').click();$('#bed-search-input').value='b4ui1';
+  $('#bed-search-input').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+  assert.ok($('#map').textContent.includes('B4UI1'));assert.ok(!$('#map').textContent.includes('B442.A'));
+  $('#bed-search-clear').click();assert.ok($('#map').textContent.includes('B442.A'));
   $('#allSummary').click();assert.ok($('#modal').open);await turn();await turn();
   $('#report-download').click();await turn();await turn();
   assert.equal(outputs.at(-1)[0],'download');assert.equal(outputs.at(-1)[1],'summary.pdf');
   assert.ok(!$('#modal').textContent.includes('Vista previa'));
+  $('#summary-layout').value='brief';$('#summary-layout').dispatchEvent(new dom.window.Event('change',{bubbles:true}));await turn();await turn();
+  assert.match($('#modal h2').textContent,/Pase breve/);assert.match($('#summary').textContent,/ÚLTIMA EVOLUCIÓN/);
+  $('#report-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'brief.pdf');
   $('#report-print').click();await turn();await turn();assert.equal(outputs.at(-1)[0],'print');
   ctx.desktopDocuments=()=>false;ctx.sharePdfForPrinting=()=>{outputs.push(['share']);return Promise.resolve('handed-off')};
   $('#report-print').click();assert.equal(outputs.at(-1)[0],'share');await turn();
@@ -87,17 +96,33 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   vm.runInContext("openCase(Object.values(s.cases).find(c => c.evolutions?.length).bed)",ctx);
   const copy=$('[data-copy-evolution]');assert.ok(copy);copy.click();await turn();
   assert.ok(copy.classList.contains('copied'));assert.equal(outputs.at(-1)[0],'copy');
+  const currentBed=vm.runInContext('Object.values(s.cases).find(c => c.evolutions?.length).bed',ctx);
+  $('#task-panel').open=true;$('#task-text').value='Pendiente ficticio de interfaz';
+  $('#task-add-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await turn();
+  assert.match($('#task-panel').textContent,/Pendiente ficticio/);
+  const checkbox=$('[data-task]');checkbox.checked=true;checkbox.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await turn();
+  assert.equal($('[data-task]').checked,true);
   $('#evolve').click();
+  $('#eform [name="text"]').value='Borrador antes de cerrar';
+  $('#eform [name="text"]').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+  $('#close').click();vm.runInContext('openCase('+JSON.stringify(currentBed)+')',ctx);$('#evolve').click();
+  assert.equal($('#eform [name="text"]').value,'Borrador antes de cerrar');
+  assert.match($('#draft-status').textContent,/recuperado/);
   $('#eform [name="text"]').value='Nota de prueba de interfaz.';
   $('#esave').click();await turn();
   assert.equal(vm.runInContext("Object.values(s.cases).some(c => c.evolutions?.at(-1)?.text === 'Nota de prueba de interfaz.')",ctx),true);
   assert.equal($('#modal').open,false);
+  vm.runInContext('discharge('+JSON.stringify(currentBed)+')',ctx);$('#confirm').click();await turn();
+  $('#archive').click();await turn();const restore=$('[data-restore]');assert.ok(restore);restore.click();
+  $('#restore-confirm').click();await turn();assert.ok($('#modal').textContent.includes('Nota de prueba de interfaz.'));
+  assert.equal(vm.runInContext('archive.length',ctx),0);
   $('#close').click();$('#help').click();await turn();await turn();
   assert.match($('#modal a').getAttribute('href'),/Manual_Pase_de_Planta.pdf/);
   $('#manual-download').click();await turn();await turn();
   assert.equal(outputs.at(-1)[1],'Manual_Pase_de_Planta.pdf');
   $('#close').click();$('#logout').click();await turn();
   assert.equal(dom.window.sessionStorage.getItem('pase_demo_fictional_v1'),null);
+  assert.equal(dom.window.sessionStorage.getItem('pase-evolution-drafts-v1'),null);
   assert.ok($('#demo'));
   assert.equal($('.privacy-banner'),null);
   assert.ok($('.intro-heading h1'));

@@ -5,6 +5,7 @@ import {
 import { calculateStatistics, transferMetrics } from './statistics.js';
 import { censusDistributions } from './pie-charts.js';
 import { currentIndicators, indicatorTables } from './operational-statistics.js';
+import { briefCase, pendingText } from './pase-tools.js';
 
 export const reportDay = value => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -28,7 +29,7 @@ export function makeSummaryReport(cases, generatedAt = new Date().toISOString())
       meta: [c.sex || 'Sexo no indicado', c.age == null ? null : c.age + ' años',
         cargoName(c.cargo), 'Ingreso: ' + displayDate(c.admission),
         c.dischargedAt ? 'Alta: ' + reportDateTime(c.dischargedAt) : null].filter(Boolean).join(' · '),
-      history: c.history || 'No consta', focus: c.focus || 'No consta',
+      history: c.history || 'No consta', focus: pendingText(c,true),
       notices: [c.vigilance ? 'Vigilancia especial' : null,
         c.dischargeForecast ? 'Previsión de alta' : null,
         zone(c.bed) === 'ui' && c.unitExit ? 'Posible salida de Unidad de Ictus' : null].filter(Boolean),
@@ -41,6 +42,11 @@ export function makeSummaryReport(cases, generatedAt = new Date().toISOString())
       })),
     })),
   };
+}
+
+export function makeBriefReport(cases, generatedAt = new Date().toISOString()) {
+  return {kind:'brief',title:'Pase breve de Neurología',subtitle:cases.length+' casos · Cama, diagnóstico, última evolución y pendientes',
+    generatedAt,cases:cases.map(briefCase)};
 }
 
 export function makeActivityReport(census, asOf = Date.now()) {

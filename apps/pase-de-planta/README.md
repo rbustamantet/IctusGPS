@@ -46,7 +46,7 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 
 ## Validación de esta entrega
 
-`npm test` cubre 45 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+`npm test` cubre 53 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
 
 El mapa y las estadísticas usan el historial del navegador. Atrás vuelve al mapa, Adelante restaura estadísticas, y las actualizaciones de datos no añaden entradas duplicadas. La restauración exige que el acceso siga autorizado y el aviso aceptado.
 
@@ -75,3 +75,11 @@ Los cuatro umbrales pueden ajustarse desde Criterios de estancia y demora y qued
 ## Ocupación frente a dotación asignada (0.2.7)
 
 El indicador principal divide todos los pacientes activos del servicio, incluidos ectópicos y Urgencias, entre las 28 camas asignadas confirmadas por el propietario (7 de Unidad de Ictus y 21 de planta). Destaca ingresados / dotación, porcentaje sin limitar al 100 % y pacientes por encima de la dotación. Añadir camas al mapa no aumenta el denominador. La ocupación física por área se conserva como desglose. Pantalla, impresión y PDF utilizan el mismo cálculo.
+
+## Pase diario y recuperación (0.3.0)
+
+La búsqueda desplegable filtra cama o diagnóstico junto a los filtros actuales. Resumen de todos ofrece Pase breve con la última evolución clínica completa y los pendientes abiertos, conservando el estilo A4. Las tareas con casillas se guardan mediante revisión esperada e identidad de caso y conviven con el texto de pendientes anterior. Editar una ficha conserva las tareas y el historial de recuperación.
+
+Los borradores de evolución se guardan en sessionStorage de la pestaña actual, vinculados a usuario, sesión y caso. Se eliminan al guardar, descartar, cerrar sesión, expirar tras 24 horas o dejar de estar activo el caso. Si cambia el caso, el texto puede recuperarse, pero las marcas conservan los valores actuales del registro. No se suben al servidor.
+
+Recuperar alta usa el registro archivado leído por el servidor, una cama existente libre y la revisión global esperada. La función SQL pdp_restore cancela el alta y guarda el mismo episodio, recibo y auditoría en una transacción. Conserva ingreso, evoluciones, tareas e historial del alta anulada; no suma un ingreso nuevo. La función solo admite el rol de servidor y vuelve a comprobar pertenencia activa y aceptación vigente. El complemento mantiene su despliegue existente.

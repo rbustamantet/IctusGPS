@@ -1,4 +1,4 @@
-import { makeSummaryReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
+import { makeSummaryReport, makeBriefReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
 import { chartPercent, pieChartSvg } from './pie-charts.js';
 
 const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
@@ -57,6 +57,7 @@ function distributionCharts(charts) {
 
 export function reportDefinition(selection, census, cases = [], demo = false, icon = null, brand = {}) {
   const report = selection.kind === 'summary' ? makeSummaryReport(cases)
+    : selection.kind === 'brief' ? makeBriefReport(cases)
     : selection.kind === 'activity' ? makeActivityReport(census)
       : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics, undefined, selection.indicators)
         : null;
@@ -70,7 +71,16 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     ] : []),
     ...(demo ? [{text:'DEMOSTRACIÓN LOCAL · CASOS FICTICIOS',fontSize:8,color:'#516a80',margin:[0,0,0,12]}] : []),
   ];
-  if (report.kind === 'summary') {
+  if (report.kind === 'brief') {
+    if (!report.cases.length) content.push(empty('No hay casos seleccionados.'));
+    for (const c of report.cases) content.push({headlineLevel:2,margin:[0,13,0,9],stack:[
+      {text:c.bed+' · '+c.diagnosis,style:'section',margin:[0,0,0,8]},
+      {columns:[
+        {width:'*',stack:[{text:'Última evolución',bold:true,color:blue,fontSize:9,margin:[0,0,0,5]},{text:c.evolution,fontSize:8.5}]},
+        {width:'*',stack:[{text:'Pendientes',bold:true,color:blue,fontSize:9,margin:[0,0,0,5]},{text:c.focus,fontSize:8.5}]},
+      ],columnGap:20},
+    ]});
+  } else if (report.kind === 'summary') {
     if (!report.cases.length) content.push(empty('No hay casos seleccionados.'));
     for (const [i, c] of report.cases.entries()) {
       content.push({ headlineLevel: 2, margin: [0, i ? 18 : 13, 0, 0], stack: [
@@ -145,7 +155,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
             {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
         {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
         {stack:[{text:'Ictus GPS · Pase de Planta',fontSize:8,color:'#c7d7e8'},
-          {text:'Versión '+(brand.version || '0.2.7'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
+          {text:'Versión '+(brand.version || '0.3.0'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
       ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
     pageBreakBefore: sectionPageBreak,

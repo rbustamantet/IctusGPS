@@ -178,6 +178,7 @@ export function summary(c) {
   out.push(
     '\nSITUACIÓN Y PENDIENTES\n' +
       (c.focus || 'No consta') +
+      ((c.tasks || []).length ? '\n\nPENDIENTES CON CASILLAS\n' + c.tasks.map(t=>(t.done?'[x] ':'[ ] ')+t.text).join('\n') : '') +
       (c.vigilance ? '\nVigilancia especial indicada por el equipo' : '') +
       (c.dischargeForecast ? '\nPrevisión de alta registrada' : '') +
       (zone(c.bed) === 'ui' && c.unitExit ? '\nPosible salida de Unidad de Ictus registrada' : '') +
@@ -259,6 +260,8 @@ export function cleanCase(raw, existing, bed, actor) {
     ...(existing?.destinationCode ? { destinationCode: existing.destinationCode } : {}),
     transferEvents: Array.isArray(existing?.transferEvents) ? existing.transferEvents : [],
     evolutions: existing?.evolutions || [],
+    tasks: existing?.tasks || [],
+    recoveryHistory: existing?.recoveryHistory || [],
     createdBy: existing?.createdBy || actor,
     updatedBy: actor,
     updatedAt: new Date().toISOString(),
@@ -290,7 +293,7 @@ export function transferDelays(c, today = date()) {
     return { key, label, date: event?.date || null, days };
   }).filter(item => item.days !== null);
 }
-const activityTypes = ['admit', 'discharge', 'move', 'evolve', 'transfer'];
+const activityTypes = ['admit', 'discharge', 'move', 'evolve', 'transfer', 'restore', 'task'];
 export const activityGroups = [
   ['admit', 'Nuevos ingresos'],
   ['discharge', 'Altas'],
@@ -298,6 +301,8 @@ export const activityGroups = [
   ['evolve', 'Evoluciones'],
   ['transfer', 'Traslados'],
   ['vigilance', 'Vigilancia especial'],
+  ['restore', 'Altas recuperadas'],
+  ['task', 'Cambios en pendientes'],
 ];
 export function recentActivity(s, now = Date.now()) {
   return (s.recentEvents || []).filter(event => {
@@ -317,6 +322,8 @@ function recordActivity(previous, next, message, bed, archived, actor) {
     const c = archived || next.cases[target || bed];
     if (c) {
       let detail = '';
+      if (type === 'restore') detail = 'Alta accidental anulada; se conserva el ingreso original';
+      if (type === 'task') detail = message.taskAction === 'add' ? 'Pendiente añadido' : message.taskAction === 'remove' ? 'Pendiente retirado' : message.done ? 'Pendiente resuelto' : 'Pendiente reabierto';
       if (type === 'move') detail = 'De ' + bed + ' a ' + target;
       if (type === 'evolve') detail = 'Evolución del ' + displayDate(c.evolutions?.at(-1)?.date) + ' · ' + (evolutionTime(c.evolutions?.at(-1)) || 'Hora no registrada');
       if (type === 'transfer') {
@@ -422,6 +429,22 @@ export function change(s, m, actor) {
         old.updatedBy = actor;
         setVigilance(old, m.vigilance, actor);
         setPlanning(old, m, actor);
+      } else if (m.action === 'task') {
+        if (!Array.isArray(old.tasks)) old.tasks = [];
+        if (m.taskAction === 'add') {
+          const text = String(m.text || '').trim();
+          if (!text || text.length > 300 || riskText(text)) throw new Error('Escribe un pendiente de hasta 300 caracteres sin identificadores.');
+          if (old.tasks.length >= 30) throw new Error('Máximo de 30 pendientes por caso. Retira los que ya no necesites.');
+          old.tasks.push({id:crypto.randomUUID(),text,done:false,createdAt:new Date().toISOString(),createdBy:actor});
+        } else {
+          const task=old.tasks.find(t=>t.id===m.taskId);
+          if (!task) throw new Error('El pendiente ha cambiado. Actualiza la ficha.');
+          if (m.taskAction === 'toggle' && typeof m.done === 'boolean') {
+            task.done=m.done;task.updatedAt=new Date().toISOString();task.updatedBy=actor;
+          } else if (m.taskAction === 'remove') old.tasks=old.tasks.filter(t=>t.id!==m.taskId);
+          else throw new Error('Acción de pendiente no válida.');
+        }
+        old.updatedAt=new Date().toISOString();old.updatedBy=actor;
       } else if (m.action === 'transfer') {
         const stage = String(m.stage || '');
         if (![...transferStages.map(([key]) => key), 'destination', 'declined'].includes(stage))
@@ -591,3 +614,23 @@ export function beginReset(s, mode, id, actor) {
 
 
 
+
+export function restoreCase(state, archived, target, actor) {
+  if (state.resetJob) throw new Error('Hay una limpieza del registro en curso.');
+  const bed=bedCode(target);
+  if (!archived?.id || !archived.dischargedAt) throw new Error('Alta archivada no válida.');
+  if (!validBed(bed) || !allBeds(state).includes(bed)) throw new Error('Selecciona una cama existente.');
+  if (state.cases[bed]) throw new Error('La cama de destino ya está ocupada.');
+  if (Object.values(state.cases).some(c=>c.id===archived.id)) throw new Error('Este ingreso ya está activo.');
+  const next=structuredClone(state), record=structuredClone(archived), at=new Date().toISOString();
+  const previous={dischargedAt:record.dischargedAt,dischargedBy:record.dischargedBy || '',bed:record.bed,recoveredAt:at,recoveredBy:actor};
+  delete record.dischargedAt;delete record.dischargedBy;
+  next.cases[bed]={...record,bed,cargo:zone(bed)==='ui'?'ictus':record.cargo,
+    unitExit:zone(bed)==='ui' && zone(record.bed)==='ui' && record.unitExit===true,
+    unitExitAt:zone(bed)==='ui' && zone(record.bed)==='ui' ? record.unitExitAt || null : null,
+    recoveryHistory:[...(record.recoveryHistory || []),previous],updatedAt:at,updatedBy:actor};
+  next.revision=state.revision+1;next.updatedAt=at;
+  recordActivity(state,next,{action:'restore'},bed,null,actor);
+  if(new TextEncoder().encode(JSON.stringify(next)).length>220000) throw new Error('Límite de almacenamiento activo alcanzado.');
+  return {next,archiveId:archived.id};
+}

@@ -17,6 +17,7 @@ import {
   bedCode,
   validBed,
   change,
+  restoreCase,
   summary,
   transferLabel,
   transferStages,
@@ -34,6 +35,7 @@ import {
 } from './model.js';
 import { calculateStatistics, statsArchiveRow, transferPending } from './statistics.js';
 import { statisticsSnapshot } from './report-model.js';
+import { createEvolutionDrafts, matchesBedSearch, briefSummary } from './pase-tools.js';
 import { currentIndicators, indicatorTables, indicatorSettings, defaultIndicatorSettings, indicatorPercent } from './operational-statistics.js';
 import { censusDistributions, chartPercent, pieChartSvg } from './pie-charts.js';
 import { desktopDocuments, decodePdfFile, downloadPdfFile, printPdfFile, loadManualPdf, disposePdfResources, sharePdfForPrinting } from './pdf-actions.js';
@@ -80,12 +82,24 @@ const demoKey = 'pase_demo_fictional_v1';
 const previousDemoKey = 'pase_demo_retired';
 const privacySessionKey = 'pase_privacy_session_v1';
 let privacySession = null, privacyAccepted = false;
+let draftStorage;
+try { draftStorage=sessionStorage; } catch {}
+const evolutionDrafts=createEvolutionDrafts(draftStorage);
+let evolutionDraftContext=null, bedSearch='';
+const draftScope=()=>demo ? 'demo' : (user?.userId || '')+':'+(privacySession || '');
+function captureEvolutionDraft() { evolutionDraftContext?.capture(); }
+function pruneEvolutionDrafts() { evolutionDrafts.prune(draftScope(),Object.values(s.cases).map(c=>c.id)); }
+window.addEventListener('beforeunload',event=>{
+  captureEvolutionDraft();
+  if(evolutionDrafts.has(draftScope())) {event.preventDefault();event.returnValue='';}
+});
 const pageNavigation = createPageNavigation({
   history: window.history, events: window, url: () => location.href,
   canNavigate: () => demo || !!(user && privacyAccepted),
   renderMap: () => draw(), renderStatistics: () => showStats(),
 });
 function clearPrivacySession() {
+  evolutionDraftContext=null; evolutionDrafts.clear();
   privacySession = null;
   privacyAccepted = false;
   try { sessionStorage.removeItem(privacySessionKey); } catch { /* Memory still clears. */ }
@@ -99,6 +113,7 @@ function preparePrivacySession() {
       return;
     }
   } catch { /* Show the notice again when session storage cannot be read. */ }
+  evolutionDrafts.clear();
   privacySession = crypto.randomUUID();
   try {
     sessionStorage.setItem(privacySessionKey, JSON.stringify({
@@ -177,6 +192,7 @@ async function loadRegistry() {
   ]);
   if (!privacyAccepted || user?.userId !== loadingUser || privacySession !== loadingSession || demo) return;
   s = x.data;
+  pruneEvolutionDrafts();
   selected = p.data.selected || [];
   pageNavigation.restore();
   clearInterval(timer);
@@ -222,6 +238,7 @@ function header() {
   );
 }
 function shell(html) {
+  captureEvolutionDraft(); evolutionDraftContext=null;
   $('#app').innerHTML =
     header() +
     html +
@@ -278,6 +295,8 @@ function recoveryScreen() {
   };
 }
 async function logout() {
+  captureEvolutionDraft();
+  if(evolutionDrafts.has(draftScope()) && !confirm('Al cerrar sesión se eliminarán los borradores de evolución no guardados. ¿Cerrar sesión?')) return;
   disposePdfResources();
   clearInterval(timer);
   window.removeEventListener('focus', refreshOnFocus);
@@ -295,7 +314,7 @@ async function logout() {
   s = base();
   archive = [];
   statsArchive = [];
-  selected = [];
+  selected = []; bedSearch='';
   loginScreen();
   if (!wasDemo) {
     if (validPrivacySession(endingPrivacySession)) {
@@ -348,6 +367,7 @@ async function boot() {
   try {
     user = await auth.getUser();
     if (!user) {
+      clearPrivacySession();
       loginScreen();
       return;
     }
@@ -355,6 +375,7 @@ async function boot() {
     const me = (await api.get('/api/me')).data;
     role = me.role;
     if (!['staff', 'admin', 'owner'].includes(role)) {
+      clearPrivacySession();
       shell(
         '<main class="welcome"><section class="login"><h2>Cuenta sin autorización</h2><p>Solicita que la persona responsable autorice tu correo electrónico. No tienes acceso a los datos del registro.</p><button id="demo">Ver demostración ficticia</button></section></main>'
       );
@@ -383,6 +404,7 @@ async function refresh(force = true) {
     if (x.revision !== s.revision || force) {
       const wasResetting = !!s.resetJob;
       s = x;
+      pruneEvolutionDrafts();
       if (wasResetting || s.resetJob) draw();
       else if (statsPage) showStats();
       else renderMap();
@@ -474,6 +496,20 @@ function draw() {
   $('#team')?.addEventListener('click', showTeam);
   $('#openDemo')?.addEventListener('click', startDemo);
   $('#resetRegistry')?.addEventListener('click', resetMenu);
+  const filterRow=$('#allSummary').parentElement;
+  const search=document.createElement('div'); search.className='bed-search';
+  search.innerHTML='<button id="bed-search-toggle" type="button" aria-expanded="'+Boolean(bedSearch)+'" aria-controls="bed-search-field" title="Buscar una cama o diagnóstico"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 6 6" stroke="currentColor" stroke-width="2"/></svg> Buscar</button>'+
+    '<div id="bed-search-field"'+(bedSearch?'':' hidden')+'><label class="sr-only" for="bed-search-input">Buscar cama o diagnóstico</label>'+
+    '<input id="bed-search-input" type="search" maxlength="180" autocomplete="off" placeholder="Cama o diagnóstico" value="'+e(bedSearch)+'">'+
+    '<button id="bed-search-clear" type="button">Limpiar</button></div><small id="bed-search-count" role="status"></small>';
+  filterRow.insertBefore(search,$('#allSummary'));
+  $('#bed-search-toggle').onclick=()=>{
+    const field=$('#bed-search-field');field.hidden=!field.hidden;
+    $('#bed-search-toggle').setAttribute('aria-expanded',String(!field.hidden));
+    if(!field.hidden) $('#bed-search-input').focus();
+  };
+  $('#bed-search-input').oninput=event=>{bedSearch=event.target.value;renderMap();};
+  $('#bed-search-clear').onclick=()=>{bedSearch='';$('#bed-search-input').value='';renderMap();$('#bed-search-input').focus();};
   $('#allSummary').onclick = () => showSummary(Object.values(s.cases));
   $('#addBed').onclick = addBed;
   $('#refresh').onclick = () => refresh();
@@ -521,6 +557,7 @@ function renderMap() {
     .forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   let beds = allBeds(s).filter(
     b =>
+      matchesBedSearch(b,s.cases[b],bedSearch) &&
       (mode !== 'mine' || selected.includes(b)) &&
       (!area.length || area.includes(zone(b))) &&
       (!hide || s.cases[b]) &&
@@ -531,6 +568,8 @@ function renderMap() {
             ? cargo === 'ictus'
             : true))
   );
+  if ($('#bed-search-count')) $('#bed-search-count').textContent=bedSearch ? beds.length+' camas coincidentes con los filtros actuales' : '';
+  $('#bed-search-toggle')?.classList.toggle('active',Boolean(bedSearch));
   const renderZone = ([z, label, description], grouped = false) => {
     const bs = beds.filter(b => zone(b) === z);
     if (!bs.length && !area.length) return '';
@@ -624,9 +663,11 @@ function card(b) {
   );
 }
 function modal(title, body, actions = '') {
+  captureEvolutionDraft(); evolutionDraftContext=null;
   disposePdfResources();
   const d = $('#modal');
-  d.onclose = disposePdfResources;
+  d.onclose = () => {if(!d.open){captureEvolutionDraft();evolutionDraftContext=null;}disposePdfResources();};
+  d.oncancel = event => {event.preventDefault();close();};
   $('#modal-content').innerHTML =
     '<div class="modalhead"><h2>' +
     e(title) +
@@ -634,7 +675,7 @@ function modal(title, body, actions = '') {
     body +
     '<p class="error" id="modal-error" role="alert"></p></div>' +
     (actions ? '<div class="modalfoot">' + actions + '</div>' : '');
-  $('#close').onclick = () => d.close();
+  $('#close').onclick = close;
   if (!d.open) d.showModal();
 }
 function merror(err) {
@@ -643,6 +684,7 @@ function merror(err) {
   else status(typeof err === 'string' ? err : fmtErr(err), true);
 }
 function close() {
+  captureEvolutionDraft(); evolutionDraftContext=null;
   if ($('#modal').open) $('#modal').close();
 }
 async function mutate(m, afterSave) {
@@ -657,17 +699,19 @@ async function mutate(m, afterSave) {
   };
   try {
     if (demo) {
-      const r = change(s, request, 'Demostración');
+      const r = request.action==='restore' ? restoreCase(s,archive.find(c=>c.id===request.archiveId),request.bed,'Demostración') : change(s, request, 'Demostración');
       s = r.next;
       if (r.archive) archive.push(r.archive);
+      if (r.archiveId) archive=archive.filter(c=>c.id!==r.archiveId);
       if (r.admission)
         demoCounts[r.admission] = (demoCounts[r.admission] || 0) + 1;
       keepDemo();
     } else {
-      const result = (await registryApi.post('/api/change', request)).data;
+      const result = (await registryApi.post(m.action==='restore' ? '/api/restore' : '/api/change', request)).data;
       if (!privacyAccepted || user?.userId !== mutationUser || privacySession !== mutationSession || demo) return;
       s = result;
     }
+    pruneEvolutionDrafts();
     close();
     renderMap();
     status(
@@ -676,6 +720,7 @@ async function mutate(m, afterSave) {
         : 'Cambio guardado · Todos los profesionales verán la actualización'
     );
     if (afterSave) afterSave();
+    return true;
   } catch (err) {
     merror(err);
     status('Cambio no confirmado. Revisa antes de repetir. ' + fmtErr(err), true);
@@ -685,6 +730,7 @@ async function mutate(m, afterSave) {
         'Otro profesional modificó el registro. Cierra esta ficha, pulsa Actualizar y revisa el caso antes de repetir.'
       );
     }
+    return false;
   } finally {
     pending = false;
   }
@@ -773,7 +819,7 @@ function openCase(b) {
       e(c.history || 'No consta') +
       '</div><h3>Situación y pendientes</h3><div>' +
       e(c.focus || 'No consta') +
-      '</div><h3>Traslado</h3>' +
+      '</div>' + taskPanel(c) + '<h3>Traslado</h3>' +
       transferOverview(c) +
       '<h3>Observaciones</h3><div>' +
       e(c.observations || 'No consta') +
@@ -796,9 +842,29 @@ function openCase(b) {
   $('#move').onclick = () => move(b, c);
   $('#transferOpen').onclick = () => transferForm(b);
   $('#evolve').onclick = () => evolve(b, c);
+  bindTasks(b,c);
   $('#modal').querySelectorAll('[data-copy-evolution]').forEach(button => {
     button.onclick = () => copyEvolution(button, c.evolutions[Number(button.dataset.copyEvolution)].text);
   });
+}
+function taskPanel(c) {
+  const tasks=c.tasks || [], open=tasks.filter(t=>!t.done).length;
+  return '<details id="task-panel" class="task-panel"><summary>Pendientes con casillas · '+open+' sin resolver</summary><div class="task-list">'+
+    (tasks.length ? tasks.map(t=>'<div class="task-row'+(t.done?' done':'')+'"><label><input type="checkbox" data-task="'+e(t.id)+'" '+(t.done?'checked':'')+'><span>'+e(t.text)+'</span></label>'+
+      '<button type="button" class="task-remove" data-remove-task="'+e(t.id)+'" aria-label="Quitar pendiente">Quitar</button></div>').join('') : '<p class="muted">Sin pendientes con casillas.</p>')+
+    '</div><form id="task-add-form" class="task-add-form"><label for="task-text">Añadir pendiente</label><div><input id="task-text" maxlength="300" required placeholder="Prueba, valoración o gestión"><button type="submit">Añadir</button></div></form></details>';
+}
+function bindTasks(b,c) {
+  const reopen=()=>{openCase(b);$('#task-panel').open=true;};
+  $('#task-add-form').onsubmit=event=>{event.preventDefault();if($('#task-add-form').reportValidity()) mutate({action:'task',taskAction:'add',bed:b,caseId:c.id,text:$('#task-text').value},reopen);};
+  $('#modal').querySelectorAll('[data-task]').forEach(input=>{input.onchange=async()=>{
+    const original=(c.tasks || []).find(t=>t.id===input.dataset.task);input.disabled=true;
+    const ok=await mutate({action:'task',taskAction:'toggle',taskId:input.dataset.task,done:input.checked,bed:b,caseId:c.id},reopen);
+    if(input.isConnected) {input.disabled=false;if(!ok) input.checked=original.done;}
+  };});
+  $('#modal').querySelectorAll('[data-remove-task]').forEach(button=>{button.onclick=()=>{
+    if(confirm('¿Quitar este pendiente de la lista?')) mutate({action:'task',taskAction:'remove',taskId:button.dataset.removeTask,bed:b,caseId:c.id},reopen);
+  };});
 }
 const copyResetTimers = new WeakMap();
 async function copyEvolution(button, text) {
@@ -988,11 +1054,32 @@ function evolve(b, c) {
     'Nueva evolución · ' + b,
     '<form id="eform"><label>Fecha<input type="date" name="date" value="' +
       date() +
-      '" required></label><p class="hint">La hora de registro se guarda automáticamente y se muestra en formato de 24 horas (HH:MM), con la hora de Madrid.</p><label>Evolución<textarea rows="8" name="text" required placeholder="Hallazgos, evolución y plan"></textarea></label>' +
+      '" required></label><p class="hint">La hora de registro se guarda automáticamente y se muestra en formato de 24 horas (HH:MM), con la hora de Madrid.</p><label>Evolución<textarea rows="8" name="text" maxlength="8000" required placeholder="Hallazgos, evolución y plan"></textarea></label>' +
       vigilanceField(c) + planningFields(c) +
       '</form>',
-    '<button class="primary" id="esave">Guardar evolución</button>'
+    '<button id="draft-discard">Descartar borrador</button><button class="primary" id="esave">Guardar evolución</button>'
   );
+  const scope=draftScope(),draft=evolutionDrafts.get(scope,c.id),form=$('#eform');
+  const initial={date:date(),text:'',vigilance:c.vigilance===true,dischargeForecast:c.dischargeForecast===true,unitExit:c.unitExit===true,baseUpdatedAt:c.updatedAt || null};
+  if(!form.elements.unitExit) delete initial.unitExit;
+  if(draft){form.elements.date.value=draft.date;form.elements.text.value=draft.text;
+    if(draft.baseUpdatedAt===(c.updatedAt || null)) for(const key of ['vigilance','dischargeForecast','unitExit']) if(form.elements[key]) form.elements[key].checked=draft[key]===true;
+  }
+  const feedback=document.createElement('p');feedback.id='draft-status';feedback.className='hint';feedback.setAttribute('role','status');form.prepend(feedback);
+  feedback.textContent=draft ? 'Borrador recuperado. Revisa el texto y las marcas antes de guardar.' : 'El borrador se conserva en esta pestaña durante la sesión. Guardar evolución lo publica en el registro.';
+  const fields=()=>({date:form.elements.date.value,text:form.elements.text.value,vigilance:form.elements.vigilance.checked,...planningValues(form,c),baseUpdatedAt:c.updatedAt || null});
+  const capture=()=>{
+    if(!form.isConnected) return;
+    const value=fields();
+    if(JSON.stringify(value)===JSON.stringify(initial)) evolutionDrafts.remove(scope,c.id);
+    else evolutionDrafts.set(scope,c.id,value);
+  };
+  evolutionDraftContext={capture};
+  form.addEventListener('input',capture);form.addEventListener('change',capture);
+  $('#draft-discard').onclick=()=>{
+    if(!confirm('¿Descartar el borrador de evolución y sus cambios no guardados?')) return;
+    evolutionDraftContext=null;evolutionDrafts.remove(scope,c.id);evolve(b,s.cases[b]);
+  };
   $('#esave').onclick = () => {
     const f = $('#eform');
     if (f.reportValidity())
@@ -1003,7 +1090,7 @@ function evolve(b, c) {
         ...Object.fromEntries(new FormData(f)),
         vigilance: f.elements.vigilance.checked,
         ...planningValues(f, c),
-      });
+      },()=>{evolutionDraftContext=null;evolutionDrafts.remove(scope,c.id);});
   };
 }
 function move(b, c) {
@@ -1236,7 +1323,7 @@ function bindReportActions(selection, options = {}) {
         const selected = typeof selection === 'function' ? selection() : selection;
         const cs = selected.caseIds ? selected.caseIds.map(id =>
           Object.values(s.cases).find(c => c.id === id) || reportArchiveCases.get(id)).filter(Boolean) : [];
-        if (selected.kind === 'summary' && cs.length !== selected.caseIds.length)
+        if (['summary','brief'].includes(selected.kind) && cs.length !== selected.caseIds.length)
           throw new Error('Algún caso ha cambiado. Abre otra vez el resumen.');
         const result = await Promise.race([selected.kind === 'manual' ? loadManualPdf().then(blob => ({blob,filename:'Manual_Pase_de_Planta.pdf'})) : generateReportPdf(selected, s, cs, demo),
           new Promise((resolve, reject) => { deadline = setTimeout(() => reject(new Error('La preparación está tardando demasiado. Vuelve a intentarlo.')), 40000); })]);
@@ -1299,18 +1386,19 @@ function bindReportActions(selection, options = {}) {
 }
 
 const reportArchiveCases = new Map();
-function showSummary(cs) {
+function showSummary(cs, layout='full') {
   for (const c of cs.filter(Boolean)) reportArchiveCases.set(c.id, c);
   const text = cs
     .filter(Boolean)
-    .map(summary)
+    .map(layout==='brief' ? briefSummary : summary)
     .join('\n\n══════════════════════════\n\n');
   modal(
-    'Resumen clínico',
-    reportStatusPanel() + '<pre id="summary">' + e(text || 'No hay pacientes.') + '</pre>',
+    layout==='brief' ? 'Pase breve' : 'Resumen clínico',
+    (cs.length>1 ? '<label class="summary-layout">Formato<select id="summary-layout">'+opts([['full','Resumen completo'],['brief','Pase breve']],layout)+'</select></label>' : '') + reportStatusPanel() + '<pre id="summary">' + e(text || 'No hay pacientes.') + '</pre>',
     '<button id="copy" class="primary">Copiar texto</button>' + reportButtons()
   );
-  bindReportActions({ kind: 'summary', caseIds: cs.filter(Boolean).map(c => c.id) });
+  bindReportActions({ kind: layout==='brief' ? 'brief' : 'summary', caseIds: cs.filter(Boolean).map(c => c.id) });
+  $('#summary-layout')?.addEventListener('change',event=>showSummary(cs,event.target.value));
   $('#copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -1348,7 +1436,7 @@ async function openArchive(next = false) {
                   displayDate(r.dischargedAt) +
                   '</small></div><button data-archive="' +
                   i +
-                  '">Resumen</button></div>'
+                  '">Resumen</button><button data-restore="' + i + '">Recuperar alta</button></div>'
               )
               .join('')
           : '<p class="empty">No hay altas archivadas.</p>'),
@@ -1362,9 +1450,25 @@ async function openArchive(next = false) {
       .forEach(
         b => (b.onclick = () => showSummary([rows[Number(b.dataset.archive)]]))
       );
+    $('#modal').querySelectorAll('[data-restore]').forEach(button=>{button.onclick=()=>restoreArchivedCase(rows[Number(button.dataset.restore)]);});
   } catch (err) {
     modal('Archivo', alertPanel(fmtErr(err)));
   }
+}
+function restoreArchivedCase(c) {
+  const available=allBeds(s).filter(b=>!s.cases[b]);
+  const preferred=available.includes(c.bed)?c.bed:'';
+  modal('Recuperar alta accidental',
+    '<p>Se anulará el alta archivada y se recuperará el mismo ingreso, con su fecha inicial, historia, evoluciones y pendientes. No se cuenta un ingreso nuevo.</p>'+
+    '<p><strong>'+e(c.bed)+' · '+e(diagnosisTitle(c.diagnosis))+'</strong></p><label>Cama de destino<select id="restore-bed"'+(!available.length?' disabled':'')+'>'+
+    '<option value="">'+(available.length?'Selecciona una cama libre':'No hay camas libres')+'</option>'+opts(available.map(b=>[b,b]),preferred)+'</select></label>',
+    '<button id="restore-cancel">Volver al archivo</button><button id="restore-confirm" class="primary"'+(!available.length?' disabled':'')+'>Confirmar recuperación</button>');
+  $('#restore-cancel').onclick=()=>openArchive();
+  $('#restore-confirm').onclick=()=>{
+    const bed=$('#restore-bed').value;
+    if(!bed) return merror('Selecciona una cama libre.');
+    mutate({action:'restore',archiveId:c.id,bed},()=>openCase(bed));
+  };
 }
 function statsMetric(label, value, note = '') {
   return '<div class="stat-kpi"><span>' + e(label) + '</span><strong>' + e(value) +
@@ -1729,6 +1833,7 @@ function help() {
     '<section class="release-note"><h3>Versión ' + e(appVersion) + ' · 25/12/2026</h3>' +
     '<p>Versión 1.0 de Pase de Planta colaborativa: mapa compartido y selección de camas, fichas y evoluciones, cambios de cama, traslados fechados, vigilancia especial, previsiones de alta y salida de Unidad de Ictus, archivo, novedades y estadísticas.</p>' +
     '<p>Pase de Planta conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. No introduzcas datos identificativos de pacientes ni combinaciones que permitan reconocerlos.</p></section>' +
+    '<p>Borradores temporales en Nueva evolución, pendientes con casillas dentro de la ficha, búsqueda por cama o diagnóstico, Pase breve en Resumen de todos y Recuperar alta desde Archivo.</p>' +
     '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Usa Todo el servicio, ubicación, cargo o Mis camas para organizar el pase. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha sin datos identificativos de pacientes. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados y en Novedades 24 h tienes Imprimir y Descargar PDF, con formato A4 institucional. En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando Imprimir está disponible, una pulsación abre el selector de Android. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Resumen de todos incluye todos los casos activos del servicio, independientemente de los filtros del mapa. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas incorpora dos gráficos circulares del censo actual, con número y porcentaje: por cargo (Ictus / Neurología General) y por ubicación (Unidad de Ictus y planta de Neurología / ectópicos y Urgencias). Ambos se incluyen en el PDF y la impresión. Destaca el total de ingresados, incluidos ectópicos y Urgencias, frente a las 28 camas asignadas al servicio, con porcentaje y exceso de pacientes sobre dotación. Añade ocupación física de Unidad de Ictus y planta, estancias prolongadas y medianas de demora de los traslados pendientes. Criterios de estancia y demora permite ajustar los umbrales; se guardan en este navegador y se reflejan en el PDF. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El propietario dispone de Administrar registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. No introduzcas datos identificativos de pacientes. No sustituye a la historia clínica oficial.</p>',
     '<button id="manual-download">Descargar manual PDF</button><button id="manual-print" class="primary">Imprimir manual</button>'
   );

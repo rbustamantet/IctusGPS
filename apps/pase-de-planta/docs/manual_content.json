@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.2.3 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.3.0 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -125,6 +125,10 @@
         "Activa la casilla para mostrar solo camas con ficha. Desactívala cuando necesites localizar una cama libre, admitir un caso o comprobar el mapa disponible. La ausencia de una cama en la vista filtrada no significa que se haya eliminado."
       ],
       [
+        "Buscar cama o diagnóstico",
+        "Pulsa Buscar junto a los filtros. Escribe un código de cama o palabras del diagnóstico. La búsqueda admite mayúsculas, minúsculas, tildes y códigos con o sin separadores. Se combina con los filtros actuales. Limpiar recupera el mapa sin búsqueda."
+      ],
+      [
         "Qué cambia con los filtros",
         "Los filtros se combinan y afectan al mapa visible. Los rótulos de ocupación de cada sección reflejan las camas mostradas. Los contadores generales superiores describen todo el registro. Novedades 24 h y Estadísticas ofrecen su propia visión global, independientemente de los filtros del mapa."
       ],
@@ -168,35 +172,35 @@
   },
   {
     "title": "Evoluciones y pendientes",
-    "intro": "Añade notas fechadas sin reemplazar la historia ni las evoluciones anteriores.",
+    "intro": "Notas fechadas, borradores temporales y una lista de pendientes dentro de la ficha.",
     "sections": [
       [
         "Registrar una evolución",
-        "Abre la ficha y pulsa + Evolución. Comprueba la fecha y escribe los cambios, resultados y plan. Fecha y texto son obligatorios. Al guardar se registra automáticamente la hora, mostrada en formato de 24 horas (HH:MM), con la hora de Madrid."
+        "Abre la ficha y pulsa + Evolución. Comprueba la fecha y escribe el texto. Guardar evolución publica la nota con hora de registro en formato HH:MM. La fecha clínica puede ser anterior a la fecha de registro. Las notas previas se conservan."
       ],
       [
-        "Fecha, hora y autoría",
-        "Cada nota muestra su fecha clínica, la hora de registro y el profesional. En notas antiguas se utiliza el instante guardado; si falta, aparece Hora no registrada. No se asignan horas supuestas."
+        "Borrador temporal",
+        "Mientras escribes, se conserva un borrador de esa evolución en la pestaña y sesión actuales. Cerrar la ficha no lo publica ni lo descarta. Al volver a Nueva evolución del mismo caso se recupera. También puede recuperarse tras recargar la misma pestaña si sigue autorizada la sesión."
       ],
       [
-        "Copiar una sola evolución",
-        "Pulsa el pequeño icono situado arriba a la derecha de la nota. Copia únicamente su texto. Al completarse la copia, el botón invierte sus colores durante 5 segundos. Si falla, se muestra un aviso y puedes seleccionar el texto para copiarlo manualmente."
+        "Guardar o descartar",
+        "Guardar evolución elimina el borrador cuando se confirma la operación. Descartar borrador pide confirmación. Cerrar sesión elimina los borradores y avisa si queda alguno. Caducan a las 24 horas y se retiran si el caso deja de estar activo. No se comparten entre dispositivos."
       ],
       [
-        "Avisos en el mismo formulario",
-        "En Nueva evolución puedes cambiar Vigilancia especial, Previsión de alta y, dentro de la Unidad de Ictus, Posible salida de Unidad de Ictus. Los avisos se guardan junto a la nota; cancelar no aplica cambios."
+        "Revisar el borrador recuperado",
+        "Revisa texto, fecha y marcas antes de guardar. Si el caso cambió desde que se escribió el borrador, se conservan las marcas actuales del registro y debes revisarlas. El navegador puede advertir al intentar abandonar una página con borradores."
       ],
       [
-        "Fecha clínica y momento de registro",
-        "La fecha clínica es la que seleccionas. La hora indica cuándo se guardó la nota. Novedades 24 h utiliza el instante completo de registro: una nota con fecha clínica anterior puede aparecer entre las novedades de hoy."
+        "Pendientes con casillas",
+        "Dentro de la ficha, despliega Pendientes con casillas. Añadir guarda una tarea. Marca su casilla para resolverla y desmárcala para reabrirla. Quitar pide confirmación. Los cambios se comparten con el equipo y figuran en Novedades 24 h."
       ],
       [
-        "Información de seguimiento",
-        "Añadir una evolución no reemplaza la historia, la situación ni los pendientes. Utiliza Editar ficha para actualizar esos campos. Si aparece un conflicto, actualiza y comprueba la última situación antes de repetir una operación."
+        "Texto de pendientes existente",
+        "La lista convive con Situación y pendientes, que conserva su texto. No se convierte ni se borra automáticamente. El resumen completo diferencia tareas pendientes y resueltas; el pase breve incluye solo las no resueltas."
       ],
       [
-        "Responsabilidad sobre el contenido",
-        "La aplicación no genera ni evalúa la evolución mediante IA. La persona que registra la nota debe comprobar exactitud, pertinencia y anonimización."
+        "Copiar y planificar",
+        "El icono de cada evolución copia su texto e invierte sus colores durante 5 segundos. El formulario mantiene Vigilancia especial, Previsión de alta y salida de Unidad de Ictus. En las tarjetas, esta última marca aparece como Puede salir a planta."
       ]
     ],
     "note": "Una nota de evolución no sustituye el registro y la comunicación que correspondan en los sistemas oficiales del centro."
@@ -343,8 +347,12 @@
         "Pulsa Archivo en la barra del mapa. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
       ],
       [
-        "Qué ofrece esta versión",
-        "El archivo es una consulta de los casos dados de alta. La interfaz no presenta una opción para reabrir o deshacer un alta ni para editar una ficha archivada. Si se comete un error, comunícalo a la persona responsable y revisa la situación antes de crear otro ingreso."
+        "Recuperar un alta accidental",
+        "En Archivo pulsa Recuperar alta. Elige una cama libre y confirma la recuperación. Se recupera el mismo ingreso, con fecha inicial, historia, evoluciones, pendientes y marcas. La cama original se propone si sigue libre; si está ocupada, elige otra. La aplicación comprueba de nuevo que esté libre al guardar."
+      ],
+      [
+        "Efecto de la recuperación",
+        "El alta errónea deja de contar como alta efectiva y el caso vuelve al mapa, sin sumar un ingreso nuevo. Se conserva un registro de la recuperación y del alta anulada. Una petición repetida no duplica el caso. No se sobrescribe una cama ocupada ni un caso ya recuperado."
       ],
       [
         "Evitar confusiones",
@@ -355,7 +363,7 @@
         "Que la ficha figure en Archivo no equivale a disponer de una copia de seguridad independiente. La administración del propietario puede borrar tanto los casos activos como las altas archivadas. Consulta el capítulo de administración antes de usar esas opciones."
       ]
     ],
-    "note": "Comprueba la cama y el diagnóstico antes de confirmar: no hay un botón de deshacer alta en la interfaz actual."
+    "note": "Antes de confirmar una recuperación, comprueba el caso y la cama de destino. Si otro profesional modificó el registro, actualiza y revisa antes de repetir."
   },
   {
     "title": "Resúmenes y novedades de 24 horas",
@@ -364,6 +372,14 @@
       [
         "Resumen individual y colectivo",
         "Resumen abre el caso de una tarjeta o del archivo. Resumen de todos reúne todos los casos activos, independientemente de los filtros y de Mis camas. Incluye la fecha y hora de las evoluciones. Las Observaciones quedan excluidas del texto y del PDF."
+      ],
+      [
+        "Pase breve",
+        "En Resumen de todos, el selector Formato permite elegir Resumen completo o Pase breve. El pase breve reúne cama, diagnóstico, última evolución por fecha clínica y pendientes actuales, con los avisos de planificación relevantes. Omite la historia completa, evoluciones anteriores, observaciones y tareas resueltas."
+      ],
+      [
+        "Texto y documentos del pase breve",
+        "Copiar texto, Imprimir y Descargar PDF usan el formato seleccionado. La última evolución se incluye completa, sin resumir mediante IA ni cortar el contenido. Si es extensa, el documento puede ocupar varias páginas."
       ],
       [
         "Copiar texto",
@@ -546,7 +562,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.7.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.3.0.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

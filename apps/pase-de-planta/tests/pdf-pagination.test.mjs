@@ -67,3 +67,12 @@ test('oversized clinical narratives continue without truncation or a blank initi
   assert.ok(lines(pages[0]).some(l=>l.text.includes('Registro_ficticio_000.')));
   for(let i=0;i<260;i++) assert.ok(text.includes('Registro_ficticio_'+String(i).padStart(3,'0')+'.'));
 });
+
+test('brief A4 reports retain a long last evolution and every pending task across page breaks',async()=>{
+  const text=Array.from({length:220},(_,i)=>'Nota_ficticia_'+String(i).padStart(3,'0')+'.').join(' ');
+  const c={id:'ficticio',bed:'B4UI1',diagnosis:'CASO FICTICIO',admission:'2026-12-25',focus:'Pendiente final',tasks:[{id:'p',text:'Solicitar EEG',done:false}],evolutions:[{date:'2026-12-25',text}]};
+  const doc=reportDefinition({kind:'brief'},{cases:{B4UI1:c}},[c]);
+  const rendered=await render(doc),all=rendered.map(lines).map(page=>page.map(l=>l.text).join(' ')).join(' ');
+  for(let i=0;i<220;i++) assert.ok(all.includes('Nota_ficticia_'+String(i).padStart(3,'0')+'.'));
+  assert.match(all,/Solicitar EEG/);assert.match(all,/Pendiente final/);
+});

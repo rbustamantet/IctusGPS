@@ -30,6 +30,6 @@ export async function generateReportPdf(selection, census, cases = [], demo = fa
     try { pdf.createPdf(definition).getBlob(resolve); } catch (error) { reject(error); }
   });
   if (!(blob instanceof Blob) || !blob.size) throw new Error('No se pudo generar el PDF.');
-  const names = { summary: 'Resumen', activity: 'Ultimas_24_horas', statistics: 'Estadisticas' };
+  const names = { summary: 'Resumen', brief: 'Pase_breve', activity: 'Ultimas_24_horas', statistics: 'Estadisticas' };
   return { blob, filename: 'Pase_de_Planta_' + names[selection.kind] + '_' + date() + '.pdf' };
 }

@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
-import { base, change, date, sevenDays, validBed } from './model.js';
+import { base, change, restoreCase, date, sevenDays, validBed } from './model.js';
 import { statsArchiveRow } from './statistics.js';
 import { PRIVACY_NOTICE_VERSION, validPrivacySession } from './privacy.js';
 
@@ -104,7 +104,7 @@ export async function handle(request: Request) {
       checked(await admin.rpc('pdp_manage_member', { p_actor: user.id, p_email: target, p_remove: route.endsWith('/remove') }));
       return response({ ok: true, authorized: true, emailed: false, joinUrl: APP_URL });
     }
-    if (route === 'POST /api/change' || route === 'POST /api/reset/begin') {
+    if (route === 'POST /api/change' || route === 'POST /api/restore' || route === 'POST /api/reset/begin') {
       if (!Number.isSafeInteger(body.revision) || body.revision < 0 || !uuid(body.requestId)) throw new Failure(400, 'Solicitud de cambio no válida.');
       const hash = await fingerprint(body);
       const receipt = checked(await admin.from('pdp_receipts').select('user_id,fingerprint').eq('id', body.requestId).maybeSingle());
@@ -114,17 +114,29 @@ export async function handle(request: Request) {
       }
       const current = await state();
       if (current.revision !== body.revision) throw new Failure(409, 'Otro profesional ha actualizado el mapa. Actualiza y revisa antes de guardar.');
-      let next, archived = null, admission = null, action = body.action;
+      let next, archived = null, admission = null, action = body.action, restoredOriginal = null;
       if (route.endsWith('/reset/begin')) {
         if (member.role !== 'owner') throw new Failure(403, 'Solo el propietario puede limpiar el registro.');
         if (body.confirmation !== 'BORRAR' || !['admissions', 'map'].includes(body.mode)) throw new Failure(400, 'Confirmación no válida.');
         next = { ...base(), extra: body.mode === 'admissions' ? current.extra : [], revision: current.revision + 1,
           updatedAt: new Date().toISOString(), resetJob: null };
         action = body.mode === 'map' ? 'resetMap' : 'resetAdmissions';
+      } else if (route === 'POST /api/restore') {
+        if (!uuid(body.archiveId)) throw new Failure(400,'Alta archivada no válida.');
+        const row=checked(await admin.from('pdp_archive').select('record').eq('id',body.archiveId).maybeSingle());
+        if (!row) throw new Failure(409,'El alta ya fue recuperada o el archivo ha cambiado. Actualiza y revisa.');
+        restoredOriginal=row.record;
+        try { next=restoreCase(current,row.record,body.bed,name).next; }
+        catch(error) { throw new Failure(400,(error as Error).message); }
+        action='restore';
       } else {
         try { const result = change(current, body, name); next = result.next; archived = result.archive; admission = result.admission; }
         catch (error) { throw new Failure(400, (error as Error).message); }
       }
+      if (restoredOriginal) return response(checked(await admin.rpc('pdp_restore', {
+        p_actor:user.id,p_session:session,p_expected:current.revision,p_request:body.requestId,
+        p_fingerprint:hash,p_next:next,p_archive_id:body.archiveId,p_original:restoredOriginal,p_bed:body.bed
+      })));
       const updated = checked(await admin.rpc('pdp_commit', { p_actor: user.id, p_session: session,
         p_expected: current.revision, p_request: body.requestId, p_fingerprint: hash, p_next: next,
         p_archive: archived, p_admission: admission, p_action: action,
