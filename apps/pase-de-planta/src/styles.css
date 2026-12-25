@@ -1328,7 +1328,6 @@ pre {
 }
 
 
-.privacy-banner { padding: .65rem 1.8rem; background: #e6effc; color: #123b77; border-bottom: 1px solid #ccdcef; font-size: .86rem; text-align:center; }
 #access-message { white-space: pre-line; font-size:.92rem; color:#123b77; }
 #access-form { display:grid; gap:.65rem; }
 
@@ -1337,3 +1336,13 @@ pre {
 .area-picker fieldset {position:absolute;z-index:10;top:100%;left:0;min-width:300px;max-width:85vw;background:white;border:1px solid #cbd9e5;border-radius:12px;box-shadow:0 10px 24px #123b7720;padding:16px;display:grid;gap:12px;}
 .area-picker legend {font-size:.85rem;font-weight:700;background:white;}
 .area-picker input {width:20px;height:20px;flex-shrink:0;}
+
+.intro .intro-heading {display:grid;grid-template-columns:clamp(64px,8vw,100px) minmax(0,1fr);align-items:center;gap:clamp(14px,2vw,24px);width:100%;}
+.intro .intro-heading img {width:100%;height:auto;aspect-ratio:1;object-fit:contain;}
+.intro .intro-heading h1 {margin:0;font-size:clamp(32px,4vw,56px);line-height:1.08;letter-spacing:-1.6px;min-width:0;}
+.intro .intro-tagline {max-width:none;width:100%;margin:22px 0;}
+@media (max-width:820px) {
+  .intro .intro-heading {grid-template-columns:clamp(60px,16vw,84px) minmax(0,1fr);gap:14px;}
+  .intro .intro-heading h1 {font-size:clamp(27px,6.2vw,40px);letter-spacing:-.9px;}
+  .intro .intro-tagline {font-size:18px;line-height:1.45;margin:18px 0;}
+}

@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.2.1 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. El banner recuerda no introducir datos identificativos de pacientes. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.2.2 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -546,7 +546,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.1.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.2.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

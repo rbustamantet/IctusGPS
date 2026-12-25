@@ -33,7 +33,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.match($('#app').textContent,/conexión del registro compartido está pendiente/);
   assert.equal($('#signin'),null);
   $('#demo').click();await turn();
-  assert.match($('.privacy-banner').textContent,/no se comparte/);
+  assert.equal($('.privacy-banner'),null);
+  assert.equal($('.registry-notice'),null);
+  assert.ok(!$('#app').textContent.includes('No introducir datos identificativos'));
   assert.ok($('#map').textContent.includes('B4UI1'));
   $('[data-area="ui"]').click(); $('[data-area="urpa"]').click();
   assert.ok($('#map').textContent.includes('B4UI1'));assert.ok($('#map').textContent.includes('URPA3'));assert.ok(!$('#map').textContent.includes('B442.A'));
@@ -48,6 +50,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#report-print').textContent,'Imprimir');ctx.desktopDocuments=()=>true;
   $('#close').click();$('#stats').click();await turn();
   assert.equal($('#stats-download').disabled,false);
+  assert.equal($('.registry-notice'),null);assert.equal($('.privacy-banner'),null);
   $('#stats-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'statistics.pdf');
   $('#stats-back').click();$('#activity24').click();await turn();await turn();
   $('#report-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'activity.pdf');
@@ -67,7 +70,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#close').click();$('#logout').click();await turn();
   assert.equal(dom.window.sessionStorage.getItem('pase_demo_fictional_v1'),null);
   assert.ok($('#demo'));
-  assert.match($('.privacy-banner').textContent,/No introducir datos identificativos de pacientes/);
+  assert.equal($('.privacy-banner'),null);
+  assert.ok($('.intro-heading h1'));
+  assert.equal($('.intro-tagline').previousElementSibling.className,'intro-heading');
   vm.runInContext("user={userId:'owner'};role='owner';privacyScreen()",ctx);
   assert.match($('.privacy-check').textContent,/no introducir datos identificativos/);
   assert.ok(!$('.privacy-check').textContent.includes('ficticios'));
