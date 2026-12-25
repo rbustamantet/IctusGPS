@@ -33,12 +33,14 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics)
         : null;
   if (!report) throw new Error('Tipo de documento no válido.');
+  const isStatistics = report.kind === 'statistics';
   const content = [
     { text: report.title, style: 'title' },
-    { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },
-    { text: 'Generado: ' + reportDateTime(report.generatedAt) + ' · Hora de Madrid · ' +
-      (demo ? 'DEMOSTRACIÓN LOCAL · CASOS FICTICIOS' : 'REGISTRO COMPARTIDO DE PRUEBAS · CASOS FICTICIOS'),
-      fontSize: 8, color: '#516a80', margin: [0, 0, 0, 12] },
+    ...(!isStatistics ? [
+      { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },
+      { text: 'Generado: ' + reportDateTime(report.generatedAt), fontSize: 8, color: '#516a80', margin: [0, 0, 0, 12] },
+    ] : []),
+    ...(demo ? [{text:'DEMOSTRACIÓN LOCAL · CASOS FICTICIOS',fontSize:8,color:'#516a80',margin:[0,0,0,12]}] : []),
   ];
   if (report.kind === 'summary') {
     if (!report.cases.length) content.push(empty('No hay casos seleccionados.'));
@@ -72,7 +74,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       label('Traslados pendientes'), patients(report.currentPending),
       label('Solicitudes denegadas'), patients(report.currentDenied),
       { text: 'Actividad del periodo seleccionado', style: 'title', pageBreak: 'before' },
-      { text: report.subtitle, margin: [0, 0, 0, 10] }, metrics(h.metrics),
+      metrics(h.metrics),
       { text: 'Altas consultadas: ' + h.archiveCount + ' · Altas con estancia calculable: ' + h.staySample +
         (h.legacy ? ' · Ingresos históricos sin cargo de origen: ' + h.legacy : ''), fontSize: 8.5 },
       label('Ingresos por cargo'), metrics(h.cargo),
@@ -83,7 +85,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       table([h.monthly ? 'Mes' : 'Día', 'Ingresos'], h.timeline.map(r => [r.day, r.total]), ['*', 90]));
   }
   return {
-    info: { title: report.title + ' · Pase de Planta', author: 'Rafael Bustamante Toledo', subject: 'Casos ficticios de prueba' },
+    info: { title: report.title + ' · Pase de Planta', author: 'Rafael Bustamante Toledo', subject: demo ? 'Casos ficticios de demostración' : 'Registro de Neurología' },
     pageSize: 'A4', pageMargins: [43, 98, 43, 67], compress: true,
     defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.22, color: ink },
     styles: { title: { fontSize: 22, bold: true, color: blue, margin: [0, 0, 0, 8] },
@@ -93,7 +95,11 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       { columns: [icon ? { width: 52, stack: [{ image: icon, width: 38, height: 38 }] } :
           { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38"><path d="M4 31V8M34 31V16H15V25H4M34 25H4M8 16H13V24H8Z" fill="none" stroke="white" stroke-width="2"/></svg>', width: 38, margin: [0, 0, 14, 0] },
         { stack: [{ text: 'Pase de Planta', color: 'white', bold: true, fontSize: 15 },
-          { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: 9, margin: [0, 4, 0, 0] }], width: '*' },
+          { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: isStatistics ? 7.5 : 9, margin: [0, 4, 0, 0] }], width: isStatistics ? 246 : '*' },
+        ...(isStatistics ? [{stack:[
+          {text:'Período: ' + report.subtitle,fontSize:8,color:'white'},
+          {text:'Generado: ' + reportDateTime(report.generatedAt),fontSize:8,color:'#e2edfb',margin:[0,6,0,0]}
+        ],width:211,alignment:'right',margin:[0,2,0,0]}] : []),
       ], absolutePosition: { x: 43, y: 17 } },
     ] }),
     footer: (page, total) => ({ stack: [
@@ -104,7 +110,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
             {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
         {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
         {stack:[{text:'Ictus GPS · Pase de Planta',fontSize:8,color:'#c7d7e8'},
-          {text:'Versión '+(brand.version || '0.2.0'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
+          {text:'Versión '+(brand.version || '0.2.1'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
       ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
     pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,

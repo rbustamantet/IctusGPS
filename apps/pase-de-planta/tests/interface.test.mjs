@@ -33,7 +33,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.match($('#app').textContent,/conexión del registro compartido está pendiente/);
   assert.equal($('#signin'),null);
   $('#demo').click();await turn();
-  assert.match($('.trial-notice').textContent,/no se comparte/);
+  assert.match($('.privacy-banner').textContent,/no se comparte/);
   assert.ok($('#map').textContent.includes('B4UI1'));
   $('[data-area="ui"]').click(); $('[data-area="urpa"]').click();
   assert.ok($('#map').textContent.includes('B4UI1'));assert.ok($('#map').textContent.includes('URPA3'));assert.ok(!$('#map').textContent.includes('B442.A'));
@@ -66,5 +66,11 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal(outputs.at(-1)[1],'Manual_Pase_de_Planta.pdf');
   $('#close').click();$('#logout').click();await turn();
   assert.equal(dom.window.sessionStorage.getItem('pase_demo_fictional_v1'),null);
-  assert.ok($('#demo'));dom.window.close();
+  assert.ok($('#demo'));
+  assert.match($('.privacy-banner').textContent,/No introducir datos identificativos de pacientes/);
+  vm.runInContext("user={userId:'owner'};role='owner';privacyScreen()",ctx);
+  assert.match($('.privacy-check').textContent,/no introducir datos identificativos/);
+  assert.ok(!$('.privacy-check').textContent.includes('ficticios'));
+  assert.equal($('#privacy-accept').disabled,true);$('#privacy-check').click();assert.equal($('#privacy-accept').disabled,false);
+  dom.window.close();
 });

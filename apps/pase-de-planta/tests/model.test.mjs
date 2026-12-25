@@ -64,3 +64,14 @@ test('Edge and frontend use identical domain validation; no AppDeploy backend de
     assert.equal(await readFile('src/'+n,'utf8'), await readFile('supabase/functions/pase-de-planta/'+n,'utf8'));
   assert.ok(!(await readFile('src/pilot.js','utf8')).includes('@appdeploy'));
 });
+
+test('statistics metadata is two lines in the header without a printed timezone',()=>{
+ const {s,archive}=demoData(),active=Object.values(s.cases);
+ const stats=calculateStatistics(active,archive.map(statsArchiveRow),'',date());
+ const def=reportDefinition({kind:'statistics',statistics:statisticsSnapshot(stats,'',date(),archive.length)},s,active,false);
+ const nodes=def.header().stack[1].columns.at(-1).stack;
+ assert.equal(nodes.length,2);assert.match(nodes[0].text,/^Período: /);
+ assert.match(nodes[1].text,/^Generado: \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}$/);
+ assert.ok(!JSON.stringify(def.content).includes('Generado:'));
+ assert.ok(!JSON.stringify(def.header()).includes('Madrid'));
+});

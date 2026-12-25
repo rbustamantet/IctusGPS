@@ -1,6 +1,6 @@
 # Pase de Planta
 
-Copia independiente de Actividad asistencial colaborativa para pruebas con **casos ficticios**. La aplicación original de AppDeploy y su enlace de entrada permanecen intactos. No se han exportado ni trasladado sus registros.
+Registro independiente de Neurología con acceso restringido. **No introducir datos identificativos de pacientes.** La aplicación original de AppDeploy y su enlace de entrada permanecen intactos. No se han exportado ni trasladado sus registros.
 
 ## Estructura
 
@@ -24,7 +24,7 @@ Sin configuración, solo se ofrece la demostración ficticia en la sesión local
 ## Configuración de Supabase
 
 1. Crear un proyecto separado gratuito, preferiblemente en la UE. No reutilizar proyectos con registros clínicos.
-2. Aplicar `supabase/migrations/202612250001_pase_de_planta.sql` y desplegar la función `pase-de-planta` junto con sus tres módulos de modelo. La función usa las variables automáticas `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` exclusivamente en el servidor. Configurar `verify_jwt=false`: el código **sí verifica** cada JWT con `auth.getUser(token)`, permitiendo claves de firma asimétricas.
+2. Aplicar los archivos SQL de `supabase/migrations/` en orden y desplegar la función `pase-de-planta` junto con sus tres módulos de modelo. La función usa las variables automáticas `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` exclusivamente en el servidor. Configurar `verify_jwt=false`: el código **sí verifica** cada JWT con `auth.getUser(token)`, permitiendo claves de firma asimétricas.
 3. En Authentication: activar email/contraseña y confirmación de correo; configurar longitud mínima 12. Site URL: `https://www.ictusgps.com/www/pase-de-planta/`. Redirect URLs: esa misma dirección y `https://www.ictusgps.com/www/pase-de-planta/?recovery=1`. Personalizar los mensajes de confirmación y recuperación en español. Los enlaces PKCE se usan en el mismo navegador que inició el proceso.
 4. Añadir el correo del responsable como propietario, mediante SQL parametrizado desde una sesión administrativa: `insert into public.pdp_members(email,name,role) values(lower(CORREO_DEL_RESPONSABLE), NOMBRE_DEL_RESPONSABLE, 'owner');`. No hay propietario automático ni cuenta con contraseña incorporada. La cuenta debe confirmarse por correo.
 5. Publicar URL y clave pública en `config.json` y volver a compilar. Probar dos cuentas autorizadas en navegadores distintos y comprobar que una cuenta no autorizada no accede al registro.
@@ -39,11 +39,11 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 - Las modificaciones pasan por el mismo modelo de validación en servidor y cliente. Censo, archivo, contadores, justificante de solicitud y auditoría se guardan en una única transacción con revisión esperada.
 - Un cambio simultáneo rechaza la escritura obsoleta. Repetir exactamente una solicitud ya confirmada no duplica el ingreso ni el alta.
 - Los permisos de administrador se vuelven a comprobar en SQL al autorizar correos. La limpieza solo la puede ejecutar el propietario tras confirmación escrita.
-- El aviso de entrada exige casos ficticios. El detector de identificadores es adicional y no demuestra anonimato. Esta prueba no constituye un entorno autorizado para uso clínico real.
+- El aviso de entrada exige no introducir datos identificativos de pacientes ni combinaciones que permitan reconocerlos. El detector de identificadores es adicional y no demuestra anonimato. Esta prueba no constituye un entorno autorizado para uso clínico real.
 - Los datos de la demostración permanecen en `sessionStorage` y se eliminan al salir. Los registros compartidos solo se cargan tras identificar, autorizar y aceptar el aviso.
 - Los PDF se generan localmente. Descargar utiliza el selector Guardar cuando está disponible; en otros navegadores solicita un adjunto con destino separado de la pestaña principal. La apertura automática final depende de las preferencias del navegador. Imprimir en ordenador utiliza el visor PDF nativo en un iframe; Android prepara el archivo en segundo plano y usa el selector del sistema con una única pulsación en Imprimir y no permite preseleccionar una aplicación.
 - La web no añade service worker ni almacena respuestas del servidor para trabajo sin conexión. Es necesario tener conexión para el registro compartido.
 
 ## Validación de esta entrega
 
-`npm test` cubre 26 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+`npm test` cubre 28 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.

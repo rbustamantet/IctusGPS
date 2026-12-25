@@ -15,9 +15,10 @@ await db.exec(`create role anon; create role authenticated; create role service_
   create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
   grant select on auth.users to service_role;`);
 await db.exec(await readFile('supabase/migrations/202612250001_pase_de_planta.sql','utf8'));
+await db.exec(await readFile('supabase/migrations/20261225123202_privacy_notice_v2.sql','utf8'));
 await db.query(`insert into auth.users values($1,'owner@example.org',now()),($2,'staff@example.org',now()),($3,'other@example.org',now())`, [owner,staff,stranger]);
 await db.exec(`insert into pdp_members(email,role) values('owner@example.org','owner'),('staff@example.org','staff');`);
-await db.query(`insert into pdp_privacy(user_id,session_id,version) values($1,$3,'pase-pruebas-2026-12-25-v1'),($2,$3,'pase-pruebas-2026-12-25-v1')`, [owner,staff,sid]);
+await db.query(`insert into pdp_privacy(user_id,session_id,version) values($1,$3,'pase-privacidad-2026-12-25-v2'),($2,$3,'pase-privacidad-2026-12-25-v2')`, [owner,staff,sid]);
 const current = async () => (await db.query('select state from pdp_census')).rows[0].state;
 async function commit(actor, previous, next, options={}) {
   const id = options.id || `30000000-0000-4000-8000-${String(++counter).padStart(12,'0')}`;
@@ -59,6 +60,13 @@ test('Postgres transactions, idempotency, membership, RLS and cleanup', async t 
     await db.query('update pdp_privacy set ended_at=now() where user_id=$1',[staff]);
     await assert.rejects(commit(staff,now,evolved), /privacy_required/);
     await db.query('update pdp_privacy set ended_at=null where user_id=$1',[staff]);
+  });
+  await t.test('old privacy notice cannot authorize a new write', async () => {
+    const now=await current();
+    const next=change(now,{action:'evolve',bed:'B4UI1',caseId:now.cases.B4UI1.id,text:'Prueba'},'Prueba').next;
+    await db.query("update pdp_privacy set version='pase-pruebas-2026-12-25-v1' where user_id=$1",[staff]);
+    await assert.rejects(commit(staff,now,next), /privacy_required/);
+    await db.query("update pdp_privacy set version='pase-privacidad-2026-12-25-v2' where user_id=$1",[staff]);
   });
   await t.test('anonymous and ordinary authenticated SQL cannot read protected tables or invoke commits', async () => {
     for (const role of ['anon','authenticated']) {

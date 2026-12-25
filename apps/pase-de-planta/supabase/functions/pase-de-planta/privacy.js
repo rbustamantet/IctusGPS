@@ -1,4 +1,4 @@
-export const PRIVACY_NOTICE_VERSION = 'pase-pruebas-2026-12-25-v1';
+export const PRIVACY_NOTICE_VERSION = 'pase-privacidad-2026-12-25-v2';
 
 export const validPrivacySession = value =>
   typeof value === 'string' &&

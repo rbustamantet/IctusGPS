@@ -1328,7 +1328,7 @@ pre {
 }
 
 
-.trial-notice { padding: .65rem 1.8rem; background: #e6effc; color: #123b77; border-bottom: 1px solid #ccdcef; font-size: .86rem; text-align:center; }
+.privacy-banner { padding: .65rem 1.8rem; background: #e6effc; color: #123b77; border-bottom: 1px solid #ccdcef; font-size: .86rem; text-align:center; }
 #access-message { white-space: pre-line; font-size:.92rem; color:#123b77; }
 #access-form { display:grid; gap:.65rem; }
 

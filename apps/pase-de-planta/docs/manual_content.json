@@ -9,7 +9,7 @@
       ],
       [
         "Qué información puede introducirse",
-        "En esta versión de pruebas utiliza exclusivamente casos ficticios. No introduzcas datos de pacientes reales, aunque no figuren sus nombres. Tampoco copies registros de la aplicación original. El registro compartido de Pase de Planta es independiente y empieza vacío."
+        "No introduzcas nombre y apellidos, DNI o NIE, NUHSA, número de historia, fecha de nacimiento, teléfono, dirección, correo ni otros datos o combinaciones que permitan identificar a los pacientes. La cama, la edad o una circunstancia excepcional también pueden facilitar su identificación. Revisa la información antes de guardarla."
       ],
       [
         "La cama no garantiza el anonimato",
@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.2.0 es una copia independiente para pruebas, con interfaz publicada en GitHub Pages y registro compartido mediante Supabase. Se conserva la aplicación original. La demostración local no comparte datos entre dispositivos y se elimina al salir de la prueba."
+        "Pase de Planta 0.2.1 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. El banner recuerda no introducir datos identificativos de pacientes. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -423,6 +423,10 @@
       [
         "Imprimir y descargar las estadísticas",
         "Imprimir y Descargar PDF actúan desde la barra de estadísticas, sin abrir otra ventana de la aplicación. En ordenador permiten imprimir o descargar sin abandonar la sesión. El A4 lleva banda azul e icono, pie azul con retrato y autor a la izquierda, número de página centrado y datos de la aplicación a la derecha. Incluye las tablas y gráficos del periodo."
+      ],
+      [
+        "Cabecera del documento",
+        "El PDF y la impresión muestran arriba a la derecha el período seleccionado y, debajo, Generado: fecha, HH:MM. La hora se muestra en formato de 24 horas, sin etiqueta de zona horaria."
       ]
     ],
     "note": "Los filtros de ubicación, cargo o Mis camas del mapa no limitan las estadísticas generales del servicio."
@@ -542,7 +546,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.0.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.1.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

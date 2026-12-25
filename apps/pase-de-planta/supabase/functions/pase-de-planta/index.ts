@@ -62,7 +62,7 @@ export async function handle(request: Request) {
     if (route === 'GET /api/privacy/status') return response({ accepted: !!await acceptance(user.id, session), version: PRIVACY_NOTICE_VERSION });
     if (route === 'POST /api/privacy/accept') {
       if (!validPrivacySession(session) || body.accepted !== true || body.version !== PRIVACY_NOTICE_VERSION)
-        throw new Failure(400, 'Es necesario aceptar el aviso de pruebas vigente.');
+        throw new Failure(400, 'Es necesario aceptar el aviso de confidencialidad vigente.');
       checked(await admin.from('pdp_privacy').upsert({ user_id: user.id, session_id: session,
         version: PRIVACY_NOTICE_VERSION, accepted_at: new Date().toISOString(), ended_at: null }, { onConflict: 'user_id,session_id' }));
       return response({ accepted: true, version: PRIVACY_NOTICE_VERSION });
@@ -72,7 +72,7 @@ export async function handle(request: Request) {
         .eq('user_id', user.id).eq('session_id', session));
       return response({ ok: true });
     }
-    if (!await acceptance(user.id, session)) throw new Failure(403, 'Acepta el aviso de pruebas al entrar.', 'privacy_required');
+    if (!await acceptance(user.id, session)) throw new Failure(403, 'Acepta el aviso de confidencialidad al entrar.', 'privacy_required');
     if (route === 'GET /api/census') return response(await state());
     if (route === 'GET /api/preferences') return response(checked(await admin.from('pdp_preferences').select('selected').eq('user_id', user.id).maybeSingle()) || {});
     if (route === 'PUT /api/preferences') {
