@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.1.0 es una copia independiente para pruebas, con interfaz publicada en GitHub Pages y registro compartido mediante Supabase. Se conserva la aplicación original. La demostración local no comparte datos entre dispositivos y se elimina al salir de la prueba."
+        "Pase de Planta 0.2.0 es una copia independiente para pruebas, con interfaz publicada en GitHub Pages y registro compartido mediante Supabase. Se conserva la aplicación original. La demostración local no comparte datos entre dispositivos y se elimina al salir de la prueba."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -118,7 +118,7 @@
       ],
       [
         "Ubicación y cargo",
-        "Ubicación permite elegir una zona concreta, incluidas UCRI, UCA y URPA por separado. Cargo permite Todos los cargos, Ictus o Neurología General. La ubicación física y la responsabilidad asistencial no son equivalentes: un caso con cargo Ictus puede estar fuera de la Unidad de Ictus."
+        "Ubicación permite marcar varias áreas a la vez, incluidas UCRI, UCA, URPA, Unidad de Ictus y ectópicos. Todas las áreas restablece el mapa completo. Cargo permite Todos los cargos, Ictus o Neurología General. La ubicación física y la responsabilidad asistencial no son equivalentes: un caso con cargo Ictus puede estar fuera de la Unidad de Ictus."
       ],
       [
         "Ocultar vacías",
@@ -379,7 +379,7 @@
       ],
       [
         "Imprimir y descargar PDF",
-        "En ordenador, Descargar PDF guarda el archivo e Imprimir solicita el cuadro del navegador. En Android la descarga no ordena abrir un visor desde la aplicación. Imprimir prepara el archivo; el mismo botón pasa a Imprimir ahora. Púlsalo y elige Imprimir en el selector de Android. Cancelar permite reintentar. La web no puede preseleccionar ese destino; las preferencias del navegador controlan la apertura automática de archivos descargados."
+        "En ordenador, Descargar PDF guarda el archivo e Imprimir solicita el cuadro del navegador. En Android la descarga no ordena abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando se activa Imprimir, una sola pulsación abre el selector de Android. Cancelar permite reintentar. La web no puede preseleccionar ese destino; las preferencias del navegador controlan la apertura automática de archivos descargados."
       ],
       [
         "Actualización y acceso",
@@ -422,7 +422,7 @@
       ],
       [
         "Imprimir y descargar las estadísticas",
-        "Imprimir y Descargar PDF actúan desde la barra de estadísticas, sin abrir otra ventana de la aplicación. En ordenador permiten imprimir o descargar sin abandonar la sesión. El A4 lleva banda azul e icono, firma abajo a la izquierda entre dos líneas horizontales y página a la derecha, sin publicidad de plataformas. Incluye las tablas y gráficos del periodo."
+        "Imprimir y Descargar PDF actúan desde la barra de estadísticas, sin abrir otra ventana de la aplicación. En ordenador permiten imprimir o descargar sin abandonar la sesión. El A4 lleva banda azul e icono, pie azul con retrato y autor a la izquierda, número de página centrado y datos de la aplicación a la derecha. Incluye las tablas y gráficos del periodo."
       ]
     ],
     "note": "Los filtros de ubicación, cargo o Mis camas del mapa no limitan las estadísticas generales del servicio."
@@ -535,14 +535,14 @@
       ],
       [
         "Abrir el PDF",
-        "Desde Manual de uso puedes abrir, descargar o imprimir el manual. Descargar manual PDF solicita guardar el archivo. En ordenador Imprimir manual abre el cuadro nativo; en Android prepara el archivo y cambia a Imprimir ahora. Púlsalo y elige Imprimir en el selector del sistema. Son los mismos controles de los informes y permiten probar sin datos clínicos, sin una ventana adicional de documentos."
+        "Desde Manual de uso puedes abrir, descargar o imprimir el manual. Descargar manual PDF solicita guardar el archivo. En ordenador Imprimir manual abre el cuadro nativo; en Android el archivo se prepara al abrir el manual y una pulsación en Imprimir abre el selector del sistema. Son los mismos controles de los informes y permiten probar sin datos clínicos, sin una ventana adicional de documentos."
       ]
     ],
     "note": "Antes de cerrar una ficha o cambiar de dispositivo, comprueba que el guardado se ha confirmado y que el mapa refleja el cambio."
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.1.0.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.0.",
     "table": {
       "headers": [
         "Necesidad o incidencia",
@@ -603,7 +603,7 @@
         ],
         [
           "PDF que no se abre",
-          "Reintentar Descargar PDF. Para imprimir en Android, preparar el documento y pulsar Imprimir ahora; elegir Imprimir en el selector del sistema."
+          "Reintentar Descargar PDF. Para imprimir en Android, esperar a que se active Imprimir y pulsarlo una sola vez; elegir Imprimir en el selector del sistema."
         ]
       ]
     },

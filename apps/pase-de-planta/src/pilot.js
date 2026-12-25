@@ -49,7 +49,7 @@ let s = base(),
   selected = [],
   mode = 'all',
   cargo = 'all',
-  area = 'all',
+  area = [],
   hide = false,
   user = null,
   role = null,
@@ -296,7 +296,7 @@ async function logout() {
 function startDemo() {
   clearInterval(timer);
   demo = true;
-  mode = 'all'; cargo = 'all'; area = 'all'; hide = false;
+  mode = 'all'; cargo = 'all'; area = []; hide = false;
   try {
     const d =
       JSON.parse(sessionStorage.getItem(demoKey) || 'null') || demoData();
@@ -421,23 +421,27 @@ function draw() {
       (!demo ? '<button id="openDemo">Demostración</button>' : '') +
       (!demo && role === 'owner' ? '<button id="resetRegistry" class="danger">Administrar registro</button>' : '') +
       '</div>' +
-      '<section class="controls"><div><label>Ubicación<select id="area"><option value="all">Todas las áreas</option>' +
-      zones
-        .map(([v, n]) => '<option value="' + v + '">' + n + '</option>')
-        .join('') +
-      '</select></label><label>Cargo<select id="cargo"><option value="all">Todos los cargos</option><option value="ictus">Ictus</option><option value="general">Neurología General</option></select></label><label class="check"><input type="checkbox" id="hide" ' +
+      '<section class="controls"><div><details class="area-picker"><summary id="area-caption">Ubicación · Todas las áreas</summary><fieldset><legend>Combinar ubicaciones</legend><label class="check"><input type="checkbox" id="all-areas" checked> Todas las áreas</label>' +
+      zones.map(([v,n]) => '<label class="check"><input type="checkbox" data-area="' + v + '" ' + (area.includes(v) ? 'checked' : '') + '> ' + n + '</label>').join('') +
+      '</fieldset></details><label>Cargo<select id="cargo"><option value="all">Todos los cargos</option><option value="ictus">Ictus</option><option value="general">Neurología General</option></select></label><label class="check"><input type="checkbox" id="hide" ' +
       (hide ? 'checked' : '') +
       '> Ocultar vacías</label></div><div><button id="allSummary">Resumen de todos</button><button id="addBed" class="primary">＋ Añadir cama</button></div></section>' +
       '<div class="sync"><span id="status">' +
       (demo ? 'Demostración local' : 'Sincronizado con el servicio') +
       '</span><button id="refresh" class="small">Actualizar</button><button id="transferList" class="small">Pendientes de traslado</button></div><div id="map"></div></main>'
   );
-  $('#area').value = area;
   $('#cargo').value = cargo;
-  $('#area').onchange = ev => {
-    area = ev.target.value;
+  const updateAreas = () => {
+    $('#all-areas').checked = area.length === 0;
+    $('#area-caption').textContent = 'Ubicación · ' + (area.length ? area.length + (area.length === 1 ? ' área' : ' áreas') : 'Todas las áreas');
+    document.querySelectorAll('[data-area]').forEach(input => { input.checked = area.includes(input.dataset.area); });
     renderMap();
   };
+  $('#all-areas').onchange = () => { area = []; updateAreas(); };
+  document.querySelectorAll('[data-area]').forEach(input => { input.onchange = () => {
+    area = [...document.querySelectorAll('[data-area]:checked')].map(el => el.dataset.area); updateAreas();
+  }; });
+  updateAreas();
   $('#cargo').onchange = ev => {
     cargo = ev.target.value;
     renderMap();
@@ -508,7 +512,7 @@ function renderMap() {
   let beds = allBeds(s).filter(
     b =>
       (mode !== 'mine' || selected.includes(b)) &&
-      (area === 'all' || zone(b) === area) &&
+      (!area.length || area.includes(zone(b))) &&
       (!hide || s.cases[b]) &&
       (cargo === 'all' ||
         (s.cases[b]
@@ -519,7 +523,7 @@ function renderMap() {
   );
   const renderZone = ([z, label, description], grouped = false) => {
     const bs = beds.filter(b => zone(b) === z);
-    if (!bs.length && area === 'all') return '';
+    if (!bs.length && !area.length) return '';
     const heading = grouped ? 'h3' : 'h2';
     const title = grouped ? z.toUpperCase() : label;
     return (
@@ -535,7 +539,7 @@ function renderMap() {
       '</div></section>'
     );
   };
-  const visibleZones = zones.filter(([z]) => area === 'all' || area === z);
+  const visibleZones = zones.filter(([z]) => !area.length || area.includes(z));
   const midZones = visibleZones.filter(([z]) => intermediateZones.includes(z));
   const intermediatePanels = midZones.map(entry => renderZone(entry, true)).join('');
   const intermediatePanel = intermediatePanels
@@ -1186,8 +1190,7 @@ function bindReportActions(selection, options = {}) {
   const context = options.context || (() => String(s.revision));
   let busy = false, retryAt = 0, cachedPdf = null, cachedFile = null, cachedContext = null;
   const reveal = () => reportStatus.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
-  const ready = key => cachedFile && cachedPdf && cachedContext === key &&
-    Date.parse(cachedPdf.expiresAt) > Date.now() + 5000;
+  const ready = key => cachedFile && cachedPdf && cachedContext === key;
   let lastContext = context();
   const label = () => {
     const key = context();
@@ -1196,7 +1199,8 @@ function bindReportActions(selection, options = {}) {
       reportStatus.textContent = '';
       lastContext = key;
     }
-    printButton.textContent = !desktopDocuments() && ready(key) ? 'Imprimir ahora' : 'Imprimir';
+    printButton.textContent = busy ? 'Preparando…' : 'Imprimir';
+    buttons.forEach(button => { button.disabled = busy || !available() || !ready(key); });
   };
   const generate = async delivery => {
     if (busy || Date.now() < retryAt || !available()) return;
@@ -1211,8 +1215,9 @@ function bindReportActions(selection, options = {}) {
       user?.userId === requester && requester === bindingUser && (demo || privacyAccepted) &&
       privacySession === session && session === bindingSession;
     reportStatus.classList.remove('error');
-    reportStatus.textContent = readyAtClick ? 'Preparando salida…' : 'Preparando documento…';
-    reveal();
+    reportStatus.textContent = delivery === 'prepare' ? '' : 'Preparando salida…';
+    printButton.textContent = readyAtClick ? 'Imprimir' : 'Preparando…';
+    if (delivery !== 'prepare') reveal();
     let deadline, fileDeadline;
     try {
       if (!current()) return;
@@ -1223,7 +1228,7 @@ function bindReportActions(selection, options = {}) {
           Object.values(s.cases).find(c => c.id === id) || reportArchiveCases.get(id)).filter(Boolean) : [];
         if (selected.kind === 'summary' && cs.length !== selected.caseIds.length)
           throw new Error('Algún caso ha cambiado. Abre otra vez el resumen.');
-        const result = await Promise.race([generateReportPdf(selected, s, cs, demo),
+        const result = await Promise.race([selected.kind === 'manual' ? loadManualPdf().then(blob => ({blob,filename:'Manual_Pase_de_Planta.pdf'})) : generateReportPdf(selected, s, cs, demo),
           new Promise((resolve, reject) => { deadline = setTimeout(() => reject(new Error('La preparación está tardando demasiado. Vuelve a intentarlo.')), 40000); })]);
         clearTimeout(deadline);
         if (!current()) return;
@@ -1234,27 +1239,27 @@ function bindReportActions(selection, options = {}) {
       }
       if (!current()) return;
       if (!ready(requestContext)) throw new Error('El PDF ha caducado durante la preparación. Vuelve a intentarlo.');
-      if (delivery === 'download') {
-        downloadPdfFile(cachedFile.blob, cachedFile.filename);
+      if (delivery === 'prepare') {
+        reportStatus.textContent = '';
+      } else if (delivery === 'download') {
+        const saved = await downloadPdfFile(cachedFile.blob, cachedFile.filename);
+        if (saved === 'cancelled') { reportStatus.textContent = 'Guardado cancelado.'; return; }
         reportStatus.textContent = 'Descarga iniciada: ' + cachedFile.filename + '. La aplicación permanece abierta.';
       } else if (desktopDocuments()) {
         reportStatus.textContent = 'Abriendo el cuadro de impresión…';
         await printPdfFile(cachedFile.blob);
         if (current()) reportStatus.textContent = 'Se ha solicitado el cuadro de impresión. La aplicación conserva la sesión.';
-      } else if (!readyAtClick) {
-        // Rendering can outlast browser user activation. Reuse this same button.
-        reportStatus.textContent = 'PDF preparado. Pulsa Imprimir ahora y elige Imprimir en el selector de Android.';
       } else {
         // No await or network operation precedes this call on a ready-button tap.
         const result = await sharePdfForPrinting(cachedFile.blob, cachedFile.filename);
         if (current()) reportStatus.textContent = result === 'cancelled'
-          ? 'Selección cancelada. Puedes volver a pulsar Imprimir ahora.'
+          ? 'Selección cancelada. Puedes volver a pulsar Imprimir.'
           : result === 'unsupported'
             ? 'Este dispositivo no ofrece el selector para imprimir. Utiliza Descargar PDF y la opción Imprimir de Android.'
             : 'Documento entregado al sistema. La impresión se completa desde la opción Imprimir de Android.';
       }
       if (current() && cachedPdf.warnings?.length) reportStatus.append(' Revisa el formato antes de utilizarlo.');
-      reveal();
+      if (delivery !== 'prepare') reveal();
     } catch (failure) {
       if (!current()) return;
       if (!ready(requestContext)) { cachedPdf = null; cachedFile = null; cachedContext = null; }
@@ -1273,13 +1278,14 @@ function bindReportActions(selection, options = {}) {
       documentOperations = Math.max(0, documentOperations - 1);
       if (current()) {
         label();
-        if (Date.now() >= retryAt) buttons.forEach(button => { button.disabled = false; });
-      }
+      } else if (reportStatus.isConnected && active() && available() && context() !== requestContext) refresh();
     }
   };
   buttons[0].onclick = () => generate('print');
   buttons[1].onclick = () => generate('download');
-  return { refresh: label, busy: () => busy };
+  const refresh = () => { label(); if (available() && active() && !busy && !ready(context())) void generate('prepare'); };
+  refresh();
+  return { refresh, busy: () => busy };
 }
 
 const reportArchiveCases = new Map();
@@ -1378,11 +1384,11 @@ function statisticsExportReady() {
     $('#stats-start')?.value === statsStart && $('#stats-end')?.value === statsEnd;
 }
 function updateStatisticsExportButtons() {
-  const ready = statisticsExportReady() && !statsReportActions?.busy();
   statsReportActions?.refresh();
+  const ready = statisticsExportReady() && !statsReportActions?.busy();
   const hint = $('#stats-export-hint');
   if (hint) hint.textContent = !statsComplete ? 'Consultando el histórico. Los documentos PDF se activarán al terminar.'
-      : ready ? desktopDocuments() ? 'A4 · Descargar PDF guarda el archivo e Imprimir solicita el cuadro de impresión, sin ventanas intermedias de la aplicación.' : 'A4 · Descarga directa. Para imprimir, prepara el PDF y pulsa Imprimir ahora en este mismo lugar; elige Imprimir en Android.'
+      : ready ? desktopDocuments() ? 'A4 · Descargar PDF guarda el archivo e Imprimir solicita el cuadro de impresión, sin ventanas intermedias de la aplicación.' : 'A4 · Descarga directa. Imprimir abre el selector de Android con una pulsación cuando el documento está listo.'
         : 'Actualiza las estadísticas y comprueba el intervalo de fechas antes de exportar.';
   ['print', 'download'].forEach(action => {
     const button = $('#stats-' + action);
@@ -1659,53 +1665,14 @@ async function showTeam() {
 function help() {
   modal(
     'Manual de uso · Versión ' + appVersion,
-    '<p class="manual-pdf"><a href="./resources/Manual_Pase_de_Planta.pdf" target="_blank" rel="noopener">Abrir manual completo en PDF</a><span>Índice navegable, instrucciones de acceso y guía de incidencias. Se abre en otra pestaña.</span></p><p id="manual-document-status" role="status"></p>' +
+    '<p class="manual-pdf"><a href="./resources/Manual_Pase_de_Planta.pdf" target="_blank" rel="noopener">Abrir manual completo en PDF</a><span>Índice navegable, instrucciones de acceso y guía de incidencias. Se abre en otra pestaña.</span></p><p id="manual-status" role="status"></p>' +
     '<section class="release-note"><h3>Versión ' + e(appVersion) + ' · 25/12/2026</h3>' +
     '<p>Versión 1.0 de Pase de Planta colaborativa: mapa compartido y selección de camas, fichas y evoluciones, cambios de cama, traslados fechados, vigilancia especial, previsiones de alta y salida de Unidad de Ictus, archivo, novedades y estadísticas.</p>' +
-    '<p>Pase de Planta 0.1.0 conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. En esta versión se trabaja exclusivamente con casos ficticios.</p></section>' +
-    '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Usa Todo el servicio, ubicación, cargo o Mis camas para organizar el pase. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha con casos ficticios de prueba. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados y en Novedades 24 h tienes Imprimir y Descargar PDF, con formato A4 institucional. En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. Imprimir prepara el archivo; pulsa Imprimir ahora en el mismo botón y elige Imprimir en el selector del sistema. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Resumen de todos incluye todos los casos activos del servicio, independientemente de los filtros del mapa. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El propietario dispone de Administrar registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. Introduce únicamente casos ficticios de prueba. No sustituye a la historia clínica oficial.</p>',
+    '<p>Pase de Planta 0.2.0 conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. En esta versión se trabaja exclusivamente con casos ficticios.</p></section>' +
+    '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Usa Todo el servicio, ubicación, cargo o Mis camas para organizar el pase. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha con casos ficticios de prueba. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados y en Novedades 24 h tienes Imprimir y Descargar PDF, con formato A4 institucional. En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando Imprimir está disponible, una pulsación abre el selector de Android. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Resumen de todos incluye todos los casos activos del servicio, independientemente de los filtros del mapa. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El propietario dispone de Administrar registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. Introduce únicamente casos ficticios de prueba. No sustituye a la historia clínica oficial.</p>',
     '<button id="manual-download">Descargar manual PDF</button><button id="manual-print" class="primary">Imprimir manual</button>'
   );
-  const manualStatus = $('#manual-document-status');
-  const controls = [$('#manual-download'), $('#manual-print')];
-  let manualBlob = null;
-  const manualAction = async action => {
-    const readyAtClick = !!manualBlob;
-    controls.forEach(button => { button.disabled = true; });
-    documentOperations++;
-    manualStatus.textContent = 'Preparando manual…';
-    manualStatus.scrollIntoView?.({ block: 'nearest' });
-    const current = () => manualStatus.isConnected && $('#modal')?.open;
-    try {
-      const blob = manualBlob || await loadManualPdf();
-      if (!current()) return;
-      manualBlob = blob;
-      if (action === 'download') {
-        downloadPdfFile(blob, 'Manual_Pase_de_Planta.pdf');
-        manualStatus.textContent = 'Descarga del manual iniciada.';
-      } else if (desktopDocuments()) {
-        await printPdfFile(blob);
-        if (current()) manualStatus.textContent = 'Se ha solicitado el cuadro de impresión del manual.';
-      } else if (!readyAtClick) {
-        manualStatus.textContent = 'Manual preparado. Pulsa Imprimir ahora y elige Imprimir en Android.';
-      } else {
-        const result = await sharePdfForPrinting(blob, 'Manual_Pase_de_Planta.pdf');
-        if (current()) manualStatus.textContent = result === 'cancelled'
-          ? 'Selección cancelada. Puedes volver a pulsar Imprimir ahora.'
-          : result === 'unsupported' ? 'Utiliza Descargar manual PDF y la opción Imprimir de Android.'
-            : 'Manual entregado al sistema para completar la impresión.';
-      }
-    } catch (failure) { if (current()) manualStatus.textContent = fmtErr(failure); }
-    finally {
-      documentOperations = Math.max(0, documentOperations - 1);
-      if (current()) {
-        controls[1].textContent = !desktopDocuments() && manualBlob ? 'Imprimir ahora' : 'Imprimir manual';
-        controls.forEach(button => { button.disabled = false; });
-      }
-    }
-  };
-  controls[0].onclick = () => manualAction('download');
-  controls[1].onclick = () => manualAction('print');
+  bindReportActions({kind:'manual'}, {prefix:'manual'});
 }
 boot();
 

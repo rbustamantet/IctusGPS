@@ -56,7 +56,7 @@ test('full synthetic demonstration supports all three document models and statis
     const doc = reportDefinition(selection, s, active, true);
     assert.equal(doc.pageSize, 'A4');
     assert.ok(doc.content.length > 3);
-    assert.equal(doc.footer(1, 2).stack[1].columns[1].text, '1 / 2');
+    assert.equal(doc.footer(1, 2).stack.find(node=>node.table).table.body[0][1].alignment,'center');
   }
 });
 test('Edge and frontend use identical domain validation; no AppDeploy backend dependency remains', async () => {

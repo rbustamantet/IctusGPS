@@ -41,9 +41,9 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 - Los permisos de administrador se vuelven a comprobar en SQL al autorizar correos. La limpieza solo la puede ejecutar el propietario tras confirmación escrita.
 - El aviso de entrada exige casos ficticios. El detector de identificadores es adicional y no demuestra anonimato. Esta prueba no constituye un entorno autorizado para uso clínico real.
 - Los datos de la demostración permanecen en `sessionStorage` y se eliminan al salir. Los registros compartidos solo se cargan tras identificar, autorizar y aceptar el aviso.
-- Los PDF se generan localmente. Descargar usa un archivo adjunto sin navegar fuera. Imprimir en ordenador utiliza el visor PDF nativo en un iframe; Android usa el selector del sistema, que requiere una pulsación con el archivo preparado y no permite preseleccionar una aplicación.
+- Los PDF se generan localmente. Descargar utiliza el selector Guardar cuando está disponible; en otros navegadores solicita un adjunto con destino separado de la pestaña principal. La apertura automática final depende de las preferencias del navegador. Imprimir en ordenador utiliza el visor PDF nativo en un iframe; Android prepara el archivo en segundo plano y usa el selector del sistema con una única pulsación en Imprimir y no permite preseleccionar una aplicación.
 - La web no añade service worker ni almacena respuestas del servidor para trabajo sin conexión. Es necesario tener conexión para el registro compartido.
 
 ## Validación de esta entrega
 
-`npm test` cubre 24 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+`npm test` cubre 26 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.

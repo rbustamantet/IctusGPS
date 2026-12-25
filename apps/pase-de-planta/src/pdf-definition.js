@@ -27,7 +27,7 @@ const patients = rows => table(['Cama', 'Diagnóstico', 'Situación'], rows.map(
   c.bed, c.diagnosis, [c.cargo, c.transfer, c.destination, c.delays].filter(Boolean).join('\n'),
 ]), [57, '*', 155]);
 
-export function reportDefinition(selection, census, cases = [], demo = false, icon = null) {
+export function reportDefinition(selection, census, cases = [], demo = false, icon = null, brand = {}) {
   const report = selection.kind === 'summary' ? makeSummaryReport(cases)
     : selection.kind === 'activity' ? makeActivityReport(census)
       : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics)
@@ -96,13 +96,16 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
           { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: 9, margin: [0, 4, 0, 0] }], width: '*' },
       ], absolutePosition: { x: 43, y: 17 } },
     ] }),
-    footer: (page, total) => ({ margin: [43, 9, 43, 0], stack: [
-      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 509.28, y2: 0, lineWidth: .6, lineColor: line }] },
-      { columns: [{ stack: [
-        { text: 'Rafael Bustamante Toledo', bold: true, color: blue, fontSize: 8 },
-        { text: 'Neurólogo vascular · Desarrollador de Ictus GPS', fontSize: 7.3, margin: [0, 3, 0, 0] },
-      ] }, { text: page + ' / ' + total, alignment: 'right', width: 70, fontSize: 8 }], margin: [0, 6, 0, 6] },
-      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 509.28, y2: 0, lineWidth: .6, lineColor: line }] },
+    footer: (page, total) => ({ stack: [
+      {canvas:[{type:'rect',x:0,y:0,w:595.28,h:67,color:'#122f53'}]},
+      {table:{widths:[245,61.28,245],body:[[
+        {columns:[...(brand.authorImage ? [{image:brand.authorImage,width:28,height:28}] : []),
+          {stack:[{text:'Rafael Bustamante Toledo',bold:true,fontSize:8.2,color:'white'},
+            {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
+        {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
+        {stack:[{text:'Ictus GPS · Pase de Planta',fontSize:8,color:'#c7d7e8'},
+          {text:'Versión '+(brand.version || '0.2.0'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
+      ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
     pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,
     content,

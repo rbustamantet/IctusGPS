@@ -35,17 +35,27 @@ export function sharePdfForPrinting(blob, filename) {
   catch (failure) { handoff = Promise.reject(failure); }
   return Promise.resolve(handoff).then(() => 'handed-off', failure => {
     if (failure?.name === 'AbortError') return 'cancelled';
-    throw new Error('Android no pudo abrir el selector. Pulsa Imprimir ahora para reintentar o utiliza Descargar PDF.');
+    throw new Error('Android no pudo abrir el selector. Pulsa Imprimir para reintentar o utiliza Descargar PDF.');
   });
 }
 
-export function downloadPdfFile(blob, filename) {
-  // Use attachment semantics on mobile; never open a viewer or a new tab.
+export async function downloadPdfFile(blob, filename) {
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: filename || 'Documento.pdf', types: [{description:'Documento PDF',accept:{'application/pdf':['.pdf']}}] });
+      const writer = await handle.createWritable();
+      try { await writer.write(blob); await writer.close(); } catch (error) { await writer.abort().catch(() => {}); throw error; }
+      return 'saved';
+    } catch (error) { if (error?.name === 'AbortError') return 'cancelled'; throw new Error('No se pudo guardar el archivo. Vuelve a intentarlo.'); }
+  }
+  // Attachment preferred; if the browser ignores download, isolate its viewer from the app tab.
   const attachment = desktopDocuments() ? blob : blob.slice(0, blob.size, 'application/octet-stream');
   const url = URL.createObjectURL(attachment);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename || 'Documento.pdf';
+  link.target = '_blank';
+  link.rel = 'noopener';
   link.style.display = 'none';
   document.body.append(link);
   link.click();
