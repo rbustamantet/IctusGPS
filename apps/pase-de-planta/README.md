@@ -83,3 +83,7 @@ La búsqueda desplegable filtra cama o diagnóstico junto a los filtros actuales
 Los borradores de evolución se guardan en sessionStorage de la pestaña actual, vinculados a usuario, sesión y caso. Se eliminan al guardar, descartar, cerrar sesión, expirar tras 24 horas o dejar de estar activo el caso. Si cambia el caso, el texto puede recuperarse, pero las marcas conservan los valores actuales del registro. No se suben al servidor.
 
 Recuperar alta usa el registro archivado leído por el servidor, una cama existente libre y la revisión global esperada. La función SQL pdp_restore cancela el alta y guarda el mismo episodio, recibo y auditoría en una transacción. Conserva ingreso, evoluciones, tareas e historial del alta anulada; no suma un ingreso nuevo. La función solo admite el rol de servidor y vuelve a comprobar pertenencia activa y aceptación vigente. El complemento mantiene su despliegue existente.
+
+## Alcance del resumen y selección (0.3.1)
+
+Resumen de todos usa por defecto los pacientes de las camas seleccionadas, incluso si se muestra Todo el servicio. El recuadro identifica ese alcance y permite cambiar a Todas las camas. Resumen completo y Pase breve conservan el alcance al alternar y lo aplican al texto, copia, impresión y PDF. Una selección vacía de pacientes no se sustituye por todos los casos. Los filtros visuales restantes no alteran el informe. Borrar selección limpia la preferencia personal mediante el endpoint existente, vuelve a Todo el servicio y conserva la lista si falla la petición.

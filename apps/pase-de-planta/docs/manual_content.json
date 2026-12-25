@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.3.0 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.3.1 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -114,7 +114,7 @@
       ],
       [
         "Elegir camas",
-        "Pulsa Elegir camas, marca los códigos que quieres seguir y guarda la selección. La aplicación pasa a Mis camas. Esta preferencia pertenece a tu cuenta y no modifica las de los demás. Puedes volver a Todo el servicio en cualquier momento."
+        "Pulsa Elegir camas, marca los códigos y guarda. La aplicación pasa a Mis camas. La selección pertenece a tu cuenta. Volver a Todo el servicio la conserva; Borrar selección la vacía y vuelve al mapa general."
       ],
       [
         "Ubicación y cargo",
@@ -134,7 +134,7 @@
       ],
       [
         "Resumen de todos",
-        "El botón reúne todos los casos activos del servicio, aunque el mapa esté filtrado o en Mis camas. Antes de copiarlo, comprueba que necesitas un resumen global. Para un solo paciente utiliza Resumen en su tarjeta."
+        "Si hay camas seleccionadas, el resumen incluye solo sus pacientes. El recuadro indica el alcance; Incluir permite cambiar a Todas las camas sin borrar la selección. Sin selección reúne todos los casos activos. Los demás filtros del mapa no limitan el resumen."
       ]
     ],
     "note": "Si el mapa indica que no hay camas visibles, restablece Todas las áreas, Todos los cargos y Todo el servicio antes de buscar un problema del registro."
@@ -371,11 +371,11 @@
     "sections": [
       [
         "Resumen individual y colectivo",
-        "Resumen abre el caso de una tarjeta o del archivo. Resumen de todos reúne todos los casos activos, independientemente de los filtros y de Mis camas. Incluye la fecha y hora de las evoluciones. Las Observaciones quedan excluidas del texto y del PDF."
+        "Resumen abre el caso de una tarjeta o del archivo. Resumen de todos usa las camas seleccionadas cuando las hay. El aviso y el selector Incluir permiten comprobar el alcance y elegir Todas las camas. Sin selección incluye todos los casos activos. Los demás filtros del mapa no lo limitan. Las Observaciones quedan excluidas."
       ],
       [
         "Pase breve",
-        "En Resumen de todos, el selector Formato permite elegir Resumen completo o Pase breve. El pase breve reúne cama, diagnóstico, última evolución por fecha clínica y pendientes actuales, con los avisos de planificación relevantes. Omite la historia completa, evoluciones anteriores, observaciones y tareas resueltas."
+        "El selector Formato permite elegir Resumen completo o Pase breve, también con un solo paciente seleccionado. Ambos conservan el alcance elegido. El pase breve reúne cama, diagnóstico, última evolución clínica y pendientes, con avisos de planificación. Omite historia completa, evoluciones anteriores, observaciones y tareas resueltas."
       ],
       [
         "Texto y documentos del pase breve",

@@ -1398,6 +1398,8 @@ pre {
 .bed-search button.active { background:#e2eef9; border-color:#8db2d5; }
 .summary-layout { display:flex; align-items:center; gap:12px; margin-bottom:13px; }
 .summary-layout select { width:auto; min-width:180px; }
+.summary-controls { display:flex; flex-wrap:wrap; gap:0 20px; }
+.summary-scope-notice { margin:0 0 15px; padding:11px 13px; border-left:3px solid #2266a9; border-radius:4px; background:#edf4fc; color:#204866; font-size:13px; }
 .task-panel { border:1px solid #d5e0e9; border-radius:10px; padding:12px; margin:15px 0; }
 .task-panel summary { cursor:pointer; font-weight:650; color:#1b5082; font-size:14px; }
 .task-row { display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid #e3ebf2; }
@@ -1416,4 +1418,5 @@ pre {
   .bed-search > div { min-width:0; flex:1; }
   .summary-layout { display:grid; gap:6px; }
   .summary-layout select { width:100%; }
+  .summary-controls { display:grid; }
 }
