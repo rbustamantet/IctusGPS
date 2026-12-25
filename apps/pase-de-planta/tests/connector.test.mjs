@@ -48,6 +48,28 @@ test('clinical reads require anonymization and exclude private observations', ()
   assert.throws(() => civilInstant('2026-03-29', '02:30'), /no existe/);
 });
 
+test('connector reads checklist tasks without source metadata and preserves them when adding a note', () => {
+  const { next } = writeOperation('registrar_ingreso', { ...fictional, pendientes:'Disfagia en seguimiento.' }, base(), 'Prueba');
+  const c=next.cases.B4UI1;
+  c.tasks=[
+    {id:crypto.randomUUID(),text:'Comprobar prueba ficticia.',done:false,sourceFocus:'Texto de procedencia interno.',migrationId:'test'},
+    {id:crypto.randomUUID(),text:'Gestión ficticia resuelta.',done:true}
+  ];
+  const before=structuredClone(c.tasks);
+  const report=readOperation('obtener_casos_para_resumen',{anonimizado:true,cama:'B4UI1'},next).casos[0];
+  assert.equal(report.contexto_asistencial,'Disfagia en seguimiento.');
+  assert.equal(report.pendientes,'Disfagia en seguimiento.\n\nPendientes con casillas:\n- Comprobar prueba ficticia.');
+  assert.deepEqual(report.pendientes_casillas,c.tasks.map(t=>({id:t.id,texto:t.text,resuelto:t.done})));
+  assert.ok(!JSON.stringify(report).includes('Texto de procedencia interno'));
+  assert.ok(!report.pendientes.includes('Gestión ficticia resuelta'));
+  assert.deepEqual(c.tasks,before);
+  const changed=writeOperation('registrar_evolucion',{anonimizado:true,confirmado:true,revision_esperada:next.revision,
+    cama:'B4UI1',caso_id:c.id,texto:'Nota ficticia posterior.'},next,'Prueba');
+  assert.deepEqual(changed.next.cases.B4UI1.tasks,before);
+  c.tasks[0].text='DNI: 12345678X';
+  assert.throws(()=>readOperation('obtener_casos_para_resumen',{anonimizado:true},next),/identificador/);
+});
+
 test('connector credential, membership, acknowledgment, atomic commits and idempotency in PostgreSQL', async () => {
   const db = new PGlite();
   try {

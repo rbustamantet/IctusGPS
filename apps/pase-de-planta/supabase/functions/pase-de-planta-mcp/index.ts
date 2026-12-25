@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
-import { APP_URL, InputError, TOOLS, readOperation, writeOperation } from './operations.js';
+import { APP_URL, InputError, TOOLS, readOperation, writeOperation, planningResult } from './operations.js';
 import { PRIVACY_NOTICE_VERSION } from './privacy.js';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
@@ -54,7 +54,7 @@ export async function handle(request: Request) {
       p_admission: operation.admission, p_action: operation.action, p_bed: operation.bed, p_case: operation.caseId,
       p_confirmed: args.confirmado, p_anonymized: args.anonimizado, p_notice: PRIVACY_NOTICE_VERSION }));
     return reply({ guardado: true, aplicacion: 'Pase de Planta', url: APP_URL, cama: operation.bed, caso_id: operation.caseId,
-      revision: current.revision, mensaje: name === 'registrar_ingreso' ? 'Ingreso guardado en Pase de Planta.' : 'Evolución añadida en Pase de Planta, conservando las anteriores.' });
+      revision: current.revision, ...planningResult(current.cases[operation.bed]), mensaje: name === 'registrar_ingreso' ? 'Ingreso guardado en Pase de Planta.' : 'Evolución añadida en Pase de Planta, conservando las anteriores.' });
   } catch (error) {
     return error instanceof InputError ? reply({ error: error.message }, 400)
       : reply({ error: 'No se pudo confirmar la operación. Consulta el mapa antes de repetir.' }, 503);

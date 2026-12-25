@@ -332,7 +332,7 @@ function recordActivity(previous, next, message, bed, archived, actor) {
     }
   }
   const current = next.cases[bed];
-  if (['edit', 'evolve', 'planning'].includes(type) && current &&
+  if (['admit', 'edit', 'evolve', 'planning'].includes(type) && current &&
       Boolean(previous.cases[bed]?.vigilance) !== Boolean(current.vigilance)) {
     next.recentEvents.push({
       type: 'vigilance', at: next.updatedAt, bed, target: null, caseId: current.id,
@@ -395,6 +395,8 @@ export function change(s, m, actor) {
     if (m.action === 'admit') {
       if (old) throw new Error('La cama ya está ocupada.');
       next.cases[bed] = cleanCase(m.case, null, bed, actor);
+      setVigilance(next.cases[bed], m.case.vigilance, actor);
+      setPlanning(next.cases[bed], m.case, actor);
       admission = next.cases[bed].admission;
     } else {
       if (!old || old.id !== m.caseId)
@@ -431,7 +433,7 @@ export function change(s, m, actor) {
         const destinationChanged = old.destination !== destination.destination;
         if (stage === 'destination' && previous === 'none')
           throw new Error('Registra primero la solicitud o un hito de traslado.');
-        if (stage === 'declined' && previous === 'none')
+        if (stage === 'declined' && previous === 'none' && m.historical !== true)
           throw new Error('No existe una solicitud de traslado para registrar su denegación.');
         if (!Array.isArray(old.transferEvents)) old.transferEvents = [];
         const recorded = old.transferEvents.some(event => event.stage === stage);
@@ -587,6 +589,7 @@ export function beginReset(s, mode, id, actor) {
     updatedAt: new Date().toISOString(),
   };
 }
+
 
 
 
