@@ -1,3 +1,4 @@
+import { createPageNavigation } from './navigation.js';
 import './styles.css';
 import { version as appVersion } from '../package.json';
 import { PRIVACY_NOTICE_VERSION, validPrivacySession } from './privacy.js';
@@ -73,6 +74,11 @@ const demoKey = 'pase_demo_fictional_v1';
 const previousDemoKey = 'pase_demo_retired';
 const privacySessionKey = 'pase_privacy_session_v1';
 let privacySession = null, privacyAccepted = false;
+const pageNavigation = createPageNavigation({
+  history: window.history, events: window, url: () => location.href,
+  canNavigate: () => demo || !!(user && privacyAccepted),
+  renderMap: () => draw(), renderStatistics: () => showStats(),
+});
 function clearPrivacySession() {
   privacySession = null;
   privacyAccepted = false;
@@ -166,7 +172,7 @@ async function loadRegistry() {
   if (!privacyAccepted || user?.userId !== loadingUser || privacySession !== loadingSession || demo) return;
   s = x.data;
   selected = p.data.selected || [];
-  draw();
+  pageNavigation.restore();
   clearInterval(timer);
   timer = setInterval(() => {
     if (privacyAccepted && !document.hidden && !pending && !documentOperations && !$('#modal')?.open) refresh(false);
@@ -270,6 +276,7 @@ async function logout() {
   clearInterval(timer);
   window.removeEventListener('focus', refreshOnFocus);
   statsPage = false;
+  pageNavigation.rendered('map');
   statsLoadId++;
   const endingPrivacySession = privacySession;
   clearPrivacySession();
@@ -312,7 +319,7 @@ function startDemo() {
     demoCounts = d.counts;
   }
   keepDemo();
-  draw();
+  pageNavigation.restore();
 }
 let demoCounts = {};
 function keepDemo() {
@@ -394,6 +401,7 @@ async function refresh(force = true) {
 }
 function draw() {
   if (!demo && !privacyAccepted) { privacyScreen(); return; }
+  pageNavigation.rendered('map');
   statsPage = false;
   statsLoadId++;
   if (!demo && s.resetJob) {
@@ -1491,6 +1499,7 @@ async function loadStatsArchive(append = false) {
   }
 }
 function showStats() {
+  pageNavigation.rendered('statistics');
   statsReportActions = null;
   statsPage = true;
   updateRange();
@@ -1505,7 +1514,7 @@ function showStats() {
       '<button id="stats-download" disabled>Descargar PDF</button></div><span id="status" role="status"></span></div>' +
     '<p id="stats-export-hint" class="report-hint" role="status"></p><p id="stats-status" class="report-status" role="status" aria-live="polite"></p>' +
     '<div id="stats-load" class="stats-load" role="status"></div><div id="stats-content"></div></main>');
-  $('#stats-back').onclick = draw;
+  $('#stats-back').onclick = pageNavigation.backToMap;
   $('#stats-refresh').onclick = () => demo ? showStats() : refresh();
   statsReportActions = bindStatisticsReportActions();
   const applyRange = () => {
@@ -1663,7 +1672,7 @@ function help() {
     '<p class="manual-pdf"><a href="./resources/Manual_Pase_de_Planta.pdf" target="_blank" rel="noopener">Abrir manual completo en PDF</a><span>Índice navegable, instrucciones de acceso y guía de incidencias. Se abre en otra pestaña.</span></p><p id="manual-status" role="status"></p>' +
     '<section class="release-note"><h3>Versión ' + e(appVersion) + ' · 25/12/2026</h3>' +
     '<p>Versión 1.0 de Pase de Planta colaborativa: mapa compartido y selección de camas, fichas y evoluciones, cambios de cama, traslados fechados, vigilancia especial, previsiones de alta y salida de Unidad de Ictus, archivo, novedades y estadísticas.</p>' +
-    '<p>Pase de Planta 0.2.2 conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. No introduzcas datos identificativos de pacientes ni combinaciones que permitan reconocerlos.</p></section>' +
+    '<p>Pase de Planta 0.2.3 conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. No introduzcas datos identificativos de pacientes ni combinaciones que permitan reconocerlos.</p></section>' +
     '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Usa Todo el servicio, ubicación, cargo o Mis camas para organizar el pase. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha sin datos identificativos de pacientes. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados y en Novedades 24 h tienes Imprimir y Descargar PDF, con formato A4 institucional. En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando Imprimir está disponible, una pulsación abre el selector de Android. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Resumen de todos incluye todos los casos activos del servicio, independientemente de los filtros del mapa. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El propietario dispone de Administrar registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. No introduzcas datos identificativos de pacientes. No sustituye a la historia clínica oficial.</p>',
     '<button id="manual-download">Descargar manual PDF</button><button id="manual-print" class="primary">Imprimir manual</button>'
   );

@@ -110,7 +110,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
             {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
         {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
         {stack:[{text:'Ictus GPS · Pase de Planta',fontSize:8,color:'#c7d7e8'},
-          {text:'Versión '+(brand.version || '0.2.2'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
+          {text:'Versión '+(brand.version || '0.2.3'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
       ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
     pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,

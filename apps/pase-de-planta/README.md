@@ -46,4 +46,6 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 
 ## Validación de esta entrega
 
-`npm test` cubre 28 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+`npm test` cubre 31 comprobaciones con PostgreSQL real compilado en WASM (PGlite) y el modelo compartido. Las pruebas utilizan identidades y registros ficticios. La verificación en el proyecto remoto se debe registrar después de desplegar y conectar Supabase; una prueba local no confirma por sí sola el entorno remoto.
+
+El mapa y las estadísticas usan el historial del navegador. Atrás vuelve al mapa, Adelante restaura estadísticas, y las actualizaciones de datos no añaden entradas duplicadas. La restauración exige que el acceso siga autorizado y el aviso aceptado.

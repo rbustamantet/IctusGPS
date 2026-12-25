@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.2.2 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.2.3 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -394,7 +394,7 @@
   },
   {
     "title": "Estadísticas: situación actual",
-    "intro": "El censo y los pendientes actuales describen los casos que siguen ingresados, con independencia del periodo histórico elegido.",
+    "intro": "El botón Atrás del navegador o del móvil vuelve de Estadísticas al mapa de camas y conserva la sesión, igual que Mapa de camas. El censo y los pendientes actuales describen los casos que siguen ingresados, con independencia del periodo histórico elegido.",
     "sections": [
       [
         "Abrir el panel",
@@ -546,7 +546,7 @@
   },
   {
     "title": "Guía rápida y resolución de incidencias",
-    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.2.",
+    "intro": "Comprobaciones prácticas para el uso diario de la versión 0.2.3.",
     "table": {
       "headers": [
         "Necesidad o incidencia",

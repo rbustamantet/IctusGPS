@@ -7,6 +7,7 @@ import * as model from '../src/model.js';
 import * as statistics from '../src/statistics.js';
 import * as reportModel from '../src/report-model.js';
 import * as privacy from '../src/privacy.js';
+import { createPageNavigation } from '../src/navigation.js';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
 test('standalone UI: synthetic map, notes, reports, statistics, manual and logout', async () => {
@@ -18,6 +19,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
   Object.assign(ctx,model,statistics,reportModel,privacy,{
+    createPageNavigation,
     appVersion:'0.1.0',configured:false,config:{},TextEncoder,structuredClone,
     api:{get:async()=>{throw new Error('Demo must not query server');}},
     auth:{getUser:async()=>null,signOut:async()=>{}},
@@ -52,7 +54,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#stats-download').disabled,false);
   assert.equal($('.registry-notice'),null);assert.equal($('.privacy-banner'),null);
   $('#stats-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'statistics.pdf');
-  $('#stats-back').click();$('#activity24').click();await turn();await turn();
+  const returned = new Promise(resolve => dom.window.addEventListener('popstate',resolve,{once:true}));
+  $('#stats-back').click();await returned;assert.ok($('#map'));
+  $('#activity24').click();await turn();await turn();
   $('#report-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'activity.pdf');
   $('#close').click();
   vm.runInContext("openCase(Object.values(s.cases).find(c => c.evolutions?.length).bed)",ctx);
