@@ -184,3 +184,7 @@ El pie móvil conserva la foto y los tres renglones de la firma a la izquierda, 
 En Estadísticas → Documento se puede elegir Estadísticas o Informe diario antes de imprimir o descargar el PDF. El informe diario toma el censo completo y los ingresos del día natural de Madrid hasta la generación del documento, independientemente de los filtros del mapa, la pestaña y el periodo histórico. Se prepara al completar la consulta del archivo para incluir ingresos con alta el mismo día. El desglose utiliza el cargo y el área de origen para los ingresos de hoy y los actuales para el censo y las altas previstas. La previsión requiere la marca de alta hospitalaria. Una posible salida de la Unidad de Ictus por sí sola no cuenta como alta.
 
 El listado de traslados incluye las tres fases pendientes y excluye denegaciones. Se ordena de mayor a menor demora desde la solicitud vigente, en días naturales. Las solicitudes sin fecha válida quedan al final, diferenciadas de las de hoy. Solo se detallan cama, destino actual, estado, fecha de solicitud y demora. No incluye diagnósticos ni evoluciones.
+
+## Cabecera del hospital (0.3.21)
+
+La cabecera común presenta el icono y el título de Pase de Planta a la izquierda, el logotipo blanco del Hospital Universitario Regional de Málaga en el centro y los controles de sesión a la derecha. Las dos imágenes comparten la misma altura. El título se distribuye en dos líneas en pantallas de hasta 850 px. El centro permanece fijo incluso cuando no hay sesión iniciada.

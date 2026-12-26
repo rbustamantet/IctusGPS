@@ -252,7 +252,9 @@ function footer() {
 }
 function header() {
   return (
-    '<header><div class="brand"><img src="./resources/cama-512.png" alt=""><div><strong>Pase de Planta</strong><small>Neurología · HRU de Málaga</small></div></div><div class="headright">' +
+    '<header><div class="brand"><img src="./resources/cama-512.png" alt=""><strong>Pase de <span>Planta</span></strong></div>' +
+    '<img class="hospital-logo" src="./resources/HRU_Malaga_blanco.png" width="2068" height="512" alt="Hospital Universitario Regional de Málaga">' +
+    '<div class="headright">' +
     (demo
       ? '<span class="chip">Demostración ficticia</span>'
       : user

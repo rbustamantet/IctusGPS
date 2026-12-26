@@ -44,13 +44,24 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('footer .footer-meta').firstChild.textContent,'Ictus GPS · Pase de Planta');
   assert.equal($('footer .footer-meta small').textContent,'Versión 0.1.0');
   assert.equal($('#signin'),null);
+  function checkHeader() {
+    const header = $('header');
+    assert.equal(header.querySelector('.brand strong').textContent,'Pase de Planta');
+    assert.equal(header.querySelector('.brand small'),null);
+    assert.equal(header.querySelector('.brand img').getAttribute('src'),'./resources/cama-512.png');
+    const hospital=header.querySelector('.brand + .hospital-logo');
+    assert.equal(hospital.getAttribute('src'),'./resources/HRU_Malaga_blanco.png');
+    assert.equal(hospital.alt,'Hospital Universitario Regional de Málaga');
+    assert.ok(hospital.nextElementSibling.matches('.headright'));
+  }
+  checkHeader();
   $('#demo').click();await turn();
   assert.equal($('.privacy-banner'),null);
   assert.equal($('.registry-notice'),null);
   assert.ok(!$('#app').textContent.includes('No introducir datos identificativos'));
   assert.ok($('#map').textContent.includes('B4UI1'));
-  assert.equal($('.brand strong').textContent,'Pase de Planta');
-  assert.equal($('.brand small').textContent,'Neurología · HRU de Málaga');
+  checkHeader();
+  assert.equal($('.headright #logout').textContent,'Salir de prueba');
   assert.equal($('.map-page .page-head, .map-page .overline, .map-page .subtitle'),null);
   assert.equal($('.map-page h1').textContent,'Mapa de camas');
   assert.equal($('#map-day').dateTime,model.date());

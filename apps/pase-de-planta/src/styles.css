@@ -67,39 +67,43 @@ textarea:focus-visible {
   margin-top: 12px;
 }
 header {
+  --brand-height: min(3.45vw, 54px);
   background: linear-gradient(110deg, #123b77, #103366);
   color: #fff;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   padding: 15px clamp(18px, 4vw, 70px);
-  gap: 12px;
+  gap: 1.5vw;
   box-shadow: 0 4px 15px #1d385c25;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: clamp(5px, 1.2vw, 14px);
 }
-.brand img {
-  width: 54px;
-  height: 54px;
+.brand img, .hospital-logo {
+  display: block;
+  width: auto;
+  height: var(--brand-height);
+  flex: none;
 }
 .brand strong {
-  font-size: 23px;
-  display: block;
-  letter-spacing: -0.4px;
-}
-.brand small {
-  color: #d5e7fa;
-  font-size: 15px;
+  font-size: calc(var(--brand-height) * 1.32);
+  line-height: var(--brand-height);
+  letter-spacing: -.04em;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
 }
 .headright {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
   font-size: 14px;
 }
+.headright > span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.headright button { flex: none; }
 .outline {
   background: #ffffff12;
   border: 1px solid #ffffff55;
@@ -258,13 +262,8 @@ header {
   .metric-icon svg { width: 20px; height: 20px; }
   .metric small, .map-date, #help { font-size: clamp(.6875rem, 3vw, .8125rem); }
   .map-date svg, #help svg { width: 22px; height: 22px; }
-  .brand { gap: 9px; }
 }
 @media (max-width: 359px) {
-  header { gap: 6px; }
-  header .brand { gap: 6px; }
-  header .brand small { font-size: 11px; }
-  header .brand img { width: 34px; height: 34px; }
   header .headright button { font-size: 11px; padding-inline: 5px; }
   .map-overview { --census-gap: 4px; }
   .metric small { font-size: .625rem; }
@@ -963,9 +962,21 @@ pre {
   overflow-wrap: anywhere;
 }
 @media (max-width: 850px) {
+  header {
+    --brand-height: min(8.9vw, 48px);
+    padding: 10px 2vw;
+  }
+  .brand strong {
+    font-size: calc(var(--brand-height) * .5);
+    line-height: 1;
+    text-box: normal;
+  }
+  .brand strong span { display: block; }
   .headright > span:not(.chip) {
     display: none;
   }
+  .headright:has(.chip) { flex-direction: column; align-items: flex-end; gap: 4px; }
+  .headright .chip { font-size: 12px; padding: 2px 5px; }
   .welcome {
     flex-direction: column;
     gap: 20px;
@@ -986,22 +997,9 @@ pre {
   }
 }
 @media (max-width: 520px) {
-  header {
-    padding: 10px;
-  }
-  .brand img {
-    width: 40px;
-    height: 40px;
-  }
-  .brand strong {
-    font-size: 17px;
-  }
-  .brand small {
-    font-size: 12px;
-  }
   .headright button {
     font-size: 12px;
-    padding: 7px;
+    padding: 7px 5px;
   }
   .chip {
     display: none;
