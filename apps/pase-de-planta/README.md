@@ -99,3 +99,7 @@ Ejecutar `scripts/migrate-pending-tasks.sql` una vez en el proyecto identificado
 ## Revisión de tareas completadas (0.3.3)
 
 Pendientes muestra únicamente las tareas abiertas. Una tarea marcada se retira de esa lista después de confirmar el guardado y se conserva en el desplegable Completadas, cerrado por defecto. Desmarcarla la devuelve a Pendientes. Si falla el guardado, se conserva en su lista con el estado anterior. Casilla y primera línea del texto se alinean en una misma fila, también con texto largo en móvil.
+
+## Menú secundario (0.3.4)
+
+Más opciones reúne Archivo, Equipo y Administrar registro. Archivo sigue disponible para todos los perfiles autorizados y en la demostración; Equipo aparece para administradores y propietario, y Administrar registro solo para el propietario. El menú se cierra al elegir una función, pulsar fuera o usar Escape, que devuelve el foco al control. Las funciones existentes y las confirmaciones de administración conservan su comportamiento.

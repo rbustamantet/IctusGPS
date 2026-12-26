@@ -196,7 +196,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal(vm.runInContext("Object.values(s.cases).some(c => c.evolutions?.at(-1)?.text === 'Nota de prueba de interfaz.')",ctx),true);
   assert.equal($('#modal').open,false);
   vm.runInContext('discharge('+JSON.stringify(currentBed)+')',ctx);$('#confirm').click();await turn();
-  $('#archive').click();await turn();const restore=$('[data-restore]');assert.ok(restore);restore.click();
+  $('#secondary-menu > summary').click();$('#archive').click();await turn();
+  assert.equal($('#secondary-menu').open,false);
+  const restore=$('[data-restore]');assert.ok(restore);restore.click();
   $('#restore-confirm').click();await turn();assert.ok($('#modal').textContent.includes('Nota de prueba de interfaz.'));
   assert.equal(vm.runInContext('archive.length',ctx),0);
   $('#close').click();$('#help').click();await turn();await turn();
@@ -215,4 +217,64 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.ok(!$('.privacy-check').textContent.includes('ficticios'));
   assert.equal($('#privacy-accept').disabled,true);$('#privacy-check').click();assert.equal($('#privacy-accept').disabled,false);
   dom.window.close();
+});
+
+test('secondary menu preserves role visibility and opens archive, team and administration without writes', async () => {
+  const dom = new JSDOM('<div id="app"></div>', {
+    url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only',
+  });
+  const ctx = dom.getInternalVMContext(), reads = [], writes = [];
+  dom.window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  dom.window.HTMLDialogElement.prototype.close = function() { this.open = false; };
+  Object.assign(ctx, model, statistics, reportModel, privacy, pieCharts, operationalStatistics, paseTools, {
+    createPageNavigation, appVersion: '0.3.4', configured: false, config: {}, TextEncoder, structuredClone,
+    auth: { getUser: async () => null, signOut: async () => {} },
+    api: {
+      get: async path => {
+        reads.push(path);
+        if (path === '/api/archive') return { data: { items: [], nextToken: null } };
+        if (path === '/api/team') return { data: { members: [] } };
+        throw new Error('Unexpected read: ' + path);
+      },
+      post: async path => { writes.push(path); throw new Error('Unexpected write'); },
+    },
+    disposePdfResources: () => {},
+  });
+  const source = (await readFile('src/pilot.js', 'utf8')).replace(/^import[\s\S]*?;\n/gm, '');
+  try {
+    vm.runInContext(source, ctx); await turn();
+    const $ = selector => dom.window.document.querySelector(selector);
+    $('#demo').click(); await turn();
+    assert.deepEqual([...$('#secondary-menu').querySelectorAll('button')].map(b => b.textContent), ['Archivo']);
+    assert.equal($('#secondary-menu').open, false);
+    assert.equal($('.nav > #archive'), null);
+    $('#secondary-menu > summary').click();
+    assert.equal($('#secondary-menu').open, true);
+    $('#metrics').click();
+    assert.equal($('#secondary-menu').open, false);
+    $('#secondary-menu > summary').click();
+    dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal($('#secondary-menu').open, false);
+    assert.equal(dom.window.document.activeElement, $('#secondary-menu > summary'));
+    const selectRole = value => vm.runInContext("demo=false;privacyAccepted=true;privacySession='10000000-0000-4000-8000-000000000001';user={userId:'test-member'};role=" + JSON.stringify(value) + ';draw()', ctx);
+    selectRole('staff');
+    assert.equal($('#team'), null); assert.equal($('#resetRegistry'), null);
+    $('#secondary-menu > summary').click(); $('#archive').click(); await turn();
+    assert.equal($('#secondary-menu').open, false);
+    assert.equal($('#modal h2').textContent, 'Archivo de altas');
+    assert.ok(reads.includes('/api/archive')); $('#close').click();
+    selectRole('admin');
+    assert.ok($('#secondary-menu #team')); assert.equal($('#resetRegistry'), null);
+    $('#secondary-menu > summary').click(); $('#team').click(); await turn();
+    assert.equal($('#secondary-menu').open, false);
+    assert.equal($('#modal h2').textContent, 'Equipo del servicio');
+    assert.ok(reads.includes('/api/team')); $('#close').click();
+    selectRole('owner');
+    assert.ok($('#secondary-menu #team')); assert.ok($('#secondary-menu #resetRegistry'));
+    $('#secondary-menu > summary').click(); $('#resetRegistry').click();
+    assert.equal($('#secondary-menu').open, false);
+    assert.match($('#modal h2').textContent, /Administrar registro/);
+    $('#cancelReset').click(); assert.equal($('#modal').open, false);
+    assert.deepEqual(writes, []);
+  } finally { dom.window.close(); }
 });

@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.3.3 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.3.4 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -344,7 +344,7 @@
       ],
       [
         "Consultar el archivo",
-        "Pulsa Archivo en la barra del mapa. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
+        "En el mapa, abre Más opciones y elige Archivo. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
       ],
       [
         "Recuperar un alta accidental",
@@ -504,15 +504,15 @@
     "sections": [
       [
         "Invitar a un profesional",
-        "En Equipo, el administrador escribe el correo del profesional y pulsa Autorizar correo. Esta acción añade el correo a la lista de acceso, sin enviar mensajes. Comparte después la dirección de Pase de Planta. El destinatario crea y confirma su propia cuenta con el correo autorizado. Retirar acceso impide nuevas consultas y cambios con esa cuenta."
+        "Desde Más opciones > Equipo, el administrador escribe el correo del profesional y pulsa Autorizar correo. Esta acción añade el correo a la lista de acceso, sin enviar mensajes. Comparte después la dirección de Pase de Planta. El destinatario crea y confirma su propia cuenta con el correo autorizado. Retirar acceso impide nuevas consultas y cambios con esa cuenta."
       ],
       [
         "Revisar miembros y retirar acceso",
-        "En Equipo se listan los miembros autorizados y su rol. Para los perfiles staff aparece Retirar acceso, con confirmación. Revisa que se trata de la persona correcta. No uses cuentas compartidas para evitar la gestión individual de accesos."
+        "En Más opciones > Equipo se listan los miembros autorizados y su rol. Para los perfiles staff aparece Retirar acceso, con confirmación. Revisa que se trata de la persona correcta. No uses cuentas compartidas para evitar la gestión individual de accesos."
       ],
       [
         "Administrar registro",
-        "Solo el propietario dispone de este control. Borrar todos los datos de ingresos elimina casos activos, altas archivadas y estadísticas asociadas, conservando todas las camas. Restablecer mapa completo elimina además las camas adicionales y mantiene las fijas del servicio."
+        "Este control está en Más opciones > Administrar registro y solo aparece para el propietario. Borrar todos los datos de ingresos elimina casos activos, altas archivadas y estadísticas asociadas, conservando todas las camas. Restablecer mapa completo elimina además las camas adicionales y mantiene las fijas del servicio."
       ],
       [
         "Confirmación escrita",
