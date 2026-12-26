@@ -74,7 +74,7 @@ function ring(slices, total, colors) {
 }
 
 // Keep text selectable and the figures vector-based at any print resolution.
-function sheet(number, demo, icon, brand, title, caption) {
+function drawing(brand) {
   const stack = [];
   const branded = !!brand.hospitalImage;
   function text(x, y, value, size=10, style='r', color=ink, align='left', max=right-left) {
@@ -98,6 +98,42 @@ function sheet(number, demo, icon, brand, title, caption) {
   const rule = (x1,y1,x2,y2=y1,lineColor=line) => shape({type:'line',x1,y1,x2,y2,lineColor,lineWidth:.7});
   const image = (name,x,y,w,h) => stack.push({image:name,absolutePosition:{x,y},width:w,height:h});
   const svg = (data,x,y,w) => stack.push({svg:data,absolutePosition:{x,y},width:w});
+  return {stack,text,end,mid,rect,rule,image,svg};
+}
+
+function reportHeader({rect,image,text,mid},demo,icon,brand,title,caption) {
+  rect(0,0,W,65,navy);
+  if (icon) image('app',left,14,37,37);
+  text(left+48,30,'Pase de Planta',17,'h','white');
+  text(left+48,45,'Servicio de Neurología',9.4,'r','#CDE4FC');
+  if (brand.hospitalImage) image('hospital',right-143,14.8,143,143*512/2068);
+  text(left,104,title,25,'h');
+  if (demo) {
+    rect(right-99,83,99,21,'#FFF1DC',5);
+    mid(right-49.5,97,'DATOS FICTICIOS',8.4,'b','#8A4710',94);
+  }
+  text(left,124,caption,10,'r',sub);
+}
+
+// The full report uses page coordinates. Daily pages use a local footer origin.
+function reportFooter({rule,image,svg,text,end},brand,number,total,y) {
+  rule(left,y,right);
+  if (brand.authorImage) {
+    image('author',left,y+10,24,24);
+    svg('<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="-1 -1 26 26"><path fill="white" fill-rule="evenodd" d="M-1 -1 H25 V25 H-1Z M12 0 A12 12 0 1 0 12 24 A12 12 0 1 0 12 0Z"/></svg>',left-1,y+9,26);
+  }
+  text(left+32,y+20,'Rafael Bustamante Toledo',8.5,'b');
+  text(left+32,y+32,'Neurólogo vascular · Desarrollador de apps médicas',7.8,'r',sub);
+  end(right-56,y+25,'Ictus GPS  ·  Pase de Planta',8.6,'b',navy);
+  rule(right-46,y+14,right-46,y+30);
+  end(right,y+25,String(number).padStart(2,'0')+' / '+String(total).padStart(2,'0'),9,'b',sea);
+}
+
+function sheet(number,demo,icon,brand,title,caption) {
+  const page = drawing(brand);
+  reportHeader(page,demo,icon,brand,title,caption);
+  reportFooter(page,brand,number,3,789);
+  const {stack,text,end,mid,rect,rule,svg} = page;
   function section(y,name,note='') {
     rect(left,y-11,3,13,sea,1.3);
     text(left+11,y,name,14,'h',navy);
@@ -149,27 +185,6 @@ function sheet(number, demo, icon, brand, title, caption) {
       text(x+110,y+14,n+'  ·  '+pct(chart.total ? 100*n/chart.total : null),10.7,'b',ink,'left',135);
     });
   }
-  rect(0,0,W,65,navy);
-  if (icon) image('app',left,14,37,37);
-  text(left+48,30,'Pase de Planta',17,'h','white');
-  text(left+48,45,'Servicio de Neurología',9.4,'r','#CDE4FC');
-  if (branded) image('hospital',right-143,14.8,143,143*512/2068);
-  text(left,104,title,25,'h');
-  if (demo) {
-    rect(right-99,83,99,21,'#FFF1DC',5);
-    mid(right-49.5,97,'DATOS FICTICIOS',8.4,'b','#8A4710',94);
-  }
-  text(left,124,caption,10,'r',sub);
-  rule(left,789,right);
-  if (brand.authorImage) {
-    image('author',left,799,24,24);
-    svg('<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="-1 -1 26 26"><path fill="white" fill-rule="evenodd" d="M-1 -1 H25 V25 H-1Z M12 0 A12 12 0 1 0 12 24 A12 12 0 1 0 12 0Z"/></svg>',left-1,798,26);
-  }
-  text(left+32,809,'Rafael Bustamante Toledo',8.5,'b');
-  text(left+32,821,'Neurólogo vascular · Desarrollador de apps médicas',7.8,'r',sub);
-  end(right-56,814,'Ictus GPS  ·  Pase de Planta',8.6,'b',navy);
-  rule(right-46,803,right-46,819);
-  end(right,814,'0'+number+' / 03',9,'b',sea);
   return {node:{stack,...(number>1?{pageBreak:'before'}:{})},text,end,mid,rect,rule,section,metrics,table,note,bar,donut};
 }
 
@@ -358,6 +373,33 @@ function transfersPage(page,r,comparison) {
   if (comparison) page.text(left,763,comparison.notice || 'Cuando el valor anterior es cero, la variación porcentual se muestra con un guion.',9.1,'r',sub);
 }
 
+function reportImages(icon,brand) {
+  return {...(icon?{app:icon}:{}),...(brand.authorImage?{author:brand.authorImage}:{}),...(brand.hospitalImage?{hospital:brand.hospitalImage}:{})};
+}
+
+export function dailyLayout(report,demo,icon,brand) {
+  const time = reportDateTime(report.generatedAt).slice(-5);
+  const day = longDate(reportDay(report.generatedAt));
+  const caption = 'Situación a las '+time+' h del '+day+'   ·   Todas las ubicaciones';
+  const bottom = 62;
+  return {
+    info:{title:report.title+' · Pase de Planta',author:'Rafael Bustamante Toledo',subject:demo?'Datos ficticios':'Servicio de Neurología'},
+    pageSize:'A4',pageMargins:[left,135,left,bottom],compress:true,
+    defaultStyle:{font:brand.hospitalImage?'Inter':'Roboto',fontSize:9.5,color:ink},
+    images:reportImages(icon,brand),
+    header:()=>{
+      const page = drawing(brand);
+      reportHeader(page,demo,icon,brand,report.title,caption);
+      return {stack:page.stack};
+    },
+    footer:(number,total,size)=>{
+      const page = drawing(brand);
+      reportFooter(page,brand,number,total,789-(size.height-bottom));
+      return {stack:page.stack};
+    },
+  };
+}
+
 export function statisticsDefinition(report,comparison,demo,icon,brand={}) {
   const {history:h,generatedAt}=report, day=longDate(reportDay(generatedAt)), time=reportDateTime(generatedAt).slice(-5)+' h';
   const date='Situación a las '+time+' del '+day+'   ·   ';
@@ -374,7 +416,7 @@ export function statisticsDefinition(report,comparison,demo,icon,brand={}) {
     info:{title:'Actividad asistencial · Pase de Planta',author:'Rafael Bustamante Toledo',subject:demo?'Datos ficticios':'Servicio de Neurología'},
     pageSize:'A4',pageMargins:[0,0,0,0],compress:true,
     defaultStyle:{font:brand.hospitalImage?'Inter':'Roboto',fontSize:10},
-    images:{...(icon?{app:icon}:{}),...(brand.authorImage?{author:brand.authorImage}:{}),...(brand.hospitalImage?{hospital:brand.hospitalImage}:{})},
+    images:reportImages(icon,brand),
     content:pages.map(p=>p.node),
   };
 }

@@ -790,7 +790,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   dom.window.close();
 });
 
-test('secondary menu preserves role visibility and opens archive, team and administration without writes', async () => {
+test('only the owner gets the secondary menu and its three labelled icons', async () => {
   const dom = new JSDOM('<div id="app"></div>', {
     url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only',
   });
@@ -852,8 +852,18 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.ok(reads.includes('/api/archive')); $('#close').click();
     selectRole('admin');
     checkIconControls();
+    assert.equal($('#secondary-menu'), null);
+    assert.ok($('.nav-actions > #archive'));
+    const archiveIcon = $('#archive svg').innerHTML;
+    selectRole('owner');
+    checkIconControls();
     assert.equal($('#secondary-menu > summary').title, 'Opciones');
-    assert.ok($('#secondary-menu #team')); assert.equal($('#resetRegistry'), null);
+    const icons = [...$('#secondary-menu').querySelectorAll('button svg.nav-icon')];
+    assert.equal(icons.length, 3);
+    assert.equal(icons[0].innerHTML, archiveIcon);
+    assert.equal(new Set(icons.map(svg => svg.innerHTML)).size, 3);
+    assert.ok(icons.every(svg => svg.getAttribute('aria-hidden') === 'true'));
+    assert.ok($('#resetRegistry.danger'));
     assert.deepEqual([...$('.nav-actions').children].map(el => el.id), ['activity24', 'stats', 'openDemo', 'secondary-menu']);
     $('#secondary-menu > summary').click();
     assert.equal($('#secondary-menu').open, true);
@@ -862,7 +872,9 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     assert.equal($('#secondary-menu').open, false);
     assert.equal(dom.window.document.activeElement, $('#secondary-menu > summary'));
-    $('#secondary-menu > summary').click(); $('#team').click(); await turn();
+    $('#secondary-menu > summary').click();
+    $('#team svg path').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+    await turn();
     assert.equal($('#secondary-menu').open, false);
     assert.equal($('#modal h2').textContent, 'Equipo del servicio');
     assert.ok($('#modal-help').hidden);
@@ -871,8 +883,6 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.match($('#modal-help').textContent,/confirmar su cuenta/);
     assert.equal($('#modal-help').hidden,false);
     assert.ok(reads.includes('/api/team')); $('#close').click();
-    selectRole('owner');
-    checkIconControls();
     assert.deepEqual([...$('#secondary-menu').querySelectorAll('button')].map(b => b.textContent),
       ['Archivo', 'Equipo', 'Registro']);
     $('#secondary-menu > summary').click(); $('#resetRegistry').click();

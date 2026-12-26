@@ -14,7 +14,7 @@ async function applicationIcon() {
     .then(buffer => { let text = ''; for (const byte of new Uint8Array(buffer)) text += String.fromCharCode(byte); return 'data:image/png;base64,' + btoa(text); }).catch(error => { icon = null; throw error; });
   return icon;
 }
-// Load the extra typefaces and hospital mark only for the management report.
+// Load the extra typefaces and hospital mark for both reports in Statistics.
 let statisticsAssets;
 function loadStatisticsAssets() {
   const load = async path => {
@@ -46,7 +46,7 @@ async function pdfEngine() {
 }
 export async function generateReportPdf(selection, census, cases = [], demo = false) {
   const [pdf, image, author, assets] = await Promise.all([pdfEngine(), applicationIcon(), authorImage(),
-    selection.kind === 'statistics' ? loadStatisticsAssets() : null]);
+    ['statistics', 'daily'].includes(selection.kind) ? loadStatisticsAssets() : null]);
   const definition = reportDefinition(selection, census, cases, demo, image, {authorImage:author, version, hospitalImage:assets?.hospitalImage});
   const blob = await new Promise((resolve, reject) => {
     try {

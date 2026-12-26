@@ -1264,8 +1264,8 @@ pre {
 }
 .stats-document-types label:has(:checked) { background: #e8f1fb; color: var(--navy); }
 .stats-document-types input { width: 18px; height: 18px; margin: 0; accent-color: var(--navy); }
-.document-menu svg, .document-direct svg { width: 20px; height: 20px; flex: none; }
-.document-menu .secondary-menu-panel button, .document-direct {
+.secondary-menu-panel svg, .document-direct svg { width: 20px; height: 20px; flex: none; }
+.secondary-menu-panel button, .document-direct {
   display: inline-flex; align-items: center; gap: 10px; white-space: nowrap;
 }
 .modalfoot .document-menu .secondary-menu-panel {

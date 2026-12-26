@@ -1,6 +1,6 @@
 import { makeSummaryReport, makeBriefReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
 import { displayDate } from './model.js';
-import { statisticsDefinition } from './statistics-pdf.js';
+import { dailyLayout, statisticsDefinition } from './statistics-pdf.js';
 
 const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
 // Keep a section together when it fits on a sheet. Oversized sections remain
@@ -76,23 +76,24 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     const report = makeStatisticsReport(census, selection.statistics, undefined, selection.indicators);
     return statisticsDefinition(report, selection.comparison, demo, icon, brand);
   }
+  if (selection.kind === 'daily') {
+    return {
+      ...dailyLayout(selection,demo,icon,brand),
+      content: [{stack:dailyContent(selection),lineHeight:1.15}],
+      styles: {section:{fontSize:12,bold:true,color:blue}},
+    };
+  }
   const report = selection.kind === 'summary' ? makeSummaryReport(cases)
     : selection.kind === 'brief' ? makeBriefReport(cases)
-    : selection.kind === 'activity' ? makeActivityReport(census)
-    : selection.kind === 'daily' ? selection : null;
+    : selection.kind === 'activity' ? makeActivityReport(census) : null;
   if (!report) throw new Error('Tipo de documento no válido.');
-  const isDaily = report.kind === 'daily';
   const content = [
     { text: report.title, style: 'title' },
-    ...(!isDaily ? [
-      { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },
-      { text: 'Generado: ' + reportDateTime(report.generatedAt), fontSize: 8, color: '#516a80', margin: [0, 0, 0, 12] },
-    ] : []),
+    { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },
+    { text: 'Generado: ' + reportDateTime(report.generatedAt), fontSize: 8, color: '#516a80', margin: [0, 0, 0, 12] },
     ...(demo ? [{text:'DEMOSTRACIÓN LOCAL · CASOS FICTICIOS',fontSize:8,color:'#516a80',margin:[0,0,0,12]}] : []),
   ];
-  if (report.kind === 'daily') {
-    content.push(...dailyContent(report));
-  } else if (report.kind === 'brief') {
+  if (report.kind === 'brief') {
     if (!report.cases.length) content.push(empty('No hay casos seleccionados.'));
     for (const c of report.cases) content.push({headlineLevel:2,margin:[0,13,0,9],stack:[
       {text:c.bed+' · '+c.diagnosis,style:'section',margin:[0,0,0,8]},
@@ -134,11 +135,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       { columns: [icon ? { width: 52, stack: [{ image: icon, width: 38, height: 38 }] } :
           { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38"><path d="M4 31V8M34 31V16H15V25H4M34 25H4M8 16H13V24H8Z" fill="none" stroke="white" stroke-width="2"/></svg>', width: 38, margin: [0, 0, 14, 0] },
         { stack: [{ text: 'Pase de Planta', color: 'white', bold: true, fontSize: 15 },
-          { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: isDaily ? 7.5 : 9, margin: [0, 4, 0, 0] }], width: isDaily ? 246 : '*' },
-        ...(isDaily ? [{stack:[
-          {text:'Informe diario · ' + report.subtitle,fontSize:8,color:'white'},
-          {text:'Generado: ' + reportDateTime(report.generatedAt),fontSize:8,color:'#e2edfb',margin:[0,6,0,0]}
-        ],width:211,alignment:'right',margin:[0,2,0,0]}] : []),
+          { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: 9, margin: [0, 4, 0, 0] }], width: '*' },
       ], absolutePosition: { x: 43, y: 17 } },
     ] }),
     footer: (page, total) => ({ stack: [

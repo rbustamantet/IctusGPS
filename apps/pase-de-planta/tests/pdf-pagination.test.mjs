@@ -35,15 +35,44 @@ test('general A4 export always has three pages and no bed-level or clinical cont
   }
 });
 
-test('the published Inter and Manrope fonts render all three branded pages with the real header assets',async()=>{
+function renderBranded(selection,census) {
   const read=name=>readFileSync(new URL('../public/resources/'+name,import.meta.url),'base64');
   const vfs=Object.fromEntries(Object.values(statisticsFonts).flatMap(f=>Object.values(f)).map(n=>[n,read('estadisticas/'+n)]));
+  const doc=reportDefinition(selection,census,[],true,'data:image/png;base64,'+read('cama-192.png'),{
+    authorImage:'data:image/jpeg;base64,'+read('rafael.jpg'),
+    hospitalImage:'data:image/png;base64,'+read('HRU_Malaga_blanco.png')});
+  return new Promise(resolve=>pdfMake.createPdf(doc,null,statisticsFonts,vfs)._getPages({},resolve));
+}
+
+test('daily pages repeat the statistics header and footer with the actual page count',async()=>{
+  const {makeDailyReport}=await import('../src/report-model.js');
+  for(const count of [0,62]){
+    const census={cases:{}};
+    for(let i=0;i<count;i++){
+      const bed='A'+(300+i)+'.A';
+      census.cases[bed]={id:bed,bed,cargo:'general',admission:'2026-12-25',dischargeForecast:true};
+    }
+    const pages=await renderBranded(makeDailyReport(census,[],'2026-12-26T14:00:00Z'),census);
+    assert.equal(pages.length===1,count===0);
+    for(const [i,page] of pages.entries()){
+      assert.equal(page.items.filter(item=>item.type==='image').length,3);
+      const rows=lines(page);
+      const header=rows.filter(l=>l.y<135).map(l=>l.text);
+      const footer=rows.filter(l=>l.y>789).map(l=>l.text);
+      assert.ok(header.includes('Pase de Planta') && header.includes('Servicio de Neurología'));
+      assert.ok(header.includes('Informe diario') && header.includes('DATOS FICTICIOS'));
+      assert.match(header.join(' '),/15:00 h del 26 de diciembre de 2026/);
+      assert.ok(footer.includes('Rafael Bustamante Toledo'));
+      assert.ok(footer.includes(String(i+1).padStart(2,'0')+' / '+String(pages.length).padStart(2,'0')));
+      assert.ok(rows.every(l=>l.y<780 || (l.y>795 && l.y<830)));
+    }
+  }
+});
+
+test('the published Inter and Manrope fonts render all three branded pages with the real header assets',async()=>{
   const stats=calculateStatistics([],[],'2026-01-01','2026-01-07');
-  const doc=reportDefinition({kind:'statistics',statistics:statisticsSnapshot(stats,'2026-01-01','2026-01-07',0)},
-    {cases:{},extra:[]},[],true,'data:image/png;base64,'+read('cama-192.png'),{
-      authorImage:'data:image/jpeg;base64,'+read('rafael.jpg'),
-      hospitalImage:'data:image/png;base64,'+read('HRU_Malaga_blanco.png')});
-  const pages=await new Promise(resolve=>pdfMake.createPdf(doc,null,statisticsFonts,vfs)._getPages({},resolve));
+  const pages=await renderBranded({kind:'statistics',statistics:statisticsSnapshot(stats,'2026-01-01','2026-01-07',0)},
+    {cases:{},extra:[]});
   assert.equal(pages.length,3);
   for(const p of pages){
     assert.equal(p.items.filter(i=>i.type==='image').length,3);
