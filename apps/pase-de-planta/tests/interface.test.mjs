@@ -325,6 +325,35 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.ok($('[data-indicator="service-occupancy"]').textContent.includes('28 / 28'));
   assert.ok($('[data-indicator="service-occupancy"]').textContent.includes('100 %'));
   assert.ok($('[data-indicator="service-occupancy"]').textContent.includes('Sin exceso sobre la dotación'));
+  const physical=$('.physical-occupancy');
+  assert.equal(physical.querySelectorAll('.occupancy-bar').length,3);
+  for(const [key,occupied,capacity] of [['ui',5,7],['ward',16,21],['own',21,28]]) {
+    const row=physical.querySelector('[data-area="'+key+'"]');
+    assert.ok(row.textContent.includes(occupied+' de '+capacity+' ocupadas'));
+    assert.ok(row.textContent.includes((capacity-occupied)+' libres'));
+    assert.ok(row.textContent.includes(operationalStatistics.indicatorPercent(100*occupied/capacity)));
+    assert.ok(Math.abs(parseFloat(row.querySelector('.occupancy-fill').style.width)-100*occupied/capacity)<.001);
+  }
+  assert.equal($('.service-occupancy .occupancy-fill').style.width,'100%');
+  assert.equal($('.occupancy-excess'),null);
+  // Vary the census without editing the shared demo used by the rest of the test.
+  const renderOccupancy=beds=>{
+    const cases=Object.fromEntries(beds.map(bed=>[bed,{bed,transfer:'none'}]));
+    const data=operationalStatistics.currentIndicators({cases,extra:[]});
+    const panel=dom.window.document.createElement('div');
+    panel.innerHTML=ctx.occupancyPanel(data,operationalStatistics.indicatorTables(data));
+    return panel;
+  };
+  const emptyOccupancy=renderOccupancy([]);
+  assert.ok([...emptyOccupancy.querySelectorAll('.occupancy-fill')].every(bar=>bar.style.width==='0%'));
+  assert.match(emptyOccupancy.querySelector('[data-area="own"]').textContent,/28 libres/);
+  const excess=renderOccupancy([...model.fixed.filter(b=>b!=='B4UI1'),'URG1','URG2']);
+  assert.match(excess.querySelector('.over-capacity').textContent,/103,6 %/);
+  assert.match(excess.querySelector('.occupancy-status').textContent,/1 paciente por encima/);
+  assert.ok(excess.querySelector('.service-occupancy .occupancy-excess'));
+  assert.ok(Math.abs(parseFloat(excess.querySelector('.service-occupancy .occupancy-fill').style.width)-2800/29)<.001);
+  assert.equal(excess.querySelector('.physical-occupancy .occupancy-excess'),null);
+  assert.match(excess.querySelector('[data-area="own"]').textContent,/1 libre\s*$/);
   assert.ok($('[data-indicator="prolonged"]').textContent.includes('Más de 30 días'));
   assert.ok($('[data-indicator="delays"]').textContent.includes('Casos > 2 d'));
   $('#indicator-settings [name="stay1"]').value='7';

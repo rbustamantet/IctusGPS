@@ -1575,18 +1575,35 @@ pre {
   .indicator-table th, .indicator-table td { padding:9px 5px; font-size:12px; }
 }
 
-.service-occupancy { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:20px; border:1px solid #c9daeb; border-radius:12px; background:#edf4fc; }
-.service-occupancy > div { display:flex; flex-direction:column; gap:7px; }
-.service-occupancy strong { color:#153c70; font-variant-numeric:tabular-nums; line-height:1.1; }
-.service-occupancy-ratio { font-size:42px; letter-spacing:-1px; }
-.service-occupancy-percent { font-size:38px; }
-.service-occupancy span { font-size:13px; color:#526f87; }
-.service-occupancy.over-capacity { border-color:#e4c28b; background:#fff6e8; }
-.service-occupancy.over-capacity strong { color:#94520d; }
-@media(max-width:480px) {
-  .service-occupancy { grid-template-columns:1fr; padding:15px; gap:16px; }
-  .service-occupancy-ratio { font-size:38px; }
-  .service-occupancy-percent { font-size:34px; }
+.occupancy-panel { align-items:stretch; font-variant-numeric:tabular-nums; }
+.occupancy-line { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.occupancy-line strong { white-space:nowrap; color:#153c70; }
+.occupancy-bar { display:flex; height:9px; margin:7px 0; border-radius:8px; background:#e2ebf3; overflow:hidden; }
+.occupancy-fill { background:#2876b6; }
+.occupancy-excess { flex:1; background:#d56a13; border-left:2px solid white; }
+.service-occupancy {
+  display:flex; flex-direction:column; justify-content:space-between; gap:14px;
+  padding:clamp(16px,2vw,26px); background:#edf4fc; border-color:#c9daeb;
+}
+.service-occupancy h3, .service-occupancy .stat-note { margin:0; }
+.service-figures { flex-wrap:wrap; font-size:clamp(27px,3vw,40px); line-height:1.15; letter-spacing:-.03em; }
+.occupancy-caption { margin-top:4px; color:#49657e; font-size:.8125rem; }
+.service-occupancy .occupancy-bar { margin:14px 0 9px; height:13px; background:#d2e2f1; }
+.service-occupancy .occupancy-fill, .physical-occupancy [data-area="own"] .occupancy-fill { background:#184e91; }
+.occupancy-status { color:#184e91; font-weight:650; font-size:.875rem; }
+.service-occupancy .stat-note { color:#49657e; font-size:.8125rem; }
+.service-occupancy.over-capacity { border-color:#e4c28b; background:#fff7eb; }
+.over-capacity .occupancy-status, .over-capacity .service-figures strong:last-child { color:#95480a; }
+.physical-occupancy ul { margin:0; padding:0; list-style:none; display:grid; gap:15px; }
+.physical-occupancy li { font-size:.9375rem; font-weight:600; color:#244564; }
+.physical-occupancy [data-area="own"] { border-top:1px solid var(--line); padding-top:13px; font-weight:700; }
+.occupancy-counts { color:#49657e; font-size:.8125rem; font-weight:500; }
+.occupancy-counts span:last-child { font-weight:700; }
+.beds-free { color:#14684e; }
+@media (max-width:760px) {
+  .occupancy-panel { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .service-figures { font-size:clamp(25px,7vw,32px); }
+  .physical-occupancy li { font-size:.875rem; }
 }
 
 .summary-layout { display:flex; align-items:center; gap:12px; margin-bottom:13px; }

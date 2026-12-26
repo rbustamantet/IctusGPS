@@ -148,3 +148,7 @@ En pantallas de hasta 760 px se alterna entre Por cargo y Por ubicación sin rec
 Al entrar se abre Censo actual. Traslados muestra el estado y las demoras actuales. Actividad histórica contiene el selector de fechas y los resultados del periodo. En pantallas estrechas los rótulos son Censo, Traslados y Actividad. Se puede cambiar de pestaña con las flechas, Inicio y Fin.
 
 Actualizar mantiene la pestaña activa. El periodo histórico se conserva al cambiar de pestaña. Documento incluye las tres secciones y los dos gráficos, independientemente de la pestaña visible.
+
+## Ocupación de camas (0.3.14)
+
+El censo compara todos los ingresos con las 28 camas asignadas al servicio. Si se supera la dotación, el tramo naranja y el recuento indican el exceso, con el porcentaje real. Las barras de ocupación física indican camas ocupadas y libres de la Unidad de Ictus, la planta y el conjunto de ambas áreas. En móvil, cada barra ocupa todo el ancho disponible. Los cálculos y las tablas del informe A4 se mantienen.
