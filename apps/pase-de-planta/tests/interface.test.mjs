@@ -46,13 +46,14 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#signin'),null);
   function checkHeader() {
     const header = $('header');
-    assert.equal(header.querySelector('.brand strong').textContent,'Pase de Planta');
+    const title=header.querySelector('.brand + .brand-title');
+    assert.equal(title.textContent,'Pase de Planta');
     assert.equal(header.querySelector('.brand small'),null);
     assert.equal(header.querySelector('.brand img').getAttribute('src'),'./resources/cama-512.png');
-    const hospital=header.querySelector('.brand + .hospital-logo');
+    const hospital=header.querySelector('.brand > img + .hospital-logo');
     assert.equal(hospital.getAttribute('src'),'./resources/HRU_Malaga_blanco.png');
     assert.equal(hospital.alt,'Hospital Universitario Regional de Málaga');
-    assert.ok(hospital.nextElementSibling.matches('.headright'));
+    assert.ok(title.nextElementSibling.matches('.headright'));
   }
   checkHeader();
   $('#demo').click();await turn();

@@ -82,23 +82,27 @@ header {
   align-items: center;
   gap: clamp(5px, 1.2vw, 14px);
 }
-.brand img, .hospital-logo {
+.brand img {
   display: block;
   width: auto;
   height: var(--brand-height);
   flex: none;
 }
-.brand strong {
+.brand .hospital-logo {
+  height: calc(var(--brand-height) * .8);
+}
+.brand-title {
+  text-align: center;
   font-size: calc(var(--brand-height) * 1.4);
   line-height: var(--brand-height);
   letter-spacing: -.04em;
   white-space: nowrap;
   text-box: trim-both cap alphabetic;
 }
-/* Size the visible capitals, not the font's em square, to match the two logos. */
+/* Match the visible capitals to the app icon. */
 @media (min-width: 851px) {
   @supports (font-size-adjust: cap-height 1) {
-    .brand strong {
+    .brand-title {
       font-family: Arial, sans-serif;
       font-size: var(--brand-height);
       font-size-adjust: cap-height 1;
@@ -973,15 +977,17 @@ pre {
 }
 @media (max-width: 850px) {
   header {
-    --brand-height: min(8.9vw, 48px);
+    --brand-height: min(8.25vw, 48px);
     padding: 10px 2vw;
   }
-  .brand strong {
-    font-size: calc(var(--brand-height) * .5);
-    line-height: 1;
+  .brand { gap: 1.4vw; }
+  .brand-title {
+    font-size: calc(var(--brand-height) * .57);
+    line-height: calc(var(--brand-height) * .5);
+    letter-spacing: -.025em;
     text-box: normal;
   }
-  .brand strong span { display: block; }
+  .brand-title span { display: block; }
   .headright > span:not(.chip) {
     display: none;
   }
