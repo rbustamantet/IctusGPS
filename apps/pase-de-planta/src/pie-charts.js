@@ -18,6 +18,8 @@ export function censusDistributions(stats) {
 }
 export const chartPercent = (count, total) => total
   ? (100 * count / total).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' %' : '—';
+// Share the label threshold with the legend so each percentage appears once.
+export const percentFitsSlice = (count, total) => total > 0 && count / total >= .08;
 const escape = text => String(text).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 
@@ -34,7 +36,7 @@ export function pieChartSvg(chart) {
       ? `<circle cx="110" cy="110" r="96" fill="${slice.color}"/>`
       : `<path d="M110 110 L${startPoint.join(' ')} A96 96 0 ${sweep > Math.PI ? 1 : 0} 1 ${endPoint.join(' ')} Z" fill="${slice.color}" stroke="white" stroke-width="2"/>`;
     angle = end;
-    return sector + (slice.count / total >= .08
+    return sector + (percentFitsSlice(slice.count, total)
       ? `<text x="${labelPoint[0]}" y="${Number(labelPoint[1]) + 6}" text-anchor="middle" font-family="Roboto" font-size="17" font-weight="bold" fill="white">${escape(chartPercent(slice.count, total))}</text>` : '');
   }).join('');
   const empty = '<circle cx="110" cy="110" r="96" fill="#edf2f7"/>' +

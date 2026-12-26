@@ -41,7 +41,7 @@ import { calculateStatistics, statsArchiveRow, transferPending, madridDay } from
 import { statisticsSnapshot, activityChart, comparisonPeriod, periodComparison, makeDailyReport } from './report-model.js';
 import { createEvolutionDrafts, matchesBedSearch, briefSummary } from './pase-tools.js';
 import { currentIndicators, indicatorTables, indicatorSettings, defaultIndicatorSettings, indicatorPercent } from './operational-statistics.js';
-import { censusDistributions, chartPercent, pieChartSvg } from './pie-charts.js';
+import { censusDistributions, chartPercent, percentFitsSlice, pieChartSvg } from './pie-charts.js';
 import { desktopDocuments, decodePdfFile, downloadPdfFile, printPdfFile, loadManualPdf, disposePdfResources, sharePdfForPrinting } from './pdf-actions.js';
 const $ = s => document.querySelector(s);
 const e = s =>
@@ -1665,7 +1665,7 @@ function openStatisticsGroup(button) {
     const rows = detailRows(key, groups.get(group) || [], today);
     const unit = key.startsWith('history-event-') ? 'hito' : key.startsWith('history-') ? 'episodio' : 'paciente';
     const period = previous ? ' · ' + statsPeriodText(true, comparison.period.from, comparison.period.to)
-      : key.startsWith('history-') && key !== 'history-all' ? ' · ' + statsPeriodText(true) : '';
+      : key.startsWith('history-') && !key.endsWith('-all') ? ' · ' + statsPeriodText(true) : '';
     modal(title, `<p class="detail-count">${rows.length} ${unit}${rows.length === 1 ? '' : 's'}${e(period)}</p>
       <div id="stat-detail"></div><button id="detail-more">Mostrar más</button>`);
     const list = $('#stat-detail'), more = $('#detail-more');
@@ -1735,6 +1735,10 @@ function statsPatients(cs, list, transfer = false) {
     (transfer ? '<small>' + e(transferLabel(c.transfer)) + ' · ' + e(c.destination || 'Destino no indicado') +
       ' · ' + e(latestTransferDate(c)) + '</small>' + transferDelayCompact(c) : '<small>' + e(cargoName(c.cargo)) + '</small>') +
     '</div><button data-stat-bed="' + e(c.bed) + '">Ficha</button></div>').join('') + '</div>';
+}
+function plannedPatients(key, label, patients) {
+  const count = groupValue(key, label, patients.length);
+  return '<h4 class="planned-heading">' + label + ' <span>· ' + count + '</span></h4>' + statsPatients(patients,key);
 }
 function updateRange() {
   const today = date();
@@ -1822,14 +1826,16 @@ function statisticsPies(charts) {
 }
 function statisticsPie(chart) {
   const keys = chart.key === 'cargo' ? ['ictus','general','unknown'] : ['area-own','outside'];
+  const legend = chart.slices.map((slice,i) => {
+    const percent = slice.count && !percentFitsSlice(slice.count, chart.total)
+      ? ' <small>' + e(chartPercent(slice.count, chart.total)) + '</small>' : '';
+    return '<li><span class="stat-pie-swatch" style="background:' + slice.color + '" aria-hidden="true"></span>' +
+      '<span>' + e(slice.label) + '</span><strong>' + groupValue(keys[i],slice.label,slice.count) + percent + '</strong></li>';
+  }).join('');
   return '<figure class="stat-panel stat-pie' + (statsChart === chart.key ? ' selected' : '') +
     '" id="pie-' + chart.key + '" data-chart="' + chart.key + '"><h3>' + e(chart.title) + '</h3>' +
-    '<p class="stat-pie-total">' + chart.total + (chart.total === 1 ? ' paciente ingresado' : ' pacientes ingresados') +
-    '</p><div class="stat-pie-visual">' + pieChartSvg(chart) + '</div>' +
-    '<figcaption><ul class="stat-pie-legend">' + chart.slices.map((slice,i) =>
-      '<li><span class="stat-pie-swatch" style="background:' + slice.color + '" aria-hidden="true"></span>' +
-      '<span>' + e(slice.label) + '</span><strong>' + groupValue(keys[i],slice.label,slice.count, slice.count + ' <small>' + e(chartPercent(slice.count, chart.total)) + '</small>') + '</strong></li>'
-    ).join('') + '</ul></figcaption></figure>';
+    '<div class="stat-pie-visual">' + pieChartSvg(chart) + '</div>' +
+    '<figcaption><ul class="stat-pie-legend">' + legend + '</ul></figcaption></figure>';
 }
 function indicatorTableHtml(group, delays) {
   return '<div class="indicator-table-scroll"><table class="indicator-table"><thead><tr>' + group.headers.map(h=>'<th scope="col">'+e(h)+'</th>').join('') +
@@ -1924,7 +1930,7 @@ function activityChartHtml(stats) {
       <tbody>${body}</tbody></table>
     </div></div>`;
 }
-function comparisonHtml(period, comparison) {
+function comparisonHtml(period, comparison, groups) {
   if (!period) return '';
   const toggle = `<button id="compare-toggle" type="button" aria-expanded="${!!comparison}" aria-controls="comparison-body">
     ${icon('<path d="M3 5h14m-4-4 4 4-4 4M21 19H7m4-4-4 4 4 4"/>')}
@@ -1964,7 +1970,8 @@ function comparisonHtml(period, comparison) {
         <thead><tr><th scope="col">Indicador</th><th scope="col">Selección</th><th scope="col">Anterior</th><th scope="col">Cambio</th></tr></thead>
         ${sections}
       </table>
-      <p class="comparison-note">${e(comparison.sample)}</p>
+      ${groups.get('previous-history-stay').length < groups.get('previous-history-discharged').length
+        ? '<p class="comparison-note">' + e(comparison.sample) + '</p>' : ''}
     </div>
   </div>`;
 }
@@ -2007,9 +2014,8 @@ function drawStatistics(historyOnly = false) {
   statsReportActions?.refresh();
   const current = '<section class="stat-section">' +
     statsHeading('census', 'Censo actual', 'El censo incluye a los pacientes que siguen ingresados, con independencia del periodo histórico elegido. La estancia se cuenta en días naturales desde el ingreso hasta hoy.', 'h2') +
-    '<div class="stat-kpis">' +
-    statsMetric('active', 'Pacientes ingresados', x.active, allBeds(s).length + ' camas en el mapa') +
-    statsMetric('ictus', 'Cargo Ictus', x.activeIctus) + statsMetric('general', 'Neurología General', x.activeGeneral) +
+    '<div class="stat-kpis census-summary">' +
+    statsMetric('active', 'Pacientes ingresados', x.active) +
     statsMetric('stay', 'Estancia media actual', daysLabel(x.activeStay)) + '</div>' +
     occupancyPanel(indicators, tables) +
     statisticsPies(censusDistributions(x)) +
@@ -2022,10 +2028,9 @@ function drawStatistics(historyOnly = false) {
       indicatorCriteriaHtml() + '</div>' +
     '<div class="stat-two"><div class="stat-panel"><h3>Ingresados por ubicación</h3>' +
       statsTable(x.activeZones.map(z => [z.label, z.count, 'zone-' + z.key])) + '</div>' +
-      '<div class="stat-panel"><h3>Planificación de salidas</h3><div class="stat-kpis compact">' +
-        statsMetric('forecast', 'Previsión de alta', x.forecast.length) + statsMetric('exitUnit', 'Posible salida de UI', x.exitUnit.length) +
-        '</div><h4>Previsión de alta</h4>' + statsPatients(x.forecast,'forecast') +
-        '<h4>Posible salida de Unidad de Ictus</h4>' + statsPatients(x.exitUnit,'exitUnit') + '</div></div></section>';
+      '<div class="stat-panel"><h3>Planificación de salidas</h3>' +
+        plannedPatients('forecast', 'Previsión de alta', x.forecast) +
+        plannedPatients('exitUnit', 'Posible salida de Unidad de Ictus', x.exitUnit) + '</div></div></section>';
   const pending = '<section class="stat-section">' +
     statsHeading('transfers', 'Traslados · situación actual', 'Solo se muestran los pacientes que siguen ingresados. Los traslados denegados se cuentan aparte de los pendientes.', 'h2') +
     '<div class="stat-kpis">' +
@@ -2039,16 +2044,20 @@ function drawStatistics(historyOnly = false) {
   if (!statsComplete) {
     history = '<section class="stat-section"><h2>Actividad del periodo</h2><p class="muted">Los indicadores históricos se mostrarán al terminar de consultar el archivo, para evitar cifras incompletas.</p></section>';
   } else {
+    groups.set('history-discharge-all', statsArchive);
+    const totalsOpen = $('#history-totals')?.open;
+    const stayNote = x.staySample < x.discharged
+      ? x.staySample + ' de ' + x.discharged + (x.discharged === 1 ? ' alta con fechas válidas' : ' altas con fechas válidas') : '';
     history = '<section class="stat-section">' +
       statsHeading('history', 'Actividad del periodo', 'Se cuentan los ingresos y las altas que tuvieron lugar en el intervalo elegido. La estancia al alta se calcula en días naturales desde el ingreso. Un cambio de cama no cuenta como un nuevo ingreso.', 'h2') +
       '<div class="stat-section-head"><p>' +
-      (statsStart ? displayDate(statsStart) : 'Desde el primer registro') + ' — ' + displayDate(statsEnd) + '</p>' +
-      '<p>Archivo completo · ' + statsArchive.length + ' altas registradas en total</p></div>' +
-      '<div class="stat-kpis">' + statsMetric('history-admitted', 'Ingresos en el periodo', x.admitted) +
+      (statsStart ? displayDate(statsStart) : 'Desde el primer registro') + ' — ' + displayDate(statsEnd) + '</p></div>' +
+      '<div class="stat-kpis history-summary">' + statsMetric('history-admitted', 'Ingresos en el periodo', x.admitted) +
       statsMetric('history-discharged', 'Altas efectivas', x.discharged) +
-      statsMetric('history-stay', 'Estancia media al alta', daysLabel(x.meanStay), x.staySample + ' altas con fechas válidas') +
-      statsMetric('history-all', 'Ingresos totales del registro', x.totalAll, 'Todos los periodos') + '</div>' +
-      comparisonHtml(period, comparison) +
+      statsMetric('history-stay', 'Estancia media al alta', daysLabel(x.meanStay), stayNote) + '</div>' +
+      '<details id="history-totals"' + (totalsOpen ? ' open' : '') + '><summary>Registro acumulado</summary>' +
+        statsTable([['Ingresos totales', x.totalAll, 'history-all'], ['Altas totales', statsArchive.length, 'history-discharge-all']]) +
+      '</details>' + comparisonHtml(period, comparison, groups) +
       '<div class="stat-two">' + activityChartHtml(x) +
       '<div class="stat-panel"><h3>Ingresos por cargo</h3>' +
       statsTable([['Ictus',x.admittedIctus,'history-ictus'],['Neurología General',x.admittedGeneral,'history-general']]) + '<h3>Ingresos por ubicación</h3>' +

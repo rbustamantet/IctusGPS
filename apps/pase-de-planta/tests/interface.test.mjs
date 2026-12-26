@@ -297,6 +297,26 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.ok($('#stats-period-short').textContent.includes(model.date().slice(0,4)));
   assert.equal($('#stats-status').textContent,'');
   const censusBefore=$('#stats-content .stat-kpis').textContent;
+  assert.deepEqual([...$('.census-summary').children].map(el=>el.dataset.statGroup),['active','stay']);
+  assert.equal($('.census-summary small, .stat-pie-total, .stat-kpis.compact'),null);
+  const locations=$('#stats-panel-census .stat-table');
+  assert.equal(locations.previousElementSibling.textContent,'Ingresados por ubicación');
+  assert.deepEqual([...locations.children].map(r=>r.firstChild.textContent),model.zones.map(z=>z[1]));
+  assert.ok([...locations.children].some(r=>r.lastChild.textContent==='0'));
+  for(const key of ['ictus','general'])assert.ok($('#pie-cargo button[data-stat-group="'+key+'"]'));
+  for(const count of [0,1,7,8,50,100]){
+    const pie=dom.window.document.createElement('div');
+    pie.innerHTML=vm.runInContext(`statisticsPie(censusDistributions({
+      active:100, activeIctus:${count}, activeGeneral:100-${count}, activeZones:[]
+    })[0])`,ctx);
+    const first=pie.querySelector('li strong');
+    assert.equal(first.querySelector('small')?.textContent,count && count<8 ? count+' %' : undefined);
+    assert.equal(first.querySelector('button')?.textContent,count ? String(count) : undefined);
+    const inChart=[...pie.querySelectorAll('svg text')].some(n=>n.textContent===count+' %');
+    assert.equal(inChart,count>=8);
+  }
+  assert.match($('.planned-heading').textContent,/Previsión de alta · 0/);
+  assert.equal($('.planned-heading button'),null);
   const checkInfo=(section,keys)=>{
     const buttons=[...$('#stats-panel-'+section).querySelectorAll('button.stats-info')];
     assert.deepEqual(buttons.map(b=>b.getAttribute('aria-controls')),keys.map(k=>'stats-help-'+k));
@@ -348,7 +368,13 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   keyTab('history','Home','census');
   keyTab('census','End','history');
   checkInfo('history',['history','events']);
-  assert.ok($('#stats-panel-history .stat-section-head').textContent.includes('Archivo completo'));
+  assert.doesNotMatch($('#stats-panel-history .stat-section-head').textContent,/Archivo completo|altas registradas/);
+  assert.equal($('.history-summary').children.length,3);
+  assert.equal($('.history-summary small'),null);
+  assert.equal($('#history-totals').open,false);
+  assert.equal($('#history-totals summary').textContent,'Registro acumulado');
+  assert.equal($('#history-totals [data-stat-group="history-all"]').textContent,'28');
+  assert.equal($('#history-totals .stat-table > div:last-child strong').textContent,'0');
   assert.equal(dom.window.history.length,historyLength);
   assert.equal(reportSelections.length,chartReportCount);
   const selectPeriod=async value=>{
@@ -562,6 +588,12 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#stats-tab-census').click();
   const planned=$('[data-stat-list="forecast"] [data-stat-bed]');
   assert.equal(planned.dataset.statBed,row.dataset.statBed);
+  const forecastCount=$('.planned-heading [data-stat-group="forecast"]');
+  assert.equal(forecastCount.textContent,'1');
+  forecastCount.click();
+  assert.equal($('#stat-detail').children.length,1);
+  await returnFromCase(()=>$('#close').click());
+  assert.equal(dom.window.document.activeElement,forecastCount);
   planned.click();
   await returnFromCase(()=>dom.window.history.back());
   checkTab('census');assert.equal(dom.window.document.activeElement,planned);
@@ -607,7 +639,18 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#stats-tab-history').click();
   vm.runInContext(`archive.push({...s.cases.B4UI1,id:'old-period',admission:'${priorStart}',
     dischargedAt:'${priorStart}T12:00:00Z',transferEvents:[]});loadStatsArchive()`,ctx);
+  $('#history-totals summary').click();
+  assert.equal($('#history-totals [data-stat-group="history-all"]').textContent,'29');
+  assert.equal($('.history-summary .stat-kpi:nth-child(2) strong').textContent,'0');
+  const allDischarges=$('#history-totals [data-stat-group="history-discharge-all"]');
+  assert.equal(allDischarges.textContent,'1');
+  allDischarges.click();
+  assert.equal($('.detail-count').textContent,'1 episodio');
+  assert.ok($('#stat-detail').textContent.includes(model.displayDate(priorStart)));
+  await returnFromCase(()=>$('#close').click());
   $('#compare-toggle').click();await turn();
+  assert.equal($('#history-totals').open,true);
+  assert.equal($('#comparison-body table + .comparison-note'),null);
   const priorButton=$('[data-stat-group="previous-history-discharged"]');
   assert.equal(priorButton.textContent,'1');
   priorButton.click();
@@ -620,8 +663,13 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#compare-toggle').getAttribute('aria-expanded'),'true');
   $('#compare-toggle').click();await turn();
   vm.runInContext('archive.pop();loadStatsArchive()',ctx);
+  vm.runInContext(`archive.push({...s.cases.B4UI1,id:'no-admission',admission:null,
+    dischargedAt:date()+'T08:00:00Z',transferEvents:[]});loadStatsArchive()`,ctx);
+  assert.match($('.history-summary small').textContent,/0 de 1 alta con fechas válidas/);
+  vm.runInContext('archive.pop()',ctx);
   vm.runInContext(`archive.push(...Array.from({length:51},(_,i)=>({...s.cases.B4UI1,id:'old-'+i,admission:date(),
     dischargedAt:date()+'T08:00:00Z'})));loadStatsArchive()`,ctx);
+  assert.equal($('.history-summary small'),null);
   assert.equal($('#activity-chart-title').textContent,'Ingresos y altas por día');
   assert.equal($('.stat-chart tbody').children.length,7);
   const lastDay=$('.stat-chart tr:last-child [data-stat-group="history-discharge-day-'+model.date()+'"]');
