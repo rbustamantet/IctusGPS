@@ -128,3 +128,9 @@ La estrella se llama Mis pacientes y Seleccionar abre Seleccionar mis pacientes.
 La flecha vuelve al mapa de camas. Documento reúne Imprimir y Descargar PDF en Estadísticas. El navegador prepara el documento en segundo plano y habilita las dos acciones cuando el archivo de altas está completo y el intervalo es válido. Si el navegador no puede abrir el selector de archivos, se ofrece Descarga directa. Cancelar el guardado detiene la operación.
 
 Últimos 7 días, Mes actual y Todo el registro muestran las fechas como texto. Intervalo personalizado muestra Desde y Hasta, juntos en una fila. El filtro afecta a la actividad histórica y conserva el censo actual y los traslados en curso. El estado de sincronización y Actualizar comparten la fila del periodo cuando hay espacio y pasan debajo en pantallas estrechas.
+
+## Cabecera del mapa (0.3.10)
+
+La cabecera muestra Pase de Planta y Neurología · HRU de Málaga. Los cuatro contadores ocupan una fila junto a la fecha de actividad y el manual. Hasta 820 px se distribuyen en dos filas con fecha y manual en la columna derecha.
+
+El resumen utiliza el censo completo aunque se filtre el mapa. Ectópicos reúne los ingresos fuera de las camas propias, incluidos los de Urgencias. La ubicación y el cargo se contabilizan por separado y pueden coincidir en un mismo ingreso.

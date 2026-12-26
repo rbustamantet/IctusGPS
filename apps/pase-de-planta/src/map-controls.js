@@ -9,6 +9,34 @@ const plusIcon = icon('<path d="M12 4v16M4 12h16"/>');
 export const refreshIcon = icon('<path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3m-1 5a8 8 0 0 0 15 3"/>');
 const cargoOptions = [['all', 'Todos'], ['ictus', 'Ictus'], ['general', 'Neurología General']];
 
+const censusIcons = {
+  unit: icon('<rect x="2" y="3" width="20" height="15" rx="2.5"/><path d="M5 11h3l2-5 3.5 9 2-5H19M12 18v3m-4 0h8"/>'),
+  ward: icon('<path d="M2 5v15m20 0v-7a3 3 0 0 0-3-3h-8v6M2 16h20"/><circle cx="6.5" cy="10.5" r="2.4"/>'),
+  general: icon('<path d="M12 5a3 3 0 0 0-5.9-.7A4 4 0 0 0 4 11a4.5 4.5 0 0 0 1 7.5A3.6 3.6 0 0 0 12 18V5a3 3 0 0 1 5.9-.7A4 4 0 0 1 20 11a4.5 4.5 0 0 1-1 7.5A3.6 3.6 0 0 1 12 18M6 4.5Q6 7 8.5 7.5M18 4.5Q18 7 15.5 7.5M4 11l2 1m14-1-2 1M5 18.5Q5 15 8.5 15M19 18.5Q19 15 15.5 15M12 9q0 3-3 3m3-3q0 3 3 3"/>'),
+  ectopic: icon('<path d="M20 10c0 5.5-8 12-8 12S4 15.5 4 10a8 8 0 1 1 16 0ZM9 10h6m-3-3v6"/>'),
+};
+const bookIcon = icon('<path d="M12 6C9 4 5 4 2 4.8v14C5 18 9 18 12 20c3-2 7-2 10-1.2v-14C19 4 15 4 12 6Zm0 0v14"/>');
+export const calendarIcon = icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v5m10-5v5M3 10h18M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1"/>');
+
+export function mapOverview() {
+  const metric = (key, name) => `<div class="metric metric-${key}">
+    <span class="metric-icon">${censusIcons[key]}</span>
+    <strong id="count-${key}"></strong><small>${name}</small>
+  </div>`;
+  return `<div class="map-overview">
+    <section class="metrics" id="metrics" aria-label="Ingresados del servicio">
+      ${metric('unit', 'Unidad de Ictus')}
+      ${metric('ward', 'Ictus en planta')}
+      ${metric('general', 'Neurología General')}
+      ${metric('ectopic', 'Ectópicos')}
+    </section>
+    <div class="map-reference">
+      <div class="map-date" title="Fecha de actividad">${calendarIcon}<span class="sr-only">Fecha de actividad </span><time id="map-day"></time></div>
+      <button id="help" type="button">${bookIcon}Manual de uso</button>
+    </div>
+  </div>`;
+}
+
 function areaChoices(mobile) {
   const ectopic = ([, label]) => label.startsWith('Ectópicos · ');
   const choice = ([key, label]) => '<label><input type="checkbox" data-area="' + key + '">' +

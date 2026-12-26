@@ -44,6 +44,23 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('.registry-notice'),null);
   assert.ok(!$('#app').textContent.includes('No introducir datos identificativos'));
   assert.ok($('#map').textContent.includes('B4UI1'));
+  assert.equal($('.brand strong').textContent,'Pase de Planta');
+  assert.equal($('.brand small').textContent,'Neurología · HRU de Málaga');
+  assert.equal($('.map-page .page-head, .map-page .overline, .map-page .subtitle'),null);
+  assert.equal($('.map-page h1').textContent,'Mapa de camas');
+  assert.equal($('#map-day').dateTime,model.date());
+  assert.equal($('#map-day').textContent,model.displayDate(model.date()));
+  assert.equal($('.map-overview #help').textContent.trim(),'Manual de uso');
+  const metrics = selector=>[...$('#metrics').querySelectorAll(selector)];
+  assert.deepEqual(metrics('small').map(x=>x.textContent),['Unidad de Ictus','Ictus en planta','Neurología General','Ectópicos']);
+  assert.equal(new Set(metrics('svg[aria-hidden=true]').map(x=>x.innerHTML)).size,4);
+  const totals=()=>metrics('strong').map(x=>Number(x.textContent));
+  assert.deepEqual(totals(),[5,8,15,7]);
+  // An admission in Urgencias contributes to both the responsible service and the location.
+  vm.runInContext("s.extra.push('URG1');s.cases.URG1={...s.cases.B4UI1,bed:'URG1',id:'example-er',cargo:'general'};renderMap()",ctx);
+  assert.deepEqual(totals(),[5,8,16,8]);
+  vm.runInContext("delete s.cases.URG1;s.extra.pop();renderMap()",ctx);
+  assert.deepEqual(totals(),[5,8,15,7]);
   assert.ok($('.bed-notices .transfer-notice svg'));
   assert.equal($('.transfer-notice svg').innerHTML,$('#transferList svg').innerHTML);
   $('#transferList').click();
@@ -52,6 +69,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#area-caption').click();
   assert.equal($('#area-panel').hidden,false);
   $('[data-area="ui"]').click(); $('[data-area="urpa"]').click();
+  assert.deepEqual(totals(),[5,8,15,7]);
   assert.ok($('#map').textContent.includes('B4UI1'));assert.ok($('#map').textContent.includes('URPA3'));assert.ok(!$('#map').textContent.includes('B442.A'));
   $('#all-areas').click();assert.ok($('#map').textContent.includes('B442.A'));
   $('#area-caption').click();
