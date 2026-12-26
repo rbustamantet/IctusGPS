@@ -210,6 +210,26 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('.stats-head h1').textContent,'Estadísticas');
   assert.equal($('.stats-head .subtitle, .stats-head .overline, #stats-export-hint'),null);
   assert.equal($('#stats-back').getAttribute('aria-label'),'Volver al mapa de camas');
+  const checkTab=key=>{
+    const tabs=[...$('.stats-tabs').querySelectorAll('[role="tab"]')];
+    assert.equal(tabs.length,3);
+    for (const tab of tabs) {
+      const active=tab.id==='stats-tab-'+key;
+      assert.ok(tab.querySelector('svg[aria-hidden="true"]'));
+      assert.equal(tab.getAttribute('aria-selected'),String(active));
+      assert.equal(tab.tabIndex,active ? 0 : -1);
+      const panel=$('#'+tab.getAttribute('aria-controls'));
+      assert.equal(panel.getAttribute('aria-labelledby'),tab.id);
+      assert.equal(panel.hidden,!active);
+    }
+    assert.equal($('#stats-range').closest('[role="tabpanel"]').hidden,key!=='history');
+    assert.equal($('#stats-document').closest('[role="tabpanel"]'),null);
+    assert.equal($('#stats-refresh').closest('[role="tabpanel"]'),null);
+  };
+  checkTab('census');
+  assert.ok($('#stats-panel-census [data-indicator="occupancy"]'));
+  assert.ok($('#stats-panel-transfers [data-indicator="delays"]'));
+  assert.ok($('#stats-panel-history .stat-chart'));
   assert.equal($('#stats-period-name').textContent,'Últimos 7 días');
   assert.equal($('#stats-dates').hidden,true);
   assert.equal($('#stats-start').value,model.sevenDays()[0]);
@@ -230,6 +250,20 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   checkChart('location');
   assert.equal(reportSelections.length,chartReportCount);
   assert.equal($('#stats-content .stat-kpis').textContent,censusBefore);
+  const historyLength=dom.window.history.length;
+  const keyTab=(key,code,target)=>{
+    $('#stats-tab-'+key).dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:code,bubbles:true,cancelable:true}));
+    checkTab(target);
+    assert.equal(dom.window.document.activeElement,$('#stats-tab-'+target));
+  };
+  $('#stats-tab-transfers').click();checkTab('transfers');
+  keyTab('transfers','ArrowRight','history');
+  keyTab('history','ArrowRight','census');
+  keyTab('census','ArrowLeft','history');
+  keyTab('history','Home','census');
+  keyTab('census','End','history');
+  assert.equal(dom.window.history.length,historyLength);
+  assert.equal(reportSelections.length,chartReportCount);
   const selectPeriod=async value=>{
     $('#stats-range').value=value;
     $('#stats-range').dispatchEvent(new dom.window.Event('change'));
@@ -252,10 +286,16 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.match($('#stats-period-error').textContent,/intervalo válido/);
   assert.equal($('#stats-download').disabled,true);
   assert.equal($('#stats-print').disabled,true);
+  $('#stats-tab-census').click();checkTab('census');
+  assert.equal($('#stats-download').disabled,true);
+  assert.equal($('#stats-period-error').closest('[hidden]'),null);
+  $('#stats-tab-history').click();checkTab('history');
   end.value=model.sevenDays()[3]; end.dispatchEvent(new dom.window.Event('change')); await turn();
   assert.equal(reportSelections.at(-1).statistics.end,end.value);
   assert.equal($('#stats-period-error').textContent,'');
   $('#stats-refresh').click();await turn();
+  checkTab('history');
+  $('#stats-tab-census').click();checkTab('census');
   checkChart('location');
   $('.stat-pie-selector input[value="cargo"]').click();
   checkChart('cargo');
@@ -271,8 +311,12 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   docButton.click();$('.stats-head h1').click();assert.equal(docMenu.open,false);
   docButton.click();$('#stats-print').click();await turn();
   assert.equal(docMenu.open,false);assert.equal(outputs.at(-1)[0],'print');
+  $('#stats-tab-history').click();checkTab('history');
+  assert.equal($('#stats-range').value,'custom');
+  assert.equal($('#stats-end').value,model.sevenDays()[3]);
   await selectPeriod('seven');
   assert.equal($('#stats-dates').hidden,true);
+  $('#stats-tab-census').click();checkTab('census');
   assert.equal($('#stats-content').querySelectorAll('figure.stat-pie').length,2);
   assert.equal($('#stats-content').querySelectorAll('figure.stat-pie svg[role="img"]').length,2);
   assert.match($('[data-chart="cargo"]').textContent,/Neurología General/);
@@ -295,7 +339,11 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   await turn();await turn();
   assert.equal($('#stats-download').disabled,false);
   assert.equal($('.registry-notice'),null);assert.equal($('.privacy-banner'),null);
+  $('#stats-tab-transfers').click();checkTab('transfers');
   docButton.click();$('#stats-download').click();await turn();await turn();assert.equal(outputs.at(-1)[1],'statistics.pdf');
+  assert.ok(reportSelections.at(-1).statistics.complete);
+  assert.ok(reportSelections.at(-1).statistics.timeline.length);
+  assert.ok(reportSelections.at(-1).statistics.transferHistory.length);
   assert.equal(docMenu.open,false);
   assert.deepEqual(reportSelections.at(-1).indicators,{stayThresholds:[5,10,20],delayThreshold:4});
   const normalDownload=ctx.downloadPdfFile;
@@ -309,10 +357,15 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#stats-status button').click();await turn();
   assert.deepEqual(outputs.at(-1),['direct','statistics.pdf']);
   ctx.downloadPdfFile=normalDownload;
+  $('#stats-tab-census').click();
   $('#indicator-defaults').click();
   assert.ok($('[data-indicator="prolonged"]').textContent.includes('Más de 30 días'));
+  $('#stats-tab-history').click();
   const returned = new Promise(resolve => dom.window.addEventListener('popstate',resolve,{once:true}));
   $('#stats-back').click();await returned;assert.ok($('#map'));
+  $('#stats').click();await turn();checkTab('census');
+  const backAgain = new Promise(resolve => dom.window.addEventListener('popstate',resolve,{once:true}));
+  $('#stats-back').click();await backAgain;assert.ok($('#map'));
   $('#activity24').click();await turn();await turn();
   checkDocument('report');$('#report-document summary').click();
   $('#report-download').click();assert.equal($('#report-document').open,false);await turn();await turn();assert.equal(outputs.at(-1)[1],'activity.pdf');

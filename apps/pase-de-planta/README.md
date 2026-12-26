@@ -142,3 +142,9 @@ Estadísticas, los resúmenes individuales, colectivos y archivados, el pase bre
 ## Gráficos del censo en móvil (0.3.12)
 
 En pantallas de hasta 760 px se alterna entre Por cargo y Por ubicación sin recargar los datos. La selección se mantiene al cambiar el periodo o actualizar las estadísticas. En pantallas más anchas, en la impresión y en el PDF se muestran los dos gráficos.
+
+## Pestañas de Estadísticas (0.3.13)
+
+Al entrar se abre Censo actual. Traslados muestra el estado y las demoras actuales. Actividad histórica contiene el selector de fechas y los resultados del periodo. En pantallas estrechas los rótulos son Censo, Traslados y Actividad. Se puede cambiar de pestaña con las flechas, Inicio y Fin.
+
+Actualizar mantiene la pestaña activa. El periodo histórico se conserva al cambiar de pestaña. Documento incluye las tres secciones y los dos gráficos, independientemente de la pestaña visible.
