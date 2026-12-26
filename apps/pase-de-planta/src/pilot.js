@@ -281,10 +281,11 @@ function alertPanel(text) {
   return '<div class="alert">' + e(text) + '</div>';
 }
 function loginScreen(msg = '', creating = false) {
-  shell('<main class="welcome"><div class="intro"><div class="intro-heading"><img src="./resources/cama-512.png" alt=""><h1>Pase de Planta</h1></div><p class="intro-tagline">El mapa compartido para el pase de visita de Neurología.</p><div class="features"><span>Mapa de camas</span><span>Evolución y archivo</span><span>Informes A4</span></div></div><section class="login"><h2>' +
-    (creating ? 'Crear mi cuenta' : 'Acceso del equipo') + '</h2>' +
+  const title = creating ? 'Crear mi cuenta' : 'Acceso del equipo';
+  shell('<main class="welcome"><div class="intro"><div class="intro-heading"><img src="./resources/cama-512.png" alt=""><h1>Pase de Planta</h1></div><p class="intro-tagline">El mapa compartido para el pase de visita de Neurología.</p><div class="features"><span>Mapa de camas</span><span>Evolución y archivo</span><span>Informes A4</span></div></div><section class="login">' +
+    (configured ? infoHeading('access-help', title, 'Utiliza un correo autorizado por el responsable del equipo. No es necesario que sea de Gmail.', 'h2') : '<h2>' + title + '</h2>') +
     (!configured ? '<p class="alert">La conexión del registro compartido está pendiente. Ya puedes probar todas las funciones con los casos ficticios de la demostración local.</p>' :
-      '<p>Utiliza un correo autorizado por el responsable. No es necesario que sea Gmail.</p><form id="access-form">' +
+      '<form id="access-form">' +
       (creating ? '<label>Nombre profesional<input id="access-name" autocomplete="name" maxlength="120" required></label>' : '') +
       '<label>Correo electrónico<input id="access-email" type="email" autocomplete="username" maxlength="254" required></label><label>Contraseña<input id="access-password" type="password" autocomplete="' +
       (creating ? 'new-password' : 'current-password') + '" minlength="12" maxlength="128" required></label><button id="signin" class="primary wide" type="submit">' +
@@ -579,12 +580,12 @@ function renderMap() {
     const title = grouped ? z.toUpperCase() : label;
     return (
       '<section class="' + (grouped ? 'intermediate-unit' : 'zone') + '">' +
-      '<div class="zonehead"><div><' + heading + '>' + e(title) +
-      '</' + heading + '>' +
-      (description ? '<span>' + e(description) + '</span>' : '') +
-      '</div><span>' +
+      '<div class="zonehead">' +
+      (description ? infoTitle('zone-help-' + z, title, heading) : '<' + heading + '>' + e(title) + '</' + heading + '>') +
+      '<span>' +
       bs.filter(b => s.cases[b]).length + ' ocupadas / ' + bs.length +
-      '</span></div><div class="bedgrid">' +
+      '</span></div>' + (description ? infoPanel('zone-help-' + z, description) : '') +
+      '<div class="bedgrid">' +
       (bs.length ? bs.map(card).join('') :
         '<p class="muted">No hay camas con estos filtros.</p>') +
       '</div></section>'
@@ -664,7 +665,7 @@ function card(b) {
     '</article>'
   );
 }
-function modal(title, body, actions = '') {
+function modal(title, body, actions = '', explanation = '') {
   captureEvolutionDraft(); evolutionDraftContext=null;
   disposePdfResources();
   const d = $('#modal');
@@ -672,14 +673,18 @@ function modal(title, body, actions = '') {
   d.oncancel = event => {
     event.preventDefault();
     const menu = d.querySelector('.document-menu[open]');
-    if (!menu) return close();
+    if (!menu) {
+      if (!dismissInfo(d)) close();
+      return;
+    }
     menu.open = false;
     menu.querySelector('summary').focus();
   };
   $('#modal-content').innerHTML =
-    '<div class="modalhead"><h2>' +
-    e(title) +
-    '</h2><button id="close" aria-label="Cerrar">×</button></div><div class="modalbody">' +
+    '<div class="modalhead">' +
+    (explanation ? infoTitle('modal-help', title, 'h2') : '<h2>' + e(title) + '</h2>') +
+    '<button id="close" aria-label="Cerrar">×</button></div><div class="modalbody">' +
+    (explanation ? infoPanel('modal-help', explanation) : '') +
     body +
     '<p class="error" id="modal-error" role="alert"></p></div>' +
     (actions ? '<div class="modalfoot">' + actions + '</div>' : '');
@@ -998,10 +1003,12 @@ function transferDelayCompact(c) {
 function transferDelayPanel(c) {
   const delays = transferDelays(c);
   if (!delays.length) return '';
-  return '<div class="delay-panel"><h4>Demora del traslado</h4><div class="delay-items">' +
+  return '<div class="delay-panel">' +
+    infoHeading('delay-help', 'Demora del traslado', 'Los días naturales se cuentan desde la fecha de cada hito de la solicitud vigente.', 'h4') +
+    '<div class="delay-items">' +
     delays.map(d => '<div><small>Desde ' + e(d.label.toLowerCase()) + '</small><strong>' +
       d.days + (d.days === 1 ? ' día' : ' días') + '</strong><small>' + displayDate(d.date) + '</small></div>').join('') +
-    '</div><small class="muted">Días naturales desde los hitos de la solicitud vigente.</small></div>';
+    '</div></div>';
 }
 function latestTransferDate(c) {
   const events = c.transferEvents || [];
@@ -1050,8 +1057,9 @@ function transferForm(b) {
     '<label id="other-destination" ' + (destination.code === 'other' ? '' : 'hidden') +
     '>Especificar otro destino<input id="other-destination-input" maxlength="180" value="' +
     e(destination.other) + '" placeholder="Hospital, unidad o centro"></label></form>' +
-    '<h3 class="transfer-heading">Solicitud y gestión del traslado</h3>' +
-    '<p class="muted transfer-hint">Pendiente de gestión: aceptado por el destino. Pendiente de traslado: aceptado y gestionado. Cada hito se guarda con la fecha de hoy (' + displayDate(date()) + ').</p>' +
+    '<div class="transfer-heading">' + infoHeading('transfer-help', 'Solicitud y gestión del traslado',
+      '«Pendiente de gestión» indica que el destino ha aceptado el traslado. «Pendiente de traslado» indica que ya está aceptado y gestionado.') + '</div>' +
+    '<p class="muted transfer-hint">Cada hito se guarda con la fecha de hoy (' + displayDate(date()) + ').</p>' +
     '<div class="transfer-steps">' + actions + '</div>' + transferDelayPanel(c) +
     (active !== 'none' ? '<div class="transfer-secondary"><button id="save-destination">Guardar cambio de destino</button>' +
       (active === 'declined' && dates.declined
@@ -1094,10 +1102,11 @@ function evolve(b, c) {
     'Nueva evolución · ' + b,
     '<form id="eform"><label>Fecha<input type="date" name="date" value="' +
       date() +
-      '" required></label><p class="hint">La hora de registro se guarda automáticamente y se muestra en formato de 24 horas (HH:MM), con la hora de Madrid.</p><label>Evolución<textarea rows="8" name="text" maxlength="8000" required placeholder="Hallazgos, evolución y plan"></textarea></label>' +
+      '" required></label><label>Evolución<textarea rows="8" name="text" maxlength="8000" required placeholder="Hallazgos, evolución y plan"></textarea></label>' +
       vigilanceField(c) + planningFields(c) +
       '</form>',
-    '<button id="draft-discard">Descartar borrador</button><button class="primary" id="esave">Guardar evolución</button>'
+    '<button id="draft-discard">Descartar borrador</button><button class="primary" id="esave">Guardar evolución</button>',
+    'El borrador se conserva en esta pestaña durante la sesión. Al guardar la evolución, se publica en el registro con la hora de Madrid en formato de 24 horas (HH:MM).'
   );
   const scope=draftScope(),draft=evolutionDrafts.get(scope,c.id),form=$('#eform');
   const initial={date:date(),text:'',vigilance:c.vigilance===true,dischargeForecast:c.dischargeForecast===true,unitExit:c.unitExit===true,baseUpdatedAt:c.updatedAt || null};
@@ -1105,8 +1114,10 @@ function evolve(b, c) {
   if(draft){form.elements.date.value=draft.date;form.elements.text.value=draft.text;
     if(draft.baseUpdatedAt===(c.updatedAt || null)) for(const key of ['vigilance','dischargeForecast','unitExit']) if(form.elements[key]) form.elements[key].checked=draft[key]===true;
   }
-  const feedback=document.createElement('p');feedback.id='draft-status';feedback.className='hint';feedback.setAttribute('role','status');form.prepend(feedback);
-  feedback.textContent=draft ? 'Borrador recuperado. Revisa el texto y las marcas antes de guardar.' : 'El borrador se conserva en esta pestaña durante la sesión. Guardar evolución lo publica en el registro.';
+  if (draft) {
+    const feedback=document.createElement('p');feedback.id='draft-status';feedback.className='hint';feedback.setAttribute('role','status');form.prepend(feedback);
+    feedback.textContent='Borrador recuperado. Revisa el texto y las marcas antes de guardar.';
+  }
   const fields=()=>({date:form.elements.date.value,text:form.elements.text.value,vigilance:form.elements.vigilance.checked,...planningValues(form,c),baseUpdatedAt:c.updatedAt || null});
   const capture=()=>{
     if(!form.isConnected) return;
@@ -1146,12 +1157,11 @@ function move(b, c) {
       '<summary>＋ Crear una cama nueva</summary>' +
       '<form id="move-create-form"><label>Código de la nueva cama' +
       '<input id="move-new-code" required maxlength="24" autocomplete="off" placeholder="B333.B o UCRI1"></label>' +
-      '<p class="muted">Se añadirá al mapa y recibirá este paciente en una sola operación.</p>' +
-      '<button class="primary" type="submit">Crear cama y mover paciente</button></form></details>' +
-      '<p>Se conservarán su fecha de ingreso, historia y evoluciones. No se contabiliza un nuevo ingreso.</p>',
+      '<button class="primary" type="submit">Crear cama y mover paciente</button></form></details>',
     '<button id="moveCancel">Cancelar</button>' +
     '<button class="primary" id="moveYes"' + (available.length ? '' : ' disabled') +
-    '>Confirmar cambio de cama</button>'
+    '>Confirmar cambio de cama</button>',
+    'El cambio conserva la fecha de ingreso, la historia y las evoluciones del paciente. No se contabiliza un nuevo ingreso. Si creas una cama, se añade al mapa y se mueve al paciente en la misma operación.'
   );
   $('#moveCancel').onclick = close;
   $('#moveYes').onclick = () =>
@@ -1198,8 +1208,9 @@ function removeBed(b) {
 function addBed() {
   modal(
     'Añadir cama',
-    '<label>Código de cama<input id="newbed" placeholder="B333.B"></label><p>Se asignará automáticamente a su zona según el código. Para cuidados intermedios o recuperación, usa UCRI, UCA o URPA seguido del número de cama (por ejemplo, UCRI1).</p>',
-    '<button class="primary" id="confirm">Crear cama</button>'
+    '<label>Código de cama<input id="newbed" placeholder="B333.B o UCRI1"></label>',
+    '<button class="primary" id="confirm">Crear cama</button>',
+    'El código determina la ubicación de la cama. Para cuidados intermedios o recuperación, escribe UCRI, UCA o URPA seguido del número de cama, por ejemplo UCRI1.'
   );
   $('#confirm').onclick = () =>
     mutate({ action: 'addBed', bed: bedCode($('#newbed').value) });
@@ -1210,7 +1221,7 @@ function choose() {
   );
   modal(
     'Seleccionar mis pacientes',
-    '<p>Esta selección pertenece a tu cuenta y no modifica las de los demás.</p><div class="checkboxgrid">' +
+    '<div class="checkboxgrid">' +
       bs
         .map(
           b =>
@@ -1225,7 +1236,8 @@ function choose() {
         )
         .join('') +
       '</div>',
-    '<button class="primary" id="save">Guardar selección</button>'
+    '<button class="primary" id="save">Guardar selección</button>',
+    'La selección se guarda por cama y solo afecta a tu cuenta. Si un paciente cambia de cama, revisa tu selección.'
   );
   $('#save').onclick = async () => {
     const next = [
@@ -1521,8 +1533,7 @@ async function openArchive(next = false) {
     }
     modal(
       'Archivo de altas',
-      '<p>Fichas conservadas después del alta.</p>' +
-        (rows.length
+      (rows.length
           ? rows
               .map(
                 (r, i) =>
@@ -1539,7 +1550,8 @@ async function openArchive(next = false) {
               .join('')
           : '<p class="empty">No hay altas archivadas.</p>'),
       (!demo && cursor ? '<button id="next">Página siguiente</button>' : '') +
-        '<button id="back">Cerrar</button>'
+        '<button id="back">Cerrar</button>',
+      'Aquí se conservan las fichas después del alta. Puedes consultar el resumen o recuperar un ingreso si se registró el alta por error.'
     );
     $('#back').onclick = close;
     $('#next')?.addEventListener('click', () => openArchive(true));
@@ -1756,36 +1768,49 @@ function bindStatisticsReportActions() {
 }
 
 const statsInfoIcon = icon('<circle cx="12" cy="12" r="9.25"/><path d="M11 11h1v5m-1 0h2"/><circle cx="12" cy="7.5" r="1.15" fill="currentColor" stroke="none"/>');
-function statsHeading(key, title, explanation, level = 'h3') {
-  const id = 'stats-help-' + key;
-  return `<div class="stats-heading">
-    <div class="stats-title">
-      <${level}>${e(title)}</${level}>
-      <button type="button" class="stats-info" aria-expanded="false" aria-controls="${id}"
-        aria-label="Información sobre ${e(title)}" title="Información sobre ${e(title)}">${statsInfoIcon}</button>
-    </div>
-    <p class="stats-explanation" id="${id}" hidden>${e(explanation)}</p>
-  </div>`;
+function infoTitle(id, title, level) {
+  const label = 'Información sobre ' + e(title);
+  return `<div class="stats-title"><${level}>${e(title)}</${level}><button type="button" class="stats-info"
+    aria-expanded="false" aria-controls="${id}" aria-label="${label}" title="${label}">${statsInfoIcon}</button></div>`;
 }
-function bindStatisticsInfo() {
-  const content = $('#stats-content');
-  const setOpen = (button, open) => {
-    document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-  };
-  content.addEventListener('click', event => {
-    const button = event.target.closest('.stats-info');
-    if (button) setOpen(button, button.getAttribute('aria-expanded') !== 'true');
-  });
-  content.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    const button = event.target.closest('.stats-info[aria-expanded="true"]');
-    if (button) {
-      event.preventDefault();
-      setOpen(button, false);
-    }
-  });
+function infoPanel(id, explanation) {
+  return `<p class="stats-explanation" id="${id}" hidden>${e(explanation)}</p>`;
 }
+function infoHeading(id, title, explanation, level = 'h3') {
+  return '<div class="stats-heading">' + infoTitle(id, title, level) + infoPanel(id, explanation) + '</div>';
+}
+function statsHeading(key, title, explanation, level) {
+  return infoHeading('stats-help-' + key, title, explanation, level);
+}
+function setInfoOpen(button, open) {
+  const panel = document.getElementById(button.getAttribute('aria-controls'));
+  panel.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open && panel.id === 'modal-help') panel.parentElement.scrollTop = 0;
+}
+function dismissInfo(dialog) {
+  const button = dialog.querySelector('.stats-info[aria-expanded="true"]');
+  if (!button) return false;
+  setInfoOpen(button, false);
+  button.focus({preventScroll:true});
+  return true;
+}
+// The app root survives map refreshes and dialog replacements. Bind once.
+$('#app').addEventListener('click', event => {
+  const button = event.target.closest('.stats-info');
+  if (button) setInfoOpen(button, button.getAttribute('aria-expanded') !== 'true');
+});
+$('#app').addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.defaultPrevented || $('.secondary-menu[open]')) return;
+  const button = event.target.closest('.stats-info[aria-expanded="true"]');
+  if (button) {
+    event.preventDefault();
+    setInfoOpen(button, false);
+  } else {
+    const dialog = event.target.closest('dialog[open]');
+    if (dialog && dismissInfo(dialog)) event.preventDefault();
+  }
+});
 function statisticsPies(charts) {
   const labels = { cargo: 'Por cargo', location: 'Por ubicación' };
   return '<div class="stat-two stat-pies">' +
@@ -2179,7 +2204,6 @@ function showStats() {
   updateRange();
   shell('<main class="dashboard statistics-page">' + statisticsPageHtml() + '</main>');
   bindStatisticsTabs(previousTab);
-  bindStatisticsInfo();
   $('#stats-content').addEventListener('click', event => {
     const button = event.target.closest('[data-stat-group]');
     if (button) openStatisticsGroup(button);
@@ -2250,11 +2274,12 @@ function showActivity() {
       }).join('') : '<p class="muted">Sin novedades.</p>') + '</section>';
   }).join('');
   modal('Novedades · últimas 24 horas',
-    reportStatusPanel() + '<p class="activity-caption">Operaciones registradas en el servicio durante las últimas 24 horas, independientemente de los filtros del mapa.</p>' +
+    reportStatusPanel() +
     (startedRecently ? '<p class="activity-notice">El registro de novedades comienza con esta versión. No se reconstruyen operaciones anteriores.</p>' : '') +
     (truncated ? '<p class="activity-notice">Se ha alcanzado el límite de conservación de novedades. Se muestran las más recientes.</p>' : '') +
     '<div class="activity-total"><strong>' + rows.length + '</strong><span>registros de actividad</span></div>' + groups,
-    '<button id="activity-close">Cerrar</button>' + documentMenu());
+    '<button id="activity-close">Cerrar</button>' + documentMenu(),
+    'Se muestran las operaciones registradas en todo el servicio durante las últimas 24 horas, independientemente de los filtros del mapa.');
   bindReportActions({ kind: 'activity' });
   $('#activity-close').onclick = close;
   $('#modal').querySelectorAll('[data-activity-case]').forEach(button => {
@@ -2300,7 +2325,7 @@ async function showTeam() {
     const { members } = (await registryApi.get('/api/team')).data;
     modal(
       'Equipo del servicio',
-      '<p>Autoriza únicamente los correos de los profesionales autorizados. Después, cada profesional crea y confirma su cuenta con ese correo. Esta acción no envía mensajes.</p><label>Correo profesional<input id="email" type="email" placeholder="Correo del compañero"></label><button class="primary" id="invite">Autorizar correo</button><p id="invite-feedback"></p><h3>Miembros autorizados</h3>' +
+      '<p>Autoriza solo a profesionales del equipo. Esta acción no envía mensajes.</p><label>Correo profesional<input id="email" type="email" placeholder="Correo del compañero"></label><button class="primary" id="invite">Autorizar correo</button><p id="invite-feedback"></p><h3>Miembros autorizados</h3>' +
         members
           .map(
             m =>
@@ -2316,7 +2341,8 @@ async function showTeam() {
                 : '') +
               '</div>'
           )
-          .join('')
+          .join(''),
+      '', 'Cada profesional debe crear y confirmar su cuenta con el mismo correo que hayas autorizado.'
     );
     $('#invite').onclick = async () => {
       const el = $('#email');

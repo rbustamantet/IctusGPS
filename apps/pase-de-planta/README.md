@@ -198,3 +198,9 @@ En Estadísticas → Documento → Estadísticas, la impresión y la descarga ut
 Con fechas definidas, el PDF compara el intervalo seleccionado con el anterior de igual duración, incluso con el panel de comparación cerrado. Si está abierto usa la referencia elegida. Todo el registro omite la comparación. Los periodos largos agrupan días o meses contiguos para conservar las dos series completas. La dotación, el censo y las demoras se calculan a la hora de generación en Madrid, con los umbrales de la pantalla.
 
 Las fuentes Inter y Manrope se cargan localmente solo para este informe. Las versiones reducidas a caracteres latinos, signos de puntuación y el signo menos están junto a sus licencias SIL OFL en `public/resources/estadisticas/`.
+
+## Ayuda contextual (0.3.26)
+
+Los iconos de información de Estadísticas también se usan en el acceso, las unidades intermedias, la selección de pacientes, la creación y el cambio de cama, las evoluciones, los traslados y sus demoras, Últimas 24 horas, Archivo y Equipo. La ayuda se despliega junto al título, sin enviar formularios. Se cierra con otra pulsación o con Escape. Dentro de una ventana, Escape cierra primero la ayuda abierta.
+
+Permanecen visibles los avisos de confidencialidad, errores, datos incompletos, borradores recuperados, alcance del resumen, fecha de los hitos, registro del alta por separado, permisos y confirmaciones de operaciones sobre el registro.
