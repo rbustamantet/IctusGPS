@@ -1343,6 +1343,7 @@ pre {
 .stat-kpi small { color:#657d90; font-size:11px; }
 .stat-two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:13px; align-items:start; }
 .stat-pies { margin:0 0 13px; align-items:stretch; }
+.stat-pie-selector { display:none; }
 .stat-pie { margin:0; }
 .stat-pie h3 { margin-bottom:5px; }
 .stat-pie-total { margin:0; color:var(--muted); font-size:14px; }
@@ -1379,6 +1380,29 @@ pre {
 @media(max-width:760px) {
   .stat-two { grid-template-columns:1fr; }
   .stat-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media screen and (max-width:760px) {
+  .stat-pies {
+    background:white; border:1px solid var(--line); border-radius:12px;
+    padding:12px; gap:12px; grid-template-columns:minmax(0,1fr);
+  }
+  .stat-pie-selector {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
+    padding:4px; background:#edf4fc; border-radius:12px;
+  }
+  .stat-pie-selector label { position:relative; margin:0; }
+  .stat-pie-selector input {
+    position:absolute; inset:0; height:100%; margin:0; opacity:0; cursor:pointer;
+  }
+  .stat-pie-selector span {
+    display:grid; place-items:center; min-height:44px; height:100%; text-align:center;
+    color:var(--navy); border-radius:9px;
+  }
+  .stat-pie-selector input:checked + span { background:var(--navy); color:white; }
+  .stat-pie-selector input:focus-visible + span { outline:3px solid #72bdeb; outline-offset:1px; }
+  .stat-pies .stat-pie { border:0; padding:0; }
+  .stat-pie:not(.selected), .stat-pie h3 { display:none; }
+  .stat-pie-total { text-align:center; }
 }
 @media(max-width:420px) {
   .stat-panel { padding:12px; }

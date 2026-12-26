@@ -138,3 +138,7 @@ El resumen utiliza el censo completo aunque se filtre el mapa. Ectópicos reúne
 ## Menú Documento (0.3.11)
 
 Estadísticas, los resúmenes individuales, colectivos y archivados, el pase breve, Últimas 24 horas y el manual comparten el menú Documento. Una impresora identifica Imprimir y una flecha hacia abajo identifica Descargar PDF. En el pie de las ventanas, el menú se abre hacia arriba.
+
+## Gráficos del censo en móvil (0.3.12)
+
+En pantallas de hasta 760 px se alterna entre Por cargo y Por ubicación sin recargar los datos. La selección se mantiene al cambiar el periodo o actualizar las estadísticas. En pantallas más anchas, en la impresión y en el PDF se muestran los dos gráficos.

@@ -216,6 +216,20 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.ok($('#stats-period-short').textContent.includes(model.date().slice(0,4)));
   assert.equal($('#stats-status').textContent,'');
   const censusBefore=$('#stats-content .stat-kpis').textContent;
+  const checkChart=key=>{
+    const choice=$('.stat-pie-selector input:checked');
+    assert.equal(choice.value,key);
+    const selected=$('.stat-pies .stat-pie.selected');
+    assert.equal(selected.dataset.chart,key);
+    assert.equal(choice.getAttribute('aria-controls'),selected.id);
+    assert.equal($('.stat-pies').querySelectorAll('.selected').length,1);
+  };
+  checkChart('cargo');
+  const chartReportCount=reportSelections.length;
+  $('.stat-pie-selector input[value="location"]').click();
+  checkChart('location');
+  assert.equal(reportSelections.length,chartReportCount);
+  assert.equal($('#stats-content .stat-kpis').textContent,censusBefore);
   const selectPeriod=async value=>{
     $('#stats-range').value=value;
     $('#stats-range').dispatchEvent(new dom.window.Event('change'));
@@ -242,6 +256,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal(reportSelections.at(-1).statistics.end,end.value);
   assert.equal($('#stats-period-error').textContent,'');
   $('#stats-refresh').click();await turn();
+  checkChart('location');
+  $('.stat-pie-selector input[value="cargo"]').click();
+  checkChart('cargo');
   assert.equal($('#stats-end').value,model.sevenDays()[3]);
   checkDocument('stats');
   const docMenu=$('#stats-document'),docButton=$('#stats-document summary');

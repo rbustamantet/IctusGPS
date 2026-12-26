@@ -86,6 +86,7 @@ let s = base(),
   statsPage = false,
   statsLoadId = 0,
   statsRange = 'seven',
+  statsChart = 'cargo',
   statsStart = sevenDays()[0],
   statsEnd = date(),
   statsArchive = [],
@@ -1574,9 +1575,20 @@ function bindStatisticsReportActions() {
   });
 }
 
+function statisticsPies(charts) {
+  const labels = { cargo: 'Por cargo', location: 'Por ubicación' };
+  return '<div class="stat-two stat-pies">' +
+    '<div class="stat-pie-selector" role="radiogroup" aria-label="Distribución de los ingresados">' +
+    charts.map(({key}) => '<label><input type="radio" name="census-chart" value="' + key +
+      '" aria-controls="pie-' + key + '"' + (statsChart === key ? ' checked' : '') + '>' +
+      '<span>' + labels[key] + '</span></label>').join('') +
+    '</div>' + charts.map(statisticsPie).join('') + '</div>';
+}
 function statisticsPie(chart) {
-  return '<figure class="stat-panel stat-pie" data-chart="' + chart.key + '"><h3>' + e(chart.title) + '</h3>' +
-    '<p class="stat-pie-total">' + chart.total + ' pacientes ingresados</p><div class="stat-pie-visual">' + pieChartSvg(chart) + '</div>' +
+  return '<figure class="stat-panel stat-pie' + (statsChart === chart.key ? ' selected' : '') +
+    '" id="pie-' + chart.key + '" data-chart="' + chart.key + '"><h3>' + e(chart.title) + '</h3>' +
+    '<p class="stat-pie-total">' + chart.total + (chart.total === 1 ? ' paciente ingresado' : ' pacientes ingresados') +
+    '</p><div class="stat-pie-visual">' + pieChartSvg(chart) + '</div>' +
     '<figcaption><ul class="stat-pie-legend">' + chart.slices.map(slice =>
       '<li><span class="stat-pie-swatch" style="background:' + slice.color + '" aria-hidden="true"></span>' +
       '<span>' + e(slice.label) + '</span><strong>' + slice.count + ' <small>' + e(chartPercent(slice.count, chart.total)) + '</small></strong></li>'
@@ -1627,7 +1639,7 @@ function drawStatistics() {
       '<p class="stat-note">' + e(tables.serviceOccupancy.note) + '</p><h4>Ocupación física de las áreas propias</h4><div class="stat-kpis">' +
       indicators.occupancy.map(r=>statsMetric(r.label,indicatorPercent(r.percent),r.occupied+' ocupadas / '+r.capacity+' camas · '+r.free+(r.free===1 ? ' libre' : ' libres'))).join('') +
       '</div><p class="stat-note">' + e(tables.occupancy.note) + '</p></div>' +
-    '<div class="stat-two stat-pies">' + censusDistributions(x).map(statisticsPie).join('') + '</div>' +
+    statisticsPies(censusDistributions(x)) +
     '<div class="stat-panel stat-operational" data-indicator="prolonged"><h3>' + tables.prolonged.title + '</h3><div class="stat-kpis">' +
       indicators.prolonged.map(r=>statsMetric('Más de '+r.threshold+' días',indicators.active && !indicators.validStays ? '—' : r.count,indicatorPercent(r.percent)+' de ingresos con fecha válida')).join('') +
       '</div><p class="stat-note">' + e(tables.prolonged.note) + '</p>' + indicatorCriteriaHtml() + '</div>' +
@@ -1668,6 +1680,12 @@ function drawStatistics() {
       '<p class="stat-note">Estancias calculadas en días naturales transcurridos entre ingreso y alta (o hoy para el censo actual). Los cambios de cama no son ingresos nuevos.</p></section>';
   }
   $('#stats-content').innerHTML = current + pending + history;
+  $('.stat-pie-selector').onchange = event => {
+    statsChart = event.target.value;
+    $('.stat-pies').querySelectorAll('[data-chart]').forEach(figure => {
+      figure.classList.toggle('selected', figure.dataset.chart === statsChart);
+    });
+  };
   bindIndicatorSettings();
   $('#stats-content').querySelectorAll('[data-stat-bed]').forEach(button => {
     button.onclick = () => { const bed = button.dataset.statBed; draw(); openCase(bed); };
