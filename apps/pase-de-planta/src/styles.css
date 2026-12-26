@@ -1401,12 +1401,15 @@ pre {
 .summary-controls { display:flex; flex-wrap:wrap; gap:0 20px; }
 .summary-scope-notice { margin:0 0 15px; padding:11px 13px; border-left:3px solid #2266a9; border-radius:4px; background:#edf4fc; color:#204866; font-size:13px; }
 .task-panel { border:1px solid #d5e0e9; border-radius:10px; padding:12px; margin:15px 0; }
-.task-panel summary { cursor:pointer; font-weight:650; color:#1b5082; font-size:14px; }
-.task-row { display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid #e3ebf2; }
-.task-row label { display:flex; flex:1; gap:9px; align-items:flex-start; margin:0; font-size:14px; font-weight:400; }
-.task-row input { width:18px; height:18px; flex:none; margin:2px 0 0; }
+.task-panel summary { cursor:pointer; font-weight:650; color:#1b5082; font-size:1rem; }
+.task-panel .task-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.5rem; padding:.625rem 0; border-bottom:1px solid #e3ebf2; white-space:normal; }
+.task-row label { display:grid; grid-template-columns:1.125rem minmax(0,1fr); gap:.5rem; align-items:start; min-width:0; margin:0; font-size:1rem; line-height:1.5; font-weight:400; }
+.task-row input[type="checkbox"] { width:1.125rem; height:1.125rem; padding:0; margin:.1875rem 0 0; accent-color:#154980; }
+.task-row label span { min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; }
 .task-row.done span { color:#718397; text-decoration:line-through; }
-.task-remove { flex:none; font-size:11px; padding:5px 7px; }
+.task-remove { min-height:2.25rem; font-size:.875rem; line-height:1.25; padding:.375rem .5rem; }
+.completed-tasks { margin-top:1rem; padding-top:.75rem; border-top:1px solid #d5e0e9; }
+.completed-tasks > summary { color:#526e83; font-size:.875rem; }
 .task-add-form { display:grid; gap:5px; margin-top:12px; }
 .task-add-form label { margin:0; font-size:12px; }
 .task-add-form > div { display:flex; gap:7px; }

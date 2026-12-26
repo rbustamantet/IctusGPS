@@ -849,22 +849,42 @@ function openCase(b) {
   });
 }
 function taskPanel(c) {
-  const tasks=caseTasks(c), open=tasks.filter(t=>!t.done).length;
-  return '<details id="task-panel" class="task-panel"><summary>Pendientes con casillas · '+open+' sin resolver</summary><div class="task-list">'+
-    (tasks.length ? tasks.map(t=>'<div class="task-row'+(t.done?' done':'')+'"><label><input type="checkbox" data-task="'+e(t.id)+'" '+(t.done?'checked':'')+'><span>'+e(t.text)+'</span></label>'+
-      '<button type="button" class="task-remove" data-remove-task="'+e(t.id)+'" aria-label="Quitar pendiente">Quitar</button></div>').join('') : '<p class="muted">Sin pendientes con casillas.</p>')+
-    '</div><form id="task-add-form" class="task-add-form"><label for="task-text">Añadir pendiente</label><div><input id="task-text" maxlength="300" required placeholder="Prueba, valoración o gestión"><button type="submit">Añadir</button></div></form></details>';
+  const tasks = caseTasks(c);
+  const open = tasks.filter(task => !task.done);
+  const completed = tasks.filter(task => task.done);
+  const row = task => '<div class="task-row' + (task.done ? ' done' : '') + '"><label>' +
+    '<input type="checkbox" data-task="' + e(task.id) + '" ' + (task.done ? 'checked' : '') + '>' +
+    '<span>' + e(task.text) + '</span></label>' +
+    '<button type="button" class="task-remove" data-remove-task="' + e(task.id) +
+    '" aria-label="Quitar pendiente">Quitar</button></div>';
+  return '<details id="task-panel" class="task-panel"><summary>Pendientes · ' + open.length + '</summary>' +
+    '<div id="task-open-list" class="task-list">' +
+    (open.length ? open.map(row).join('') : '<p class="muted">Sin pendientes.</p>') + '</div>' +
+    '<form id="task-add-form" class="task-add-form"><label for="task-text">Añadir pendiente</label>' +
+    '<div><input id="task-text" maxlength="300" required placeholder="Prueba, valoración o gestión">' +
+    '<button type="submit">Añadir</button></div></form>' +
+    '<details id="completed-tasks" class="completed-tasks"><summary>Completadas · ' + completed.length + '</summary>' +
+    '<div class="task-list">' + (completed.length ? completed.map(row).join('') :
+      '<p class="muted">No hay tareas completadas.</p>') + '</div></details></details>';
 }
 function bindTasks(b,c) {
-  const reopen=()=>{openCase(b);$('#task-panel').open=true;};
-  $('#task-add-form').onsubmit=event=>{event.preventDefault();if($('#task-add-form').reportValidity()) mutate({action:'task',taskAction:'add',bed:b,caseId:c.id,text:$('#task-text').value},reopen);};
+  const reopen = (completedOpen = $('#completed-tasks').open) => {
+    const scrollTop = $('.modalbody').scrollTop;
+    return () => {
+      openCase(b);
+      $('#task-panel').open = true;
+      $('#completed-tasks').open = completedOpen;
+      $('.modalbody').scrollTop = scrollTop;
+    };
+  };
+  $('#task-add-form').onsubmit=event=>{event.preventDefault();if($('#task-add-form').reportValidity()) mutate({action:'task',taskAction:'add',bed:b,caseId:c.id,text:$('#task-text').value},reopen());};
   $('#modal').querySelectorAll('[data-task]').forEach(input=>{input.onchange=async()=>{
     const original=caseTasks(c).find(t=>t.id===input.dataset.task);input.disabled=true;
-    const ok=await mutate({action:'task',taskAction:'toggle',taskId:input.dataset.task,done:input.checked,bed:b,caseId:c.id},reopen);
+    const ok=await mutate({action:'task',taskAction:'toggle',taskId:input.dataset.task,done:input.checked,bed:b,caseId:c.id},reopen(input.checked ? false : $('#completed-tasks').open));
     if(input.isConnected) {input.disabled=false;if(!ok) input.checked=original.done;}
   };});
   $('#modal').querySelectorAll('[data-remove-task]').forEach(button=>{button.onclick=()=>{
-    if(confirm('¿Quitar este pendiente de la lista?')) mutate({action:'task',taskAction:'remove',taskId:button.dataset.removeTask,bed:b,caseId:c.id},reopen);
+    if(confirm('¿Quitar este pendiente de la lista?')) mutate({action:'task',taskAction:'remove',taskId:button.dataset.removeTask,bed:b,caseId:c.id},reopen());
   };});
 }
 const copyResetTimers = new WeakMap();

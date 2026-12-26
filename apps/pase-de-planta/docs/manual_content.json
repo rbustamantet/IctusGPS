@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.3.2 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.3.3 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -157,7 +157,7 @@
       ],
       [
         "Pendientes en la lista de casillas",
-        "Después de guardar la ficha, despliega Pendientes con casillas para añadir pruebas, decisiones y tareas concretas. Marca cada tarea cuando se resuelva. Las Observaciones son un campo adicional que no aparece en los resúmenes copiados; también debe estar anonimizado."
+        "Después de guardar la ficha, despliega Pendientes para añadir pruebas, decisiones y tareas concretas. Marca cada tarea cuando se resuelva. Las Observaciones son un campo adicional que no aparece en los resúmenes copiados; también debe estar anonimizado."
       ],
       [
         "Editar una ficha existente",
@@ -191,12 +191,12 @@
         "Revisa texto, fecha y marcas antes de guardar. Si el caso cambió desde que se escribió el borrador, se conservan las marcas actuales del registro y debes revisarlas. El navegador puede advertir al intentar abandonar una página con borradores."
       ],
       [
-        "Pendientes con casillas",
-        "Dentro de la ficha, despliega Pendientes con casillas. Añadir guarda una tarea. Marca su casilla para resolverla y desmárcala para reabrirla. Quitar pide confirmación. Los cambios se comparten con el equipo y figuran en Novedades 24 h."
+        "Pendientes",
+        "Dentro de la ficha, despliega Pendientes. Añadir guarda una tarea. Al marcar su casilla, desaparece de la lista principal. Despliega Completadas para revisarla y desmárcala para devolverla a los pendientes. Quitar pide confirmación. Los cambios se comparten con el equipo y figuran en Novedades 24 h."
       ],
       [
         "Texto de pendientes existente",
-        "El texto anterior pasa a tareas sin perder contenido ni reabrir las completadas. Las coincidencias exactas no se duplican. Las resueltas siguen en la ficha; resumen completo, Pase breve, copia, impresión y PDF incluyen las abiertas."
+        "El texto anterior pasa a tareas sin perder contenido ni reabrir las completadas. Las coincidencias exactas no se duplican. Las resueltas se consultan en Completadas; resumen completo, Pase breve, copia, impresión y PDF incluyen las abiertas."
       ],
       [
         "Copiar y planificar",
@@ -579,7 +579,7 @@
         ],
         [
           "Actualizar la situación",
-          "Editar ficha para la síntesis; Pendientes con casillas para las tareas; + Evolución para una nota fechada."
+          "Editar ficha para la síntesis; Pendientes para las tareas; + Evolución para una nota fechada."
         ],
         [
           "Marcar vigilancia o salida",
