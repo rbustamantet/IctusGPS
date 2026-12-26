@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.3.5 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.3.6 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -109,12 +109,16 @@
     "intro": "Personaliza el pase sin cambiar la ubicación, la ficha ni la selección de otros profesionales.",
     "sections": [
       [
+        "Iconos de la botonera",
+        "Los botones muestran solo iconos, con el nombre al pasar el cursor: Todos (cuadrícula), Mis camas (estrella), Elegir (lista), Limpiar (goma), 24 h (reloj), Estadísticas (barras), Demo (reproducción) y Opciones (tres puntos) o Archivo (caja), según el perfil."
+      ],
+      [
         "Todos y Mis camas",
         "Todos permite recorrer el mapa general. Mis camas limita el mapa a la selección de tu cuenta. Si una cama esperada no aparece, comprueba primero el modo y los filtros activos."
       ],
       [
         "Elegir camas",
-        "Pulsa Elegir camas, marca los códigos y guarda. La aplicación pasa a Mis camas. La selección pertenece a tu cuenta. Volver a Todos la conserva; Borrar selección la vacía y vuelve al mapa general. Este botón permanece en la primera fila y está desactivado si no hay selección."
+        "Pulsa el icono Elegir (lista con marcas), marca los códigos y guarda. La aplicación pasa a Mis camas. La selección pertenece a tu cuenta. Volver a Todos la conserva; Limpiar (goma de borrar) la vacía y vuelve al mapa general. Este botón permanece en la primera fila y está desactivado si no hay selección."
       ],
       [
         "Ubicación y cargo",
@@ -344,7 +348,7 @@
       ],
       [
         "Consultar el archivo",
-        "En el mapa, pulsa Archivo. Para administradores y propietario, está dentro de Más opciones. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
+        "En el mapa, pulsa Archivo. Para administradores y propietario, está dentro de Opciones. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
       ],
       [
         "Recuperar un alta accidental",
@@ -504,15 +508,15 @@
     "sections": [
       [
         "Invitar a un profesional",
-        "Desde Más opciones > Equipo, el administrador escribe el correo del profesional y pulsa Autorizar correo. Esta acción añade el correo a la lista de acceso, sin enviar mensajes. Comparte después la dirección de Pase de Planta. El destinatario crea y confirma su propia cuenta con el correo autorizado. Retirar acceso impide nuevas consultas y cambios con esa cuenta."
+        "Desde Opciones > Equipo, el administrador escribe el correo del profesional y pulsa Autorizar correo. Esta acción añade el correo a la lista de acceso, sin enviar mensajes. Comparte después la dirección de Pase de Planta. El destinatario crea y confirma su propia cuenta con el correo autorizado. Retirar acceso impide nuevas consultas y cambios con esa cuenta."
       ],
       [
         "Revisar miembros y retirar acceso",
-        "En Más opciones > Equipo se listan los miembros autorizados y su rol. Para los perfiles staff aparece Retirar acceso, con confirmación. Revisa que se trata de la persona correcta. No uses cuentas compartidas para evitar la gestión individual de accesos."
+        "En Opciones > Equipo se listan los miembros autorizados y su rol. Para los perfiles staff aparece Retirar acceso, con confirmación. Revisa que se trata de la persona correcta. No uses cuentas compartidas para evitar la gestión individual de accesos."
       ],
       [
         "Administrar registro",
-        "Este control está en Más opciones > Administrar registro y solo aparece para el propietario. Borrar todos los datos de ingresos elimina casos activos, altas archivadas y estadísticas asociadas, conservando todas las camas. Restablecer mapa completo elimina además las camas adicionales y mantiene las fijas del servicio."
+        "Este control está en Opciones > Administrar registro y solo aparece para el propietario. Borrar todos los datos de ingresos elimina casos activos, altas archivadas y estadísticas asociadas, conservando todas las camas. Restablecer mapa completo elimina además las camas adicionales y mantiene las fijas del servicio."
       ],
       [
         "Confirmación escrita",
@@ -535,7 +539,7 @@
     "sections": [
       [
         "Entrenar con la demostración",
-        "Desde el acceso pulsa Ver demostración ficticia o usa Demostración desde el mapa. Los ejemplos y los cambios permanecen en la sesión local de la pestaña y no llegan al registro compartido. Puedes practicar fichas, movimientos, avisos y altas sin alterar el censo del equipo."
+        "Desde el acceso pulsa Ver demostración ficticia o usa el icono Demo desde el mapa. Los ejemplos y los cambios permanecen en la sesión local de la pestaña y no llegan al registro compartido. Puedes practicar fichas, movimientos, avisos y altas sin alterar el censo del equipo."
       ],
       [
         "Persistencia local",

@@ -247,12 +247,32 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     $('#demo').click(); await turn();
     assert.equal($('#secondary-menu'), null);
     assert.ok($('.nav-actions > #archive'));
-    assert.deepEqual([...$('.nav-selection').querySelectorAll('button')].map(b => b.textContent),
-      ['Todos', 'Mis camas', 'Elegir camas', 'Borrar selección']);
+    assert.deepEqual([...$('.nav-selection').querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
+      ['Todos', 'Mis camas', 'Elegir', 'Limpiar']);
+    const checkIconControls = () => {
+      for (const control of dom.window.document.querySelectorAll('.nav-row > button, .secondary-menu > summary')) {
+        assert.ok(control.title);
+        assert.ok(control.getAttribute('aria-label').startsWith(control.title));
+        assert.equal(control.querySelector('svg').getAttribute('aria-hidden'), 'true');
+        assert.equal(control.querySelector('svg').getAttribute('focusable'), 'false');
+        const label = control.cloneNode(true);
+        label.querySelector('.activity-count')?.remove();
+        assert.equal(label.textContent.trim(), '');
+      }
+    };
+    checkIconControls();
+    assert.equal($('[data-mode="all"]').getAttribute('aria-pressed'), 'true');
+    $('[data-mode="mine"]').click();
+    assert.equal($('[data-mode="all"]').getAttribute('aria-pressed'), 'false');
+    assert.equal($('[data-mode="mine"]').getAttribute('aria-pressed'), 'true');
+    $('[data-mode="all"]').click();
+    assert.equal($('#activity24').title, '24 h');
+    assert.equal($('#activity24').getAttribute('aria-label'), '24 h · ' + $('#activityCount').textContent + ' novedades');
     assert.equal($('#clearSelection').disabled, true);
     assert.equal($('#clearSelection').hidden, false);
     const selectRole = value => vm.runInContext("demo=false;privacyAccepted=true;privacySession='10000000-0000-4000-8000-000000000001';user={userId:'test-member'};role=" + JSON.stringify(value) + ';draw()', ctx);
     selectRole('staff');
+    checkIconControls();
     assert.equal($('#team'), null); assert.equal($('#resetRegistry'), null);
     assert.equal($('#secondary-menu'), null);
     assert.ok($('.nav-actions > #archive'));
@@ -261,6 +281,8 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.equal($('#modal h2').textContent, 'Archivo de altas');
     assert.ok(reads.includes('/api/archive')); $('#close').click();
     selectRole('admin');
+    checkIconControls();
+    assert.equal($('#secondary-menu > summary').title, 'Opciones');
     assert.ok($('#secondary-menu #team')); assert.equal($('#resetRegistry'), null);
     assert.deepEqual([...$('.nav-actions').children].map(el => el.id), ['activity24', 'stats', 'openDemo', 'secondary-menu']);
     $('#secondary-menu > summary').click();
@@ -275,6 +297,7 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.equal($('#modal h2').textContent, 'Equipo del servicio');
     assert.ok(reads.includes('/api/team')); $('#close').click();
     selectRole('owner');
+    checkIconControls();
     assert.ok($('#secondary-menu #team')); assert.ok($('#secondary-menu #resetRegistry'));
     $('#secondary-menu > summary').click(); $('#resetRegistry').click();
     assert.equal($('#secondary-menu').open, false);

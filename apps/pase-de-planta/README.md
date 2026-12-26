@@ -107,3 +107,8 @@ Más opciones reúne Archivo, Equipo y Administrar registro. Archivo sigue dispo
 ## Filas de navegación y archivo directo (0.3.5)
 
 La primera fila contiene Todos, Mis camas, Elegir camas y Borrar selección; este último permanece visible y está desactivado si la selección está vacía. La segunda contiene Novedades 24 h, Estadísticas, Demostración y Archivo para usuarios habituales o Más opciones para perfiles de administración. La demostración presenta Archivo directamente y omite el acceso a otra demostración. Ambas filas conservan sus grupos y alineación al cambiar de selección.
+
+
+## Navegación con iconos (0.3.6)
+
+La botonera conserva dos filas de cuatro controles, ahora con iconos SVG de trazo azul y sin rótulos visibles. Cada control tiene un título nativo al pasar el cursor y nombre accesible: Todos, Mis camas, Elegir, Limpiar, 24 h, Estadísticas, Demo y Opciones o Archivo. Los modos exponen también aria-pressed. El reloj conserva el contador de novedades y lo incorpora al nombre accesible. Limpiar sigue desactivado sin selección y Opciones conserva los permisos y el cierre con Escape. Los elementos dentro del menú mantienen sus nombres visibles.
