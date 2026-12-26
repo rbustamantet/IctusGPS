@@ -1,12 +1,12 @@
 import { zones } from './model.js';
 
-const icon = shapes => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shapes + '</svg>';
+export const icon = shapes => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shapes + '</svg>';
 export const transferIcon = icon('<path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/>');
 const searchIcon = icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>');
 const filtersIcon = icon('<path d="M3 6h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="17" r="2"/>');
-const reportIcon = icon('<path d="M5 2h10l4 4v16H5z M14 2v5h5M9 12h6m-6 4h6"/>');
+export const reportIcon = icon('<path d="M5 2h10l4 4v16H5z M14 2v5h5M9 12h6m-6 4h6"/>');
 const plusIcon = icon('<path d="M12 4v16M4 12h16"/>');
-const refreshIcon = icon('<path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3m-1 5a8 8 0 0 0 15 3"/>');
+export const refreshIcon = icon('<path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3m-1 5a8 8 0 0 0 15 3"/>');
 const cargoOptions = [['all', 'Todos'], ['ictus', 'Ictus'], ['general', 'Neurología General']];
 
 function areaChoices(mobile) {

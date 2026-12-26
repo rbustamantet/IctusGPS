@@ -122,3 +122,9 @@ A partir de 521 px, los grupos de selección y herramientas comparten una fila. 
 Hasta 820 px, Filtros abre un panel inferior con ubicación, cargo y la opción de ocultar camas vacías. Restablecer modifica la selección del panel. Aplicar filtros actualiza el mapa y cerrar sin aplicar conserva los filtros anteriores. En pantallas más anchas los cambios se aplican al instante. La búsqueda permanece visible.
 
 La estrella se llama Mis pacientes y Seleccionar abre Seleccionar mis pacientes. La selección sigue vinculada al código de cama. El botón Traslados y los avisos de traslado de las tarjetas comparten el mismo icono de doble flecha.
+
+## Cabecera de Estadísticas (0.3.9)
+
+La flecha vuelve al mapa de camas. Documento reúne Imprimir y Descargar PDF en Estadísticas. El navegador prepara el documento en segundo plano y habilita las dos acciones cuando el archivo de altas está completo y el intervalo es válido. Si el navegador no puede abrir el selector de archivos, se ofrece Descarga directa. Cancelar el guardado detiene la operación.
+
+Últimos 7 días, Mes actual y Todo el registro muestran las fechas como texto. Intervalo personalizado muestra Desde y Hasta, juntos en una fila. El filtro afecta a la actividad histórica y conserva el censo actual y los traslados en curso. El estado de sincronización y Actualizar comparten la fila del periodo cuando hay espacio y pasan debajo en pantallas estrechas.

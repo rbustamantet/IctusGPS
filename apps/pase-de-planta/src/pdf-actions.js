@@ -39,14 +39,20 @@ export function sharePdfForPrinting(blob, filename) {
   });
 }
 
-export async function downloadPdfFile(blob, filename) {
-  if (typeof window.showSaveFilePicker === 'function') {
+export async function downloadPdfFile(blob, filename, { direct = false } = {}) {
+  if (!direct && typeof window.showSaveFilePicker === 'function') {
+    let handle;
     try {
-      const handle = await window.showSaveFilePicker({ suggestedName: filename || 'Documento.pdf', types: [{description:'Documento PDF',accept:{'application/pdf':['.pdf']}}] });
+      handle = await window.showSaveFilePicker({ suggestedName: filename || 'Documento.pdf', types: [{description:'Documento PDF',accept:{'application/pdf':['.pdf']}}] });
       const writer = await handle.createWritable();
       try { await writer.write(blob); await writer.close(); } catch (error) { await writer.abort().catch(() => {}); throw error; }
       return 'saved';
-    } catch (error) { if (error?.name === 'AbortError') return 'cancelled'; throw new Error('No se pudo guardar el archivo. Vuelve a intentarlo.'); }
+    } catch (error) {
+      if (error?.name === 'AbortError') return 'cancelled';
+      if (!handle && ['NotAllowedError', 'NotSupportedError'].includes(error?.name))
+        throw Object.assign(new Error('El navegador no ha podido abrir el selector de archivos.'), {code: 'PICKER_UNAVAILABLE'});
+      throw new Error('No se pudo guardar el archivo.');
+    }
   }
   // Attachment preferred; if the browser ignores download, isolate its viewer from the app tab.
   const attachment = desktopDocuments() ? blob : blob.slice(0, blob.size, 'application/octet-stream');

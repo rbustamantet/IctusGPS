@@ -23,3 +23,12 @@ test('save picker writes file without opening a PDF viewer, and cancellation doe
  s.ctx.showSaveFilePicker=()=>Promise.reject(Object.assign(new Error('cancelled'),{name:'AbortError'}));
  assert.equal(await vm.runInContext('downloadPdfFile(new Blob(["%PDF-test"]),"prueba.pdf")',s.ctx),'cancelled');assert.equal(s.clicks.length,0);s.dom.window.close();
 });
+test('unavailable picker offers direct download only on explicit request',async()=>{
+ const s=await surface(async()=>{ throw Object.assign(new Error('unavailable'),{name:'NotAllowedError'}); });
+ await assert.rejects(vm.runInContext('downloadPdfFile(new Blob(["%PDF-test"]),"prueba.pdf")',s.ctx),{code:'PICKER_UNAVAILABLE'});
+ assert.equal(s.clicks.length,0);
+ await vm.runInContext('downloadPdfFile(new Blob(["%PDF-test"]),"prueba.pdf",{direct:true})',s.ctx);
+ assert.equal(s.clicks.length,1);
+ assert.equal(s.clicks[0].download,'prueba.pdf');
+ s.dom.window.close();
+});
