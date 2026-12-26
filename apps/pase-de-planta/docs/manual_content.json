@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.3.4 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.3.5 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -109,12 +109,12 @@
     "intro": "Personaliza el pase sin cambiar la ubicación, la ficha ni la selección de otros profesionales.",
     "sections": [
       [
-        "Todo el servicio y Mis camas",
-        "Todo el servicio permite recorrer el mapa general. Mis camas limita el mapa a la selección de tu cuenta. Si una cama esperada no aparece, comprueba primero el modo y los filtros activos."
+        "Todos y Mis camas",
+        "Todos permite recorrer el mapa general. Mis camas limita el mapa a la selección de tu cuenta. Si una cama esperada no aparece, comprueba primero el modo y los filtros activos."
       ],
       [
         "Elegir camas",
-        "Pulsa Elegir camas, marca los códigos y guarda. La aplicación pasa a Mis camas. La selección pertenece a tu cuenta. Volver a Todo el servicio la conserva; Borrar selección la vacía y vuelve al mapa general."
+        "Pulsa Elegir camas, marca los códigos y guarda. La aplicación pasa a Mis camas. La selección pertenece a tu cuenta. Volver a Todos la conserva; Borrar selección la vacía y vuelve al mapa general. Este botón permanece en la primera fila y está desactivado si no hay selección."
       ],
       [
         "Ubicación y cargo",
@@ -137,7 +137,7 @@
         "Si hay camas seleccionadas, el resumen incluye solo sus pacientes. El recuadro indica el alcance; Incluir permite cambiar a Todas las camas sin borrar la selección. Sin selección reúne todos los casos activos. Los demás filtros del mapa no limitan el resumen."
       ]
     ],
-    "note": "Si el mapa indica que no hay camas visibles, restablece Todas las áreas, Todos los cargos y Todo el servicio antes de buscar un problema del registro."
+    "note": "Si el mapa indica que no hay camas visibles, restablece Todas las áreas, Todos los cargos y Todos antes de buscar un problema del registro."
   },
   {
     "title": "Ingresar y editar una ficha",
@@ -344,7 +344,7 @@
       ],
       [
         "Consultar el archivo",
-        "En el mapa, abre Más opciones y elige Archivo. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
+        "En el mapa, pulsa Archivo. Para administradores y propietario, está dentro de Más opciones. Cada fila muestra la última cama, el diagnóstico en mayúsculas y la fecha de alta. Usa Resumen para consultar el texto disponible. Si hay más resultados, pulsa Página siguiente."
       ],
       [
         "Recuperar un alta accidental",
@@ -575,7 +575,7 @@
         ],
         [
           "No encuentro una cama",
-          "Volver a Todo el servicio, Todas las áreas y Todos los cargos; desactivar Ocultar vacías."
+          "Volver a Todos, Todas las áreas y Todos los cargos; desactivar Ocultar vacías."
         ],
         [
           "Actualizar la situación",

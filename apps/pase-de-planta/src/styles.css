@@ -215,10 +215,46 @@ header {
   gap: 8px;
 }
 .nav {
+  flex-direction: column;
+  align-items: stretch;
   padding: 10px;
   background: white;
   border-radius: 12px 12px 0 0;
   border: 1px solid var(--line);
+}
+.nav-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+.nav .nav-row > button,
+.nav-row > .secondary-menu > summary {
+  min-width: 0;
+  min-height: 48px;
+  height: 100%;
+  padding: 8px 6px;
+  font-size: .875rem;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.nav-row > .secondary-menu { min-width: 0; margin: 0; }
+.nav-row > .secondary-menu > summary { justify-content: center; text-align: center; }
+.nav-actions { grid-template-columns: minmax(0,1.3fr) minmax(0,1.35fr) minmax(0,1.5fr) minmax(0,1fr); }
+.nav-actions > .secondary-menu > summary { gap: 4px; }
+.nav-row > button:disabled { opacity: .5; cursor: default; box-shadow: none; }
+.nav-row.demo-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 480px) {
+  .nav { padding: 8px; }
+  .nav-row { gap: 5px; }
+  .nav .nav-row > button, .nav-row > .secondary-menu > summary { padding: 8px 3px; }
+  .nav .nav-actions > button, .nav-actions > .secondary-menu > summary { padding-left: 0; padding-right: 0; }
+  .nav-actions > .secondary-menu > summary::after { display: none; }
+}
+@media (max-width: 400px) {
+  .nav .nav-actions > button, .nav-actions > .secondary-menu > summary { font-size: .8125rem; }
 }
 .nav button {
   background: #f6f9fc;

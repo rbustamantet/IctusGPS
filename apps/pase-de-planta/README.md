@@ -103,3 +103,7 @@ Pendientes muestra únicamente las tareas abiertas. Una tarea marcada se retira 
 ## Menú secundario (0.3.4)
 
 Más opciones reúne Archivo, Equipo y Administrar registro. Archivo sigue disponible para todos los perfiles autorizados y en la demostración; Equipo aparece para administradores y propietario, y Administrar registro solo para el propietario. El menú se cierra al elegir una función, pulsar fuera o usar Escape, que devuelve el foco al control. Las funciones existentes y las confirmaciones de administración conservan su comportamiento.
+
+## Filas de navegación y archivo directo (0.3.5)
+
+La primera fila contiene Todos, Mis camas, Elegir camas y Borrar selección; este último permanece visible y está desactivado si la selección está vacía. La segunda contiene Novedades 24 h, Estadísticas, Demostración y Archivo para usuarios habituales o Más opciones para perfiles de administración. La demostración presenta Archivo directamente y omite el acceso a otra demostración. Ambas filas conservan sus grupos y alineación al cambiar de selección.
