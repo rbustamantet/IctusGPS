@@ -43,3 +43,17 @@ test('a stale history marker never opens a patient, including after logout',()=>
  s.nav.openStatisticsCase(()=>assert.fail());s.nav.rendered('map');s.revoke();
  s.history.back();assert.equal(s.nav.openStatisticsCase(()=>{}),false);
 });
+test('indicator, case and browser Back use distinct anonymous entries',()=>{
+ const s=surface(),returned=[];
+ s.nav.rendered('statistics');
+ assert.ok(s.nav.openStatisticsList(()=>returned.push('indicator')));
+ assert.ok(s.nav.openStatisticsCase(()=>returned.push('list')));
+ assert.deepEqual(s.entries.slice(2).map(e=>e.paseDePlanta),[
+  {view:'statistics',listOpen:true},{view:'statistics',caseOpen:true}
+ ]);
+ s.history.back();assert.deepEqual(returned,['list']);
+ s.nav.closeStatisticsCase();assert.deepEqual(returned,['list','indicator']);
+ assert.deepEqual(s.renders,[]);
+ s.history.forward();assert.deepEqual(s.history.state.paseDePlanta,{view:'statistics'});
+ assert.deepEqual(returned,['list','indicator']);
+});

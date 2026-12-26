@@ -1,12 +1,13 @@
 import { zone, zones, date, sevenDays } from './model.js';
 
+const madridCalendar = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 export const madridDay = timestamp => {
   if (!timestamp) return null;
   const d = new Date(timestamp);
   if (!Number.isFinite(d.getTime())) return null;
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(d);
+  return madridCalendar.format(d);
 };
 const validDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
   Number.isFinite(Date.parse(d)) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
@@ -35,10 +36,19 @@ export const statsArchiveRow = c => ({
   transferEvents: Array.isArray(c.transferEvents)
     ? c.transferEvents.map(event => ({ stage: event.stage, date: event.date })) : [],
 });
-export const zoneBreakdown = (rows, getZone = c => zone(c.bed)) =>
-  zones.map(([key, label]) => ({ key, label, count: rows.filter(c => getZone(c) === key).length }));
+export const zoneBreakdown = (rows, getZone = c => zone(c.bed), groups, prefix = 'zone') =>
+  zones.map(([key, label]) => {
+    const matches = rows.filter(c => getZone(c) === key);
+    groups?.set(prefix + '-' + key, matches);
+    return { key, label, count: matches.length };
+  });
 
-export function calculateStatistics(active, archived, start, end, today = date()) {
+export function calculateStatistics(active, archived, start, end, today = date(), groups) {
+  // The screen can retain the exact contributing rows without adding them to reports.
+  const count = (key, rows) => {
+    groups?.set(key, rows);
+    return rows.length;
+  };
   const inPeriod = d => validDay(d) && (!start || d >= start) && d <= end;
   const all = [...new Map([...archived, ...active].map(c => [c.id, c])).values()];
   const admitted = all.filter(c => inPeriod(c.admission));
@@ -49,6 +59,12 @@ export function calculateStatistics(active, archived, start, end, today = date()
   const exitUnit = active.filter(c => zone(c.bed) === 'ui' && c.unitExit === true);
   const historicalCargo = c => c.admissionCargo || c.cargo;
   const historicalZone = c => c.admissionZone || zone(c.bed);
+  const currentSample = active.filter(c => elapsedDays(c.admission, today) !== null);
+  const staySample = discharged.filter(c => elapsedDays(c.admission, madridDay(c.dischargedAt)) !== null);
+  groups?.set('stay', currentSample);
+  groups?.set('forecast', forecast);
+  groups?.set('exitUnit', exitUnit);
+  groups?.set('unknown', active.filter(c => !['ictus','general'].includes(c.cargo)));
   const daily = new Map();
   for (const c of admitted) daily.set(c.admission, (daily.get(c.admission) || 0) + 1);
   // Fill short daily series, aggregate long periods by calendar month.
@@ -77,18 +93,27 @@ export function calculateStatistics(active, archived, start, end, today = date()
       return { day, total: daily.get(day) || 0 };
     });
   }
-  const transferEvents = all.flatMap(c => (c.transferEvents || []).filter(event => inPeriod(event.date)));
+  if (groups) {
+    for (const c of admitted) {
+      const key = 'history-day-' + c.admission.slice(0, monthly ? 7 : 10);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(c);
+    }
+  }
+  const transferEvents = all.flatMap(record => (record.transferEvents || [])
+    .filter(event => inPeriod(event.date)).map(event => ({ record, event })));
   return {
-    active: active.length, totalAll: all.length, admitted: admitted.length, discharged: discharged.length,
-    meanStay: average(discharged.map(c => elapsedDays(c.admission, madridDay(c.dischargedAt)))),
-    staySample: discharged.filter(c => elapsedDays(c.admission, madridDay(c.dischargedAt)) !== null).length,
-    activeStay: average(active.map(c => elapsedDays(c.admission, today))),
-    activeZones: zoneBreakdown(active),
-    admissionZones: zoneBreakdown(admitted, historicalZone),
-    activeIctus: active.filter(c => c.cargo === 'ictus').length,
-    activeGeneral: active.filter(c => c.cargo === 'general').length,
-    admittedIctus: admitted.filter(c => historicalCargo(c) === 'ictus').length,
-    admittedGeneral: admitted.filter(c => historicalCargo(c) === 'general').length,
+    active: count('active', active), totalAll: count('history-all', all),
+    admitted: count('history-admitted', admitted), discharged: count('history-discharged', discharged),
+    meanStay: average(staySample.map(c => elapsedDays(c.admission, madridDay(c.dischargedAt)))),
+    staySample: count('history-stay', staySample),
+    activeStay: average(currentSample.map(c => elapsedDays(c.admission, today))),
+    activeZones: zoneBreakdown(active, undefined, groups),
+    admissionZones: zoneBreakdown(admitted, historicalZone, groups, 'history-zone'),
+    activeIctus: count('ictus', active.filter(c => c.cargo === 'ictus')),
+    activeGeneral: count('general', active.filter(c => c.cargo === 'general')),
+    admittedIctus: count('history-ictus', admitted.filter(c => historicalCargo(c) === 'ictus')),
+    admittedGeneral: count('history-general', admitted.filter(c => historicalCargo(c) === 'general')),
     legacy: admitted.filter(c => !c.admissionCargo || !c.admissionZone).length,
     timeline, monthly,
     currentPending, currentDenied, forecast, exitUnit,
@@ -99,10 +124,10 @@ export function calculateStatistics(active, archived, start, end, today = date()
       ['awaiting_transfer', 'Pendientes de traslado', ['managed']],
       ['declined', 'Denegados', ['declined']],
     ].map(([stage, label, statuses]) => ({
-      stage, label, count: active.filter(c => statuses.includes(c.transfer)).length,
+      stage, label, count: count('transfer-' + stage, active.filter(c => statuses.includes(c.transfer))),
     })),
     transferHistory: transferMetrics.map(([stage, label]) => ({
-      stage, label, count: transferEvents.filter(event => event.stage === stage).length,
+      stage, label, count: count('history-event-' + stage, transferEvents.filter(row => row.event.stage === stage)),
     })),
   };
 }

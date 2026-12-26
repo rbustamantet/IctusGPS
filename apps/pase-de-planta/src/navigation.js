@@ -1,7 +1,7 @@
 // Same-document navigation: Back/Forward never re-authenticate between these views.
 export function createPageNavigation({ history, events, canNavigate, renderMap, renderStatistics, url }) {
   let restoring = false;
-  let returnToList = null, closingCase = false;
+  let returnToList = null, returnToIndicator = null, closingCase = false;
   const view = () => history.state?.paseDePlanta?.view === 'statistics' ? 'statistics' : 'map';
   const state = page => ({ ...history.state, paseDePlanta: { view: page } });
   function rendered(page) {
@@ -11,13 +11,21 @@ export function createPageNavigation({ history, events, canNavigate, renderMap, 
       history.replaceState(state('map'), '', url());
       history.pushState(state('statistics'), '', url());
     } else {
-      returnToList = null;
+      returnToList = returnToIndicator = null;
       closingCase = false;
       history.replaceState(state('map'), '', url());
     }
   }
+  function openStatisticsList(onReturn) {
+    if (!canNavigate() || view() !== 'statistics' || returnToList || returnToIndicator) return false;
+    const entry = state('statistics');
+    entry.paseDePlanta.listOpen = true;
+    history.pushState(entry, '', url());
+    returnToIndicator = onReturn;
+    return true;
+  }
   function openStatisticsCase(onReturn) {
-    if (!canNavigate() || view() !== 'statistics' || returnToList) return false;
+    if (!canNavigate() || view() !== 'statistics' || returnToList || closingCase) return false;
     // Keep the patient and scroll position out of URLs and browser history.
     const entry = state('statistics');
     entry.paseDePlanta.caseOpen = true;
@@ -26,7 +34,7 @@ export function createPageNavigation({ history, events, canNavigate, renderMap, 
     return true;
   }
   function closeStatisticsCase() {
-    if (!returnToList) return false;
+    if (!returnToList && !returnToIndicator) return false;
     if (!closingCase) {
       closingCase = true;
       history.back();
@@ -40,14 +48,19 @@ export function createPageNavigation({ history, events, canNavigate, renderMap, 
       if (!returnToList) history.back();
       return;
     }
-    if (returnToList) {
+    closingCase = false;
+    if (history.state?.paseDePlanta?.listOpen) {
+      if (!returnToIndicator) { history.back(); return; }
       const finish = returnToList;
       returnToList = null;
-      closingCase = false;
-      if (view() === 'statistics') {
-        finish();
-        return;
-      }
+      finish?.();
+      return;
+    }
+    const finish = returnToIndicator || returnToList;
+    returnToIndicator = returnToList = null;
+    if (finish && view() === 'statistics') {
+      finish();
+      return;
     }
     restoring = true;
     try { if (view() === 'statistics') renderStatistics(); else renderMap(); }
@@ -59,5 +72,5 @@ export function createPageNavigation({ history, events, canNavigate, renderMap, 
     else renderMap();
   }
   events.addEventListener('popstate', restore);
-  return { rendered, restore, backToMap, openStatisticsCase, closeStatisticsCase };
+  return { rendered, restore, backToMap, openStatisticsList, openStatisticsCase, closeStatisticsCase };
 }

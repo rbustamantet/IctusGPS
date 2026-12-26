@@ -467,6 +467,56 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   planned.click();
   await returnFromCase(()=>dom.window.history.back());
   checkTab('census');assert.equal(dom.window.document.activeElement,planned);
+  // Nested detail, then Ficha, then native Back and close. No patient in history.
+  const popDetail=async action=>{
+    const popped=new Promise(resolve=>dom.window.addEventListener('popstate',resolve,{once:true}));
+    action();await popped;await turn();
+  };
+  for (const button of $('#stats-content').querySelectorAll('[data-stat-group]')) {
+    const rows = vm.runInContext("statisticsDetails.get($('#stats-content')).groups",ctx).get(button.dataset.statGroup);
+    assert.ok(rows?.length,button.dataset.statGroup);
+  }
+  const totalButton=$('.stat-kpi[data-stat-group="active"]');
+  totalButton.querySelector('strong').click();
+  assert.equal($('#stat-detail').children.length,Number(totalButton.querySelector('strong').textContent));
+  assert.equal($('#detail-more').hidden,true);
+  $('#modal .modalbody').scrollTop=123;
+  const detailButton=$('[data-detail-index="3"]');
+  detailButton.click();
+  assert.ok($('#modal h2').textContent.includes(detailButton.getAttribute('aria-label').slice(9)));
+  await popDetail(()=>dom.window.history.back());
+  assert.equal($('#modal .modalbody').scrollTop,123);
+  assert.equal(dom.window.document.activeElement,$('[data-detail-index="3"]'));
+  await returnFromCase(()=>$('#close').click());
+  assert.equal(dom.window.document.activeElement,totalButton);
+  checkTab('census');
+  totalButton.click();
+  $('[data-detail-index="3"]').click();
+  $('#edit').click();
+  await popDetail(()=>$('#save').click());
+  assert.equal($('#modal').open,true);
+  assert.equal($('#stat-detail').children.length,28);
+  assert.ok($('[data-detail-index="3"]'));
+  await returnFromCase(()=>$('#close').click());
+  checkTab('census');
+  $('#stats-tab-transfers').click();
+  const assessment=$('[data-stat-group="transfer-assessment"]');
+  assessment.click();
+  assert.equal($('#stat-detail').children.length,Number(assessment.querySelector('strong').textContent));
+  assert.equal($('#stat-detail button').textContent,'Ficha');
+  await returnFromCase(()=>dom.window.history.back());
+  checkTab('transfers');
+  $('#stats-tab-history').click();
+  vm.runInContext(`archive.push(...Array.from({length:51},(_,i)=>({...s.cases.B4UI1,id:'old-'+i,
+    dischargedAt:date()+'T08:00:00Z'})));loadStatsArchive()`,ctx);
+  $('[data-stat-group="history-discharged"]').click();
+  assert.equal($('#stat-detail').children.length,50);
+  $('#detail-more').click();
+  assert.equal($('#stat-detail').children.length,51);
+  assert.match($('#stat-detail').textContent,/Alta archivada/);
+  assert.equal($('#stat-detail button'),null);
+  await returnFromCase(()=>$('#close').click());
+  vm.runInContext('archive.splice(-51);loadStatsArchive()',ctx);
   dom.window.document.documentElement.scrollTop=0;
   $('#stats-tab-history').click();
   const returned = new Promise(resolve => dom.window.addEventListener('popstate',resolve,{once:true}));

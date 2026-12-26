@@ -1649,3 +1649,38 @@ pre {
   .summary-layout select { width:100%; }
   .summary-controls { display:grid; }
 }
+
+/* The card itself is the touch target. Secondary figures stay compact. */
+button.stat-kpi {
+  position:relative; text-align:left; font-weight:400; min-width:0;
+  align-items:stretch; justify-content:flex-start;
+}
+button.stat-kpi > span { padding-right:15px; }
+button.stat-kpi::after {
+  content:""; position:absolute; top:17px; right:14px; width:6px; height:6px;
+  border:solid #326fa2; border-width:2px 2px 0 0; transform:rotate(45deg);
+}
+.statistics-page button.stat-kpi:is(:hover,:focus-visible) {
+  border-color:#79a6cc; box-shadow:0 3px 9px #163c7021; background:#f4f9fe;
+}
+.stat-value {
+  display:inline-block; position:relative; padding:0; border:0; color:inherit;
+  text-align:inherit; font:inherit; letter-spacing:inherit; background:none;
+  text-decoration:underline; text-decoration-color:#8bb4d7; text-underline-offset:.18em;
+}
+.stat-value::after {
+  content:""; position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+  min-width:36px; min-height:34px; width:100%; height:100%;
+}
+.stat-value:hover { color:#155f9c; text-decoration-color:currentColor; box-shadow:none; }
+.stat-chart .barrow { min-height:34px; margin-bottom:2px; }
+.indicator-table td { min-width:38px; }
+.detail-count { margin:0 0 6px; font-size:.875rem; color:#466785; font-weight:650; }
+#stat-detail .stat-patient { font-size:.9rem; padding:14px 0; }
+#stat-detail .stat-patient small { font-size:.8125rem; color:#49657e; }
+#stat-detail .stat-patient button { min-height:42px; font-size:.8125rem; padding-inline:12px; }
+#detail-more { width:100%; margin-top:10px; }
+@media (max-width:760px) {
+  button.stat-kpi::after { top:15px; right:11px; }
+  .compact button.stat-kpi::after { right:9px; top:13px; }
+}

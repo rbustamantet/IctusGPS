@@ -23,7 +23,7 @@ export const indicatorPercent = value => value === null ? '—' :
 export const indicatorDays = value => value === null ? '—' :
   value.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' d';
 
-export function currentIndicators(census, today = date(), settings = defaultIndicatorSettings()) {
+export function currentIndicators(census, today = date(), settings = defaultIndicatorSettings(), groups) {
   const config = indicatorSettings(settings), active = Object.values(census.cases);
   const beds = allBeds({ ...census, extra: census.extra || [] });
   const occupancy = [
@@ -32,13 +32,19 @@ export function currentIndicators(census, today = date(), settings = defaultIndi
     ['own', 'Total de áreas propias', ['ui','ward']],
   ].map(([key,label,areas]) => {
     const capacity = beds.filter(bed => areas.includes(zone(bed))).length;
-    const occupied = active.filter(c => areas.includes(zone(c.bed))).length;
+    const patients = active.filter(c => areas.includes(zone(c.bed)));
+    groups?.set('area-' + key, patients);
+    const occupied = patients.length;
     return { key, label, occupied, capacity, free: Math.max(0, capacity-occupied),
       percent: capacity ? 100*occupied/capacity : null };
   });
-  const stays = active.map(c => elapsedDays(c.admission,today)).filter(n => n !== null);
+  groups?.set('outside', active.filter(c => !['ui','ward'].includes(zone(c.bed))));
+  const stays = active.map(record => ({ record, days: elapsedDays(record.admission,today) }))
+    .filter(row => row.days !== null);
   const prolonged = config.stayThresholds.map(threshold => {
-    const count = stays.filter(n => n > threshold).length;
+    const matches = stays.filter(row => row.days > threshold);
+    groups?.set('stay-' + threshold, matches.map(row => row.record));
+    const count = matches.length;
     return { threshold, count, percent: stays.length ? 100*count/stays.length : null };
   });
   const pending = active.filter(transferPending);
@@ -48,11 +54,16 @@ export function currentIndicators(census, today = date(), settings = defaultIndi
     ['managed','Gestión', ['managed']],
   ].map(([key,label,stages]) => {
     const eligible = pending.filter(c => stages.includes(c.transfer));
-    const values = eligible.map(c => transferDelays(c,today).find(d=>d.key===key)?.days)
-      .filter(n => Number.isInteger(n) && n >= 0);
+    const rows = eligible.map(record => ({ record, delay: transferDelays(record,today).find(d => d.key === key) }));
+    const sample = rows.filter(row => Number.isInteger(row.delay?.days) && row.delay.days >= 0);
+    const above = sample.filter(row => row.delay.days > config.delayThreshold);
+    groups?.set('delay-' + key, sample);
+    groups?.set('above-' + key, above);
+    groups?.set('eligible-' + key, rows);
+    const values = sample.map(row => row.delay.days);
     return { key, label, eligible: eligible.length, sample: values.length,
       missing: eligible.length-values.length, median: median(values),
-      above: values.length ? values.filter(n => n > config.delayThreshold).length : null };
+      above: values.length ? above.length : null };
   });
   const serviceOccupancy = { occupied: active.length, assigned: assignedBedCapacity.total,
     percent: 100 * active.length / assignedBedCapacity.total,

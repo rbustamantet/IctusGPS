@@ -160,3 +160,9 @@ Las fichas de Traslados y Planificación de salidas se abren sobre la pestaña a
 ## Ayuda en Estadísticas (0.3.16)
 
 En Censo actual, Traslados y Actividad histórica, los iconos de información despliegan explicaciones bajo el título. Otro toque o Escape las cierran. Las fechas, los recuentos, los avisos de datos incompletos y el exceso de ocupación siguen visibles. El informe A4 conserva las explicaciones completas.
+
+## Indicadores interactivos (0.3.17)
+
+Las tarjetas con flecha y las cifras subrayadas abren los casos que intervienen en cada cálculo. La mediana utiliza solo fechas válidas. La columna de casos incluye también los que carecen de fecha. En el histórico se cuentan episodios de ingreso o hitos de traslado según el indicador. Cada alta muestra la cama y las fechas del episodio archivado, sin abrir la ficha del ocupante actual. Solo los ingresos activos permiten abrir Ficha.
+
+Cerrar o Atrás devuelve de la ficha al listado y del listado al indicador. El historial de navegación guarda únicamente el tipo de vista. Los listados se preparan en memoria con la misma consulta que las cifras, sin incorporar datos clínicos adicionales al PDF.

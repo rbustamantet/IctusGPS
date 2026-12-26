@@ -82,3 +82,41 @@ test('service occupancy counts every active patient against the fixed assigned c
  }
  assert.equal(indicatorTables(n).serviceOccupancy.rows[2][1],'132,1 %');
 });
+
+test('indicator lists match valid samples, thresholds and current transfer cycles',()=>{
+ const groups = new Map();
+ const n = currentIndicators(census,today,undefined,groups);
+ const stats = calculateStatistics(cases,[],'2026-12-01',today,today,groups);
+ assert.deepEqual(groups.get('stay'),cases.slice(0,4));
+ assert.deepEqual(groups.get('stay-7'),[cases[0],cases[2],cases[3]]);
+ assert.deepEqual(groups.get('outside'),[cases[4],cases[5]]);
+ assert.deepEqual(groups.get('transfer-pending'),[cases[1]]);
+ assert.deepEqual(groups.get('transfer-awaiting_transfer'),[cases[0]]);
+ assert.equal(groups.get('eligible-assessment').length,3);
+ assert.deepEqual(groups.get('delay-assessment').map(r=>r.delay.days),[5,2]);
+ assert.deepEqual(groups.get('above-assessment').map(r=>r.record),[cases[0]]);
+ for(const row of n.occupancy) assert.equal(groups.get('area-'+row.key).length,row.occupied);
+ for(const row of n.prolonged) assert.equal(groups.get('stay-'+row.threshold).length,row.count);
+ for(const row of stats.currentTransfer) assert.equal(groups.get('transfer-'+row.stage).length,row.count);
+ assert.deepEqual(stats,calculateStatistics(cases,[],'2026-12-01',today,today));
+ assert.deepEqual(n,currentIndicators(census,today));
+});
+
+test('history groups preserve repeated events, admission location, Madrid dates and reused beds',()=>{
+ const groups=new Map();
+ const archived=[
+  {...cases[0],id:'archived',admissionCargo:'general',admissionZone:'er',dischargedAt:'2026-12-24T23:15:00Z'},
+  {...cases[1],id:'unknown',admission:null,dischargedAt:'2026-12-01T10:00:00Z'}
+ ];
+ const stats=calculateStatistics([cases[0]],archived,'2026-12-01',today,today,groups);
+ assert.deepEqual(groups.get('history-zone-er'),[archived[0]]);
+ assert.deepEqual(groups.get('history-general'),[archived[0]]);
+ assert.deepEqual(groups.get('history-discharged'),archived);
+ assert.deepEqual(groups.get('history-stay'),[archived[0]]);
+ assert.equal(groups.get('history-day-2026-12-01').length,2);
+ assert.equal(groups.get('history-event-assessment').filter(r=>r.record===archived[0]).length,2);
+ for(const row of stats.transferHistory) assert.equal(groups.get('history-event-'+row.stage).length,row.count);
+ const month=new Map();
+ calculateStatistics([],archived,'2026-09-01',today,today,month);
+ assert.deepEqual(month.get('history-day-2026-12'),[archived[0]]);
+});
