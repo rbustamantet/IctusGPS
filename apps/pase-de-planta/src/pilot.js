@@ -1,3 +1,4 @@
+import { bindIconHints } from './icon-hints.js';
 import { mapControls, bindMapControls, mapOverview, transferIcon, icon, reportIcon, refreshIcon, calendarIcon } from './map-controls.js';
 import { createPageNavigation } from './navigation.js';
 import './styles.css';
@@ -2386,6 +2387,7 @@ function help() {
     'Manual de uso · Versión ' + appVersion,
     '<p class="manual-pdf"><a href="./resources/Manual_Pase_de_Planta.pdf" target="_blank" rel="noopener">Abrir manual completo en PDF</a><span>Índice navegable, instrucciones de acceso y guía de incidencias. Se abre en otra pestaña.</span></p><p id="manual-status" role="status"></p>' +
     '<section class="release-note"><h3>Versión ' + e(appVersion) + ' · 26/12/2026</h3>' +
+    '<p>En el móvil, mantén pulsado un icono para ver su nombre sin activar la acción. Para usarlo, dale un toque breve.</p>' +
     '<p>Pase de Planta colaborativa incluye mapa compartido y selección de pacientes, fichas y evoluciones, cambios de cama, traslados fechados, vigilancia especial, previsiones de alta y salida de Unidad de Ictus, archivo, novedades y estadísticas.</p>' +
     '<p>Pase de Planta conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. No introduzcas datos identificativos de pacientes ni combinaciones que permitan reconocerlos.</p></section>' +
     '<p>Borradores temporales en Nueva evolución, pendientes únicamente en la lista con casillas dentro de la ficha, búsqueda por cama o diagnóstico, Pase breve en Resumen y Recuperar alta desde Archivo.</p>' +
@@ -2394,6 +2396,7 @@ function help() {
   );
   bindReportActions({kind:'manual'}, {prefix:'manual'});
 }
+bindIconHints(document);
 boot();
 
 

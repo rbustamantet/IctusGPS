@@ -1,3 +1,4 @@
+import { bindIconHints } from '../src/icon-hints.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -24,7 +25,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
   Object.assign(ctx,mapControls,model,statistics,reportModel,privacy,pieCharts,operationalStatistics,paseTools,{
-    createPageNavigation,
+    bindIconHints, createPageNavigation,
     appVersion:'0.1.0',configured:false,config:{},TextEncoder,structuredClone,
     api:{get:async()=>{throw new Error('Demo must not query server');}},
     auth:{getUser:async()=>null,signOut:async()=>{}},
@@ -834,7 +835,7 @@ test('only the owner gets the secondary menu and its three labelled icons', asyn
   dom.window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
   dom.window.HTMLDialogElement.prototype.close = function() { this.open = false; };
   Object.assign(ctx, mapControls, model, statistics, reportModel, privacy, pieCharts, operationalStatistics, paseTools, {
-    createPageNavigation, appVersion: '0.3.4', configured: false, config: {}, TextEncoder, structuredClone,
+    bindIconHints, createPageNavigation, appVersion: '0.3.4', configured: false, config: {}, TextEncoder, structuredClone,
     auth: { getUser: async () => null, signOut: async () => {} },
     api: {
       get: async path => {
@@ -878,6 +879,19 @@ test('only the owner gets the secondary menu and its three labelled icons', asyn
     const selectRole = value => vm.runInContext("demo=false;privacyAccepted=true;privacySession='10000000-0000-4000-8000-000000000001';user={userId:'test-member'};role=" + JSON.stringify(value) + ';draw()', ctx);
     selectRole('staff');
     assert.equal($('#logout').title, 'Cerrar sesión');
+    const exit = $('#logout');
+    exit.getClientRects = () => [{}];
+    const touchExit = type => exit.querySelector('svg').dispatchEvent(new dom.window.PointerEvent(type, {
+      bubbles:true, cancelable:true, pointerType:'touch', isPrimary:true, pointerId:3, detail:1,
+    }));
+    touchExit('pointerdown');
+    await new Promise(resolve => setTimeout(resolve, 550));
+    assert.equal($('.icon-hint').textContent, 'Cerrar sesión');
+    touchExit('pointerup');
+    assert.equal(touchExit('click'), false);
+    await turn();
+    assert.equal($('#logout'), exit);
+    assert.deepEqual(writes, []);
     checkIconControls();
     assert.equal($('#team'), null); assert.equal($('#resetRegistry'), null);
     assert.equal($('#secondary-menu'), null);

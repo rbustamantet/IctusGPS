@@ -1802,3 +1802,23 @@ button.stat-kpi::after {
 .delay-panel .stats-explanation { margin:10px 0; }
 .login .stats-heading { margin-bottom:16px; }
 .login .stats-explanation { color:#284b69; }
+
+/* The name is already exposed to assistive technology by the control itself. */
+:is(.nav-icon-button, .stats-info, .copy-evolution, #stats-back, #compare-reset, #close, #cancel-filters, #bed-search-clear) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.icon-hint {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  padding: 8px 13px;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--navy);
+  box-shadow: 0 3px 12px #112c5040;
+  font: 600 .875rem/1.35 'Aptos', 'Segoe UI', sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
