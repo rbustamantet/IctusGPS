@@ -190,6 +190,36 @@ export function activityChart({ timeline, monthly }) {
   };
 }
 
+// Use the full archive so an admission and discharge on the same day still count.
+// Only the pending transfer list needs bed-level information.
+export function makeDailyReport(census, archive, generatedAt = new Date().toISOString()) {
+  const today = reportDay(generatedAt);
+  const x = calculateStatistics(Object.values(census.cases), archive, today, today, today);
+  const transfers = x.currentPending.map(c => {
+    const request = transferDelays(c, today).find(d => d.key === 'assessment');
+    return {
+      bed: c.bed, destination: c.destination?.trim() || 'Sin especificar',
+      status: transferLabel(c.transfer), requested: request?.date ?? null, days: request?.days ?? null,
+    };
+  }).sort((a,b) => (b.days ?? -1) - (a.days ?? -1) || a.bed.localeCompare(b.bed, 'es', { numeric: true }));
+  const areas = [
+    ['Unidad de Ictus', ['ui']], ['Planta de Neurología', ['ward']],
+    ['Ectópicos y Urgencias', ['ucri', 'uca', 'urpa', 'a', 'b', 'er']],
+  ];
+  const areaCount = (zones, keys) => zones.reduce((n, r) => n + (keys.includes(r.key) ? r.count : 0), 0);
+  const forecastBy = predicate => x.forecast.filter(predicate).length;
+  return {
+    kind: 'daily', title: 'Informe diario', subtitle: displayDate(today), generatedAt,
+    active: x.active, admissions: x.admitted, forecast: x.forecast.length, transfers, legacy: x.legacy,
+    byCargo: [
+      ['Ictus', x.activeIctus, x.admittedIctus, forecastBy(c => c.cargo === 'ictus')],
+      ['Neurología General', x.activeGeneral, x.admittedGeneral, forecastBy(c => c.cargo === 'general')],
+    ],
+    byArea: areas.map(([label, keys]) => [label, areaCount(x.activeZones, keys),
+      areaCount(x.admissionZones, keys), forecastBy(c => keys.includes(zone(c.bed)))]),
+  };
+}
+
 export function makeStatisticsReport(census, history, generatedAt = new Date().toISOString(), settings) {
   const current = calculateStatistics(Object.values(census.cases), [], '', history.end, reportDay(generatedAt));
   const days = value => value === null ? 'No disponible' :

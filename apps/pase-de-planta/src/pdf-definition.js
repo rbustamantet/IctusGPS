@@ -99,14 +99,44 @@ function distributionCharts(charts) {
   })) };
 }
 
+function dailyContent(r) {
+  const cards = [
+    ['Ingresados', r.active, blue], ['Ingresos de hoy', r.admissions, '#2467a4'],
+    ['Traslados pendientes', r.transfers.length, '#905512'], ['Altas previstas', r.forecast, '#08735d'],
+  ];
+  const note = text => ({ text, color: '#49637a', fontSize: 8.5, margin: [0, 0, 0, 4] });
+  const breakdown = (label, rows) => table(
+    [label, 'Ingresados', 'Ingresos de hoy', 'Altas previstas'], rows, ['*', 78, 90, 84]);
+  const transferTable = r.transfers.length ? table(
+    ['Cama', 'Destino solicitado', 'Estado', 'Solicitud', 'Demora'],
+    r.transfers.map(t => [t.bed, t.destination, t.status, t.requested ? displayDate(t.requested) : 'Sin fecha',
+      t.days === null ? '—' : t.days + (t.days === 1 ? ' día' : ' días')]),
+    [52, '*', 100, 58, 46]) : empty('No hay solicitudes pendientes.');
+  return [
+    { columns: cards.map(([label, count, color]) => ({
+      width: '*', table: { widths: ['*'], body: [[{ fillColor: pale, margin: [5, 6, 4, 6], stack: [
+        { text: label, color: ink, fontSize: 9, bold: true },
+        { text: String(count), color, fontSize: 21, bold: true, margin: [0, 2, 0, 0] },
+      ] }]] }, layout: 'noBorders',
+    })), columnGap: 7, margin: [0, 6, 0, 4] },
+    section('Censo, ingresos y altas previstas',
+      breakdown('Por cargo', r.byCargo), breakdown('Por ubicación', r.byArea),
+      note('Los ingresos de hoy se agrupan por cargo y ubicación al ingreso, incluso si el paciente ya ha recibido el alta. Las altas previstas excluyen las salidas de la Unidad de Ictus sin alta hospitalaria.'),
+      ...(r.legacy ? [note('Se usa el último dato disponible cuando falta el cargo o la ubicación de origen. Casos afectados · ' + r.legacy + '.')] : [])),
+    { text: 'Traslados pendientes', style: 'section', headlineLevel: 1, margin: [0, 14, 0, 6] },
+    ...(r.transfers.length ? [note('Demora en días naturales desde la solicitud vigente, de mayor a menor.')] : []),
+    transferTable,
+  ];
+}
+
 export function reportDefinition(selection, census, cases = [], demo = false, icon = null, brand = {}) {
   const report = selection.kind === 'summary' ? makeSummaryReport(cases)
     : selection.kind === 'brief' ? makeBriefReport(cases)
     : selection.kind === 'activity' ? makeActivityReport(census)
       : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics, undefined, selection.indicators)
-        : null;
+        : selection.kind === 'daily' ? selection : null;
   if (!report) throw new Error('Tipo de documento no válido.');
-  const isStatistics = report.kind === 'statistics';
+  const isStatistics = report.kind === 'statistics' || report.kind === 'daily';
   const content = [
     { text: report.title, style: 'title' },
     ...(!isStatistics ? [
@@ -115,7 +145,9 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     ] : []),
     ...(demo ? [{text:'DEMOSTRACIÓN LOCAL · CASOS FICTICIOS',fontSize:8,color:'#516a80',margin:[0,0,0,12]}] : []),
   ];
-  if (report.kind === 'brief') {
+  if (report.kind === 'daily') {
+    content.push(...dailyContent(report));
+  } else if (report.kind === 'brief') {
     if (!report.cases.length) content.push(empty('No hay casos seleccionados.'));
     for (const c of report.cases) content.push({headlineLevel:2,margin:[0,13,0,9],stack:[
       {text:c.bed+' · '+c.diagnosis,style:'section',margin:[0,0,0,8]},
@@ -185,7 +217,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
         { stack: [{ text: 'Pase de Planta', color: 'white', bold: true, fontSize: 15 },
           { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: isStatistics ? 7.5 : 9, margin: [0, 4, 0, 0] }], width: isStatistics ? 246 : '*' },
         ...(isStatistics ? [{stack:[
-          {text:'Período: ' + report.subtitle,fontSize:8,color:'white'},
+          {text:(report.kind === 'daily' ? 'Informe diario · ' : 'Período: ') + report.subtitle,fontSize:8,color:'white'},
           {text:'Generado: ' + reportDateTime(report.generatedAt),fontSize:8,color:'#e2edfb',margin:[0,6,0,0]}
         ],width:211,alignment:'right',margin:[0,2,0,0]}] : []),
       ], absolutePosition: { x: 43, y: 17 } },

@@ -38,7 +38,7 @@ import {
   clockTime,
 } from './model.js';
 import { calculateStatistics, statsArchiveRow, transferPending, madridDay } from './statistics.js';
-import { statisticsSnapshot, activityChart, comparisonPeriod, periodComparison } from './report-model.js';
+import { statisticsSnapshot, activityChart, comparisonPeriod, periodComparison, makeDailyReport } from './report-model.js';
 import { createEvolutionDrafts, matchesBedSearch, briefSummary } from './pase-tools.js';
 import { currentIndicators, indicatorTables, indicatorSettings, defaultIndicatorSettings, indicatorPercent } from './operational-statistics.js';
 import { censusDistributions, chartPercent, pieChartSvg } from './pie-charts.js';
@@ -1336,6 +1336,10 @@ function documentMenu(prefix = 'report') {
   return `<details class="secondary-menu document-menu" id="${prefix}-document">
     <summary>${reportIcon}Documento</summary>
     <div class="secondary-menu-panel" role="group" aria-label="Acciones del documento">
+      ${prefix === 'stats' ? `<div class="stats-document-types" role="radiogroup" aria-label="Tipo de informe">
+        <label><input type="radio" name="stats-report" value="statistics" checked>Estadísticas</label>
+        <label><input type="radio" name="stats-report" value="daily">Informe diario</label>
+      </div>` : ''}
       <button type="button" id="${prefix}-print" disabled>${printerIcon}<span>Imprimir</span></button>
       <button type="button" id="${prefix}-download" disabled>${downloadIcon}<span>Descargar PDF</span></button>
     </div>
@@ -1724,19 +1728,26 @@ function updateRange() {
   if (statsRange === 'month') { statsStart = today.slice(0,7) + '-01'; statsEnd = today; }
   if (statsRange === 'all') { statsStart = ''; statsEnd = today; }
 }
-function statisticsExportReady() {
+function statisticsExportReady(daily) {
   return statsPage && statsComplete && statsRevision === s.revision && !s.resetJob &&
-    $('#stats-start')?.value === statsStart && $('#stats-end')?.value === statsEnd;
+    (daily || ($('#stats-start')?.value === statsStart && $('#stats-end')?.value === statsEnd));
 }
 function bindStatisticsReportActions() {
-  return bindReportActions(() => {
+  const types = $('.stats-document-types');
+  const daily = () => types.querySelector('input[value="daily"]').checked;
+  const actions = bindReportActions(() => {
+    if (daily()) return makeDailyReport(s, statsArchive);
     const { x, comparison } = statisticsDetails.get($('#stats-content'));
     return { kind: 'statistics', statistics: statisticsSnapshot(x, statsStart, statsEnd, statsArchive.length),
       comparison, indicators: statsIndicatorSettings };
   }, {
-    prefix: 'stats', available: statisticsExportReady, active: () => statsPage,
-    context: () => JSON.stringify([s.revision, statsRevision, statsStart, statsEnd, statsArchive.length, compareOpen, compareFrom, statsIndicatorSettings, date()]),
+    prefix: 'stats', available: () => statisticsExportReady(daily()), active: () => statsPage,
+    context: () => JSON.stringify([s.revision, statsRevision, statsArchive.length, date(),
+      daily() ? 'daily' : [statsStart, statsEnd, compareOpen, compareFrom, statsIndicatorSettings]]),
   });
+  types.onchange = actions.refresh;
+  $('#stats-document').ontoggle = event => { if (event.target.open) actions.refresh(); };
+  return actions;
 }
 
 const statsInfoIcon = icon('<circle cx="12" cy="12" r="9.25"/><path d="M11 11h1v5m-1 0h2"/><circle cx="12" cy="7.5" r="1.15" fill="currentColor" stroke="none"/>');
@@ -2156,6 +2167,7 @@ function statisticsPageHtml() {
 }
 function showStats() {
   const previousTab = statsPage ? $('.stats-tabs [aria-selected="true"]')?.id : null;
+  const wasDaily = statsPage && $('.stats-document-types input[value="daily"]')?.checked;
   pageNavigation.rendered('statistics');
   statsPage = true;
   statsComplete = false;
@@ -2185,6 +2197,7 @@ function showStats() {
     $('#stats-period-short').textContent = custom ? '' : statsPeriodText(true);
   }
   applyRange();
+  if (wasDaily) $('.stats-document-types input[value="daily"]').checked = true;
   statsReportActions = bindStatisticsReportActions();
   range.onchange = () => {
     statsRange = range.value;

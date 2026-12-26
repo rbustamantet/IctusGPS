@@ -1238,6 +1238,13 @@ pre {
 .document-menu > summary:hover, .document-menu[open] > summary { background: var(--navy); }
 .document-menu[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 .document-menu .secondary-menu-panel { width: 12rem; }
+.stats-document-types { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.stats-document-types label {
+  flex-direction: row; align-items: center; gap: 10px; min-height: 44px;
+  padding: 6px 10px; margin: 0; cursor: pointer; border-radius: 7px;
+}
+.stats-document-types label:has(:checked) { background: #e8f1fb; color: var(--navy); }
+.stats-document-types input { width: 18px; height: 18px; margin: 0; accent-color: var(--navy); }
 .document-menu svg, .document-direct svg { width: 20px; height: 20px; flex: none; }
 .document-menu .secondary-menu-panel button, .document-direct {
   display: inline-flex; align-items: center; gap: 10px; white-space: nowrap;

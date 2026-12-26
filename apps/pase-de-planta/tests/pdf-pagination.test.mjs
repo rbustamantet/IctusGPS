@@ -115,3 +115,29 @@ test('the optional period comparison fits on one A4 page with the two exact inte
   const text=lines(pages[0]).map(l=>l.text).join(' ');
   for(const label of ['20/12/2026','26/12/2026','13/12/2026','19/12/2026','Ingresos por cargo','Hitos de traslado','−100 %']) assert.ok(text.includes(label),label);
 });
+
+test('daily report prints an empty day or a paginated transfer list without clinical text',async()=>{
+  const { makeDailyReport } = await import('../src/report-model.js');
+  const at='2026-12-26T14:00:00Z';
+  for(const count of [0,4,42]){
+    const census={cases:{}};
+    for(let i=0;i<count;i++){
+      const bed='B'+(300+i)+'.A';
+      census.cases[bed]={id:bed,bed,cargo:'general',admission:'2026-12-24',transfer:'managed',
+        diagnosis:'PRIVATE',history:'PRIVATE',destination:'Hospital Universitario Virgen de la Victoria (Clínico) · Planta de Neurología',
+        transferEvents:i?[{stage:'assessment',date:'2026-12-25'}]:[]};
+    }
+    const daily=makeDailyReport(census,[],at);
+    const pages=(await render(reportDefinition(daily,census))).map(lines);
+    assert.equal(pages.length===1,count<=4);
+    const text=pages.flat().map(l=>l.text).join(' ');
+    assert.doesNotMatch(text,/PRIVATE/);
+    if(!count)assert.match(text,/No hay solicitudes pendientes/);
+    else {
+      assert.match(text,/Sin fecha/);
+      assert.match(text,/1 día/);
+      for(const page of pages)assert.ok(page.some(l=>l.text==='Cama'));
+      for(const bed of Object.keys(census.cases))assert.equal(pages.flat().filter(l=>l.text===bed).length,1);
+    }
+  }
+});
