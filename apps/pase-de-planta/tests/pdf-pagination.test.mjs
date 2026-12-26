@@ -203,3 +203,30 @@ test('daily forecast table follows transfers and repeats its title and labels wi
     assert.deepEqual(beds,daily.forecastRows.map(f=>f.bed));
   }
 });
+
+test('collective reports reuse branding and keep every note across long and short records',async()=>{
+  const read = file => readFileSync(new URL('../public/resources/'+file,import.meta.url),'base64');
+  const icon = 'data:image/png;base64,'+read('cama-192.png');
+  const authorImage = 'data:image/jpeg;base64,'+read('rafael.jpg');
+  const cases = Array.from({length:16},(_,i)=>({
+    bed:'B'+(400+i)+'.A', diagnosis:'PRUEBA', cargo:'ictus', admission:'2026-12-25',
+    history:i===0?'Texto de prueba.\n'.repeat(120)+'FinHistoria':'Caso ficticio.',
+    evolutions:Array.from({length:4},(_,j)=>({
+      actor:'Prueba',date:'2026-12-25',at:'2026-12-25T10:0'+j+':00Z',
+      text:('Evolución de prueba.\n').repeat(i===1 && j===3 ? 100 : 3)+'Nota_'+i+'_'+j+'!'
+    })),
+  }));
+  for (const kind of ['summary','brief']) {
+    const doc = reportDefinition({kind},null,cases,true,icon,{authorImage});
+    assert.equal(doc.pageBreakBefore, undefined);
+    assert.deepEqual(Object.keys(doc.images),['appIcon','portrait']);
+    const pages = await render(doc);
+    assert.ok(pages.length > 1);
+    const text=pages.flatMap(lines).map(l=>l.text).join(' ');
+    if (kind==='summary') assert.match(text,/FinHistoria/);
+    for(const [i,c] of cases.entries()){
+      assert.ok(text.includes(c.bed));
+      for(let j=kind==='brief'?3:0;j<4;j++) assert.ok(text.includes('Nota_'+i+'_'+j+'!'));
+    }
+  }
+});

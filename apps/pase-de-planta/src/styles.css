@@ -1822,3 +1822,21 @@ button.stat-kpi::after {
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* Keep the summary readable and the document menu operable during preparation. */
+.modalfoot .document-menu > summary svg { width: 18px; height: 18px; flex: none; }
+.document-menu > summary[aria-busy="true"] svg { display: none; }
+.document-menu > summary[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff65;
+  border-top-color: white;
+  border-radius: 50%;
+  animation: document-spin .8s linear infinite;
+}
+@keyframes document-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .document-menu > summary[aria-busy="true"]::before { animation: none; }
+}

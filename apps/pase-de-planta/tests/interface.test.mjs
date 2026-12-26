@@ -228,6 +228,43 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
     assert.equal(dom.window.document.activeElement,trigger);
     if(prefix!=='stats') assert.ok($('#modal').open);
   }
+  // The text, copy and menu remain usable while the PDF is still being prepared.
+  const realGenerator = ctx.generateReportPdf;
+  const jobs = [];
+  ctx.generateReportPdf = (selection,census,cases,demo,signal) => new Promise((resolve,reject) => {
+    jobs.push({selection,signal,resolve,reject});
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+  });
+  $('#allSummary').click();
+  const docTrigger = () => $('#report-document > summary');
+  assert.equal(docTrigger().getAttribute('aria-busy'),'true');
+  assert.equal(docTrigger().textContent,'Preparando…');
+  docTrigger().click();
+  assert.ok($('#report-document').open && $('#report-print').disabled && $('#report-download').disabled);
+  assert.ok($('#summary').textContent.includes('B4UI1'));
+  $('#copy').click(); await turn();
+  assert.deepEqual(outputs.at(-1),['copy',$('#summary').textContent]);
+  await switchSummary('#summary-layout','brief');
+  assert.ok(jobs[0].signal.aborted);
+  assert.equal(jobs[1].selection.kind,'brief');
+  const body = $('#modal .modalbody');
+  body.scrollTop = 500;
+  jobs[1].resolve({blob:new Blob(['%PDF-test']),filename:'brief.pdf'});
+  await turn();
+  assert.equal(docTrigger().textContent,'Documento');
+  assert.equal(docTrigger().getAttribute('aria-busy'),'false');
+  assert.equal(body.scrollTop,500);
+  assert.ok(!$('#report-print').disabled && !$('#report-download').disabled);
+  await switchSummary('#summary-layout','full');
+  jobs[2].reject(new Error('Error de prueba')); await turn();
+  assert.equal(docTrigger().textContent,'Documento');
+  assert.ok($('#report-download').disabled);
+  $('#report-status button').click();
+  assert.equal(docTrigger().getAttribute('aria-busy'),'true');
+  $('#close').click(); await turn();
+  assert.ok(jobs[3].signal.aborted);
+  assert.equal(vm.runInContext('documentOperations',ctx),0);
+  ctx.generateReportPdf = realGenerator;
   $('[data-summary]').click();await turn();await turn();
   assert.equal($('#summary-scope'),null);
   checkDocument();$('#close').click();

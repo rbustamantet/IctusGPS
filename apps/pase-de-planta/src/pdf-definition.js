@@ -15,6 +15,19 @@ function sectionPageBreak(node, following) {
     return node.startPosition.top > 98 + 20;
   return node.headlineLevel === 1 && following.length === 0;
 }
+// pdfmake cannot split an unbreakable block taller than a page. Group only
+// short blocks, allowing for explicit line breaks and narrow brief columns.
+function keepCompact(node, columns = 1) {
+  const capacity = 40 / columns;
+  const lines = item => {
+    if (item.columns) return Math.max(...item.columns.map(lines));
+    if (item.stack) return item.stack.reduce((sum, child) => sum + lines(child), 0);
+    return String(item.text || '').split(/\r\n?|\n|\u2028|\u2029/).reduce(
+      (count, line) => count + 1 + Math.floor(line.length / capacity), 0);
+  };
+  if (lines(node) <= 21) node.unbreakable = true;
+  return node;
+}
 const empty = text => ({ text: text || 'Sin registros.', color: '#60758a', margin: [0, 3, 0, 6] });
 const table = (headers, rows, widths, verticalPadding = 7) => rows.length ? ({
   table: { headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: widths || headers.map(() => '*'), body: [
@@ -91,6 +104,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     report.title = report.kind === 'brief' ? 'Pase breve' : 'Resumen clínico';
     report.subtitle = 'Pacientes visibles en el mapa · ' + cases.length + (cases.length === 1 ? ' paciente' : ' pacientes');
   }
+  const collective = report.cases?.length > 1;
   const content = [
     { text: report.title, style: 'title' },
     { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },
@@ -128,15 +142,32 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       table(['Fecha y hora', 'Cama', 'Actividad'], group.rows.map(r => [r.at, r.bed,
         r.diagnosis + '\n' + [r.detail, r.actor].filter(Boolean).join(' · ')]), [96, 65, '*'])));
   }
+  if (collective) {
+    for (const block of content) {
+      if (block.headlineLevel !== 2) continue;
+      if (report.kind === 'brief') keepCompact(block, 2);
+      else if (block.stack[1]?.stack) {
+        // Keep the Evoluciones heading with the first note, never with the whole history.
+        const [title, first, ...others] = block.stack;
+        block.stack = [keepCompact({stack:[title, first]}), ...others.map(note => keepCompact(note))];
+      } else if (!keepCompact(block).unbreakable && block.stack.length > 2) {
+        // A long history can span pages. Keep the bed, diagnosis and metadata together.
+        const history = block.stack.pop();
+        block.stack = [keepCompact({stack: block.stack}), history];
+      }
+    }
+  }
   return {
     info: { title: report.title + ' · Pase de Planta', author: 'Rafael Bustamante Toledo', subject: demo ? 'Casos ficticios de demostración' : 'Registro de Neurología' },
+    // Named images are embedded once, even when pdfmake reflows the document.
+    images: { ...(icon ? { appIcon: icon } : {}), ...(brand.authorImage ? { portrait: brand.authorImage } : {}) },
     pageSize: 'A4', pageMargins: [43, 98, 43, 67], compress: true,
     defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.22, color: ink },
     styles: { title: { fontSize: 22, bold: true, color: blue, margin: [0, 0, 0, 8] },
       section: { fontSize: 12, bold: true, color: blue } },
     header: () => ({ stack: [
       { canvas: [{ type: 'rect', x: 0, y: 0, w: 595.28, h: 72, color: blue }] },
-      { columns: [icon ? { width: 52, stack: [{ image: icon, width: 38, height: 38 }] } :
+      { columns: [icon ? { width: 52, stack: [{ image: 'appIcon', width: 38, height: 38 }] } :
           { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38"><path d="M4 31V8M34 31V16H15V25H4M34 25H4M8 16H13V24H8Z" fill="none" stroke="white" stroke-width="2"/></svg>', width: 38, margin: [0, 0, 14, 0] },
         { stack: [{ text: 'Pase de Planta', color: 'white', bold: true, fontSize: 15 },
           { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: 9, margin: [0, 4, 0, 0] }], width: '*' },
@@ -145,7 +176,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     footer: (page, total) => ({ stack: [
       {canvas:[{type:'rect',x:0,y:0,w:595.28,h:67,color:'#122f53'}]},
       {table:{widths:[245,61.28,245],body:[[
-        {columns:[...(brand.authorImage ? [{image:brand.authorImage,width:28,height:28}] : []),
+        {columns:[...(brand.authorImage ? [{image:'portrait',width:28,height:28}] : []),
           {stack:[{text:'Rafael Bustamante Toledo',bold:true,fontSize:8.2,color:'white'},
             {text:'Neurólogo vascular · Desarrollador de apps médicas',fontSize:6.8,color:'#bed0e5',margin:[0,4,0,0]}],margin:[7,3,0,0]}]},
         {text:page+' / '+total,fontSize:8,color:'white',alignment:'center',margin:[0,10,0,0]},
@@ -153,7 +184,9 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
           {text:'Versión '+(brand.version || '0.3.1'),fontSize:8,color:'#c7d7e8',margin:[0,5,0,0]}],alignment:'right',margin:[0,3,0,0]}
       ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0},absolutePosition:{x:22,y:17}},
     ] }),
-    pageBreakBefore: sectionPageBreak,
+    // The callback triggers a full re-layout for each inserted break.
+    // Let long collections flow across pages in a single pass.
+    pageBreakBefore: collective ? undefined : sectionPageBreak,
     content,
   };
 }
