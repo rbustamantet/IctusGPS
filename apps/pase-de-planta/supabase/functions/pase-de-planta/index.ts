@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
-import { base, change, restoreCase, date, sevenDays, validBed } from './model.js';
+import { base, change, restoreCase, date, sevenDays } from './model.js';
 import { statsArchiveRow } from './statistics.js';
 import { PRIVACY_NOTICE_VERSION, validPrivacySession } from './privacy.js';
 
@@ -74,10 +74,20 @@ export async function handle(request: Request) {
     }
     if (!await acceptance(user.id, session)) throw new Failure(403, 'Acepta el aviso de confidencialidad al entrar.', 'privacy_required');
     if (route === 'GET /api/census') return response(await state());
-    if (route === 'GET /api/preferences') return response(checked(await admin.from('pdp_preferences').select('selected').eq('user_id', user.id).maybeSingle()) || {});
+    if (route === 'GET /api/my-census')
+      return response(checked(await admin.rpc('pdp_my_census', { p_actor: user.id })));
+    if (route === 'GET /api/preferences') {
+      // Older open clients still expect bed labels. Never accept them for new writes.
+      const ids = checked(await admin.from('pdp_preferences').select('selected').eq('user_id', user.id).maybeSingle())?.selected || [];
+      const cases = (await state()).cases;
+      return response({ selected: Object.keys(cases).filter(bed => ids.includes(cases[bed].id) || ids.includes(bed)) });
+    }
     if (route === 'PUT /api/preferences') {
-      const selected = Array.isArray(body.selected) ? [...new Set(body.selected.filter((s: unknown) => typeof s === 'string' && validBed(s)))].slice(0, 150) : [];
-      checked(await admin.from('pdp_preferences').upsert({ user_id: user.id, selected }));
+      if (!Array.isArray(body.caseIds))
+        throw new Failure(409, 'Recarga Pase de Planta para seleccionar pacientes por ingreso.');
+      if (body.caseIds.length > 150 || !body.caseIds.every(uuid))
+        throw new Failure(400, 'Selección de pacientes no válida.');
+      checked(await admin.rpc('pdp_save_selection', { p_actor: user.id, p_ids: [...new Set(body.caseIds)] }));
       return response({ ok: true });
     }
     if (route === 'GET /api/archive' || route === 'GET /api/statistics/archive') {
