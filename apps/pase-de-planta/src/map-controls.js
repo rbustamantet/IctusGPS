@@ -1,0 +1,144 @@
+import { zones } from './model.js';
+
+const icon = shapes => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shapes + '</svg>';
+export const transferIcon = icon('<path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/>');
+const searchIcon = icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>');
+const filtersIcon = icon('<path d="M3 6h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="17" r="2"/>');
+const reportIcon = icon('<path d="M5 2h10l4 4v16H5z M14 2v5h5M9 12h6m-6 4h6"/>');
+const plusIcon = icon('<path d="M12 4v16M4 12h16"/>');
+const refreshIcon = icon('<path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3m-1 5a8 8 0 0 0 15 3"/>');
+const cargoOptions = [['all', 'Todos'], ['ictus', 'Ictus'], ['general', 'Neurología General']];
+
+function areaChoices(mobile) {
+  const ectopic = ([, label]) => label.startsWith('Ectópicos · ');
+  const choice = ([key, label]) => '<label><input type="checkbox" data-area="' + key + '">' +
+    label.replace('Ectópicos · ', '') + '</label>';
+  return '<div class="area-groups">' +
+    '<fieldset><legend>' + (mobile ? 'Ubicación' : 'Áreas') + '</legend>' +
+    '<label><input type="checkbox" data-all-areas ' + (mobile ? '' : 'id="all-areas"') + '>Todas las áreas</label>' +
+    zones.filter(z => !ectopic(z)).map(choice).join('') + '</fieldset>' +
+    '<fieldset><legend>Ectópicos</legend>' + zones.filter(ectopic).map(choice).join('') + '</fieldset></div>';
+}
+const hideSwitch = mobile => '<label class="hide-switch"><input type="checkbox" role="switch" data-hide ' +
+  (mobile ? '' : 'id="hide"') + '>' + (mobile ? 'Ocultar camas vacías' : 'Ocultar vacías') + '</label>';
+
+export function mapControls(demo) {
+  return `<section class="controls" aria-label="Filtros y acciones del mapa">
+    <div class="map-tools">
+      <div class="location-field"><span id="area-label">Ubicación</span>
+        <button id="area-caption" aria-expanded="false" aria-controls="area-panel" aria-labelledby="area-label area-caption"></button>
+      </div>
+      <label class="cargo-field">Cargo<select id="cargo">${cargoOptions.map(([v,n]) =>
+        '<option value="' + v + '">' + (v === 'all' ? 'Todos los cargos' : n) + '</option>').join('')}</select></label>
+      <div class="bed-search"><label for="bed-search-input">Buscar<span class="sr-only"> cama o diagnóstico</span></label>
+        <div>${searchIcon}<input id="bed-search-input" type="search" maxlength="180" autocomplete="off" placeholder="Cama o diagnóstico">
+          <button id="bed-search-clear" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" hidden>×</button></div>
+      </div>
+      ${hideSwitch(false)}
+      <button id="open-filters" aria-haspopup="dialog" aria-controls="filter-sheet">${filtersIcon}Filtros</button>
+      <div class="map-actions">
+        <button id="allSummary">${reportIcon}Resumen</button>
+        <button id="transferList" title="Pendientes de traslado">${transferIcon}Traslados</button>
+        <button id="addBed" class="primary">${plusIcon}Añadir cama</button>
+      </div>
+    </div>
+    <div id="area-panel" hidden>${areaChoices(false)}</div>
+    <small id="bed-search-count" role="status"></small>
+    <div class="sync"><span id="status" role="status">${demo ? 'Demostración local' : 'Sincronizado con el servicio'}</span>
+      <button id="refresh">${refreshIcon}Actualizar</button></div>
+    <dialog id="filter-sheet" aria-labelledby="filter-title">
+      <div class="filter-head"><h2 id="filter-title">Filtros</h2><button id="cancel-filters" aria-label="Cerrar filtros" autofocus>×</button></div>
+      <div class="filter-body">
+        ${areaChoices(true)}
+        <fieldset class="cargo-options"><legend>Cargo</legend>
+          ${cargoOptions.map(([v,n]) => '<label><input type="radio" name="map-cargo" value="' + v + '"><span>' + n + '</span></label>').join('')}
+        </fieldset>
+        ${hideSwitch(true)}
+      </div>
+      <div class="filter-footer"><button id="reset-filters">Restablecer</button><button id="apply-filters" class="primary">Aplicar filtros</button></div>
+    </dialog>
+  </section>`;
+}
+
+function setAreas(root, areas) {
+  root.querySelector('[data-all-areas]').checked = !areas.length;
+  root.querySelectorAll('[data-area]').forEach(input => { input.checked = areas.includes(input.dataset.area); });
+}
+const checkedAreas = root => Array.from(root.querySelectorAll('[data-area]:checked'), el => el.dataset.area);
+
+export function bindMapControls(root, initial, apply) {
+  const find = selector => root.querySelector(selector);
+  const panel = find('#area-panel'), caption = find('#area-caption'), sheet = find('#filter-sheet');
+  const cargo = find('#cargo'), hide = find('#hide'), opener = find('#open-filters');
+  const search = find('#bed-search-input');
+  search.value = initial.search;
+  function showApplied({ area, cargo: service, hide: occupiedOnly }) {
+    setAreas(panel, area);
+    caption.textContent = area.length ? area.length + (area.length === 1 ? ' área' : ' áreas') : 'Todas las áreas';
+    caption.classList.toggle('filtered', !!area.length);
+    cargo.value = service;
+    hide.checked = occupiedOnly;
+    const active = !!area.length || service !== 'all' || occupiedOnly;
+    opener.classList.toggle('filtered', active);
+    opener.setAttribute('aria-label', active ? 'Filtros activos' : 'Filtros');
+  }
+  showApplied(initial);
+  function commit(filters) {
+    showApplied(filters);
+    apply(filters);
+  }
+  function applyDesktop() {
+    commit({area: checkedAreas(panel), cargo: cargo.value, hide: hide.checked});
+  }
+  caption.onclick = () => {
+    panel.hidden = !panel.hidden;
+    caption.setAttribute('aria-expanded', String(!panel.hidden));
+  };
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !panel.hidden && !sheet.open && (panel.contains(event.target) || event.target === caption)) {
+      caption.click();
+      caption.focus();
+    }
+  });
+  for (const group of [panel, sheet]) {
+    group.querySelector('.area-groups').onchange = event => {
+      setAreas(group, event.target.hasAttribute('data-all-areas') ? [] : checkedAreas(group));
+      if (group === panel) applyDesktop();
+    };
+  }
+  cargo.onchange = hide.onchange = applyDesktop;
+  // Mobile changes stay in the dialog until explicitly applied.
+  function draft(areas, service, occupiedOnly) {
+    setAreas(sheet, areas);
+    sheet.querySelectorAll('[name="map-cargo"]').forEach(radio => { radio.checked = radio.value === service; });
+    sheet.querySelector('[data-hide]').checked = occupiedOnly;
+  }
+  opener.onclick = () => {
+    draft(checkedAreas(panel), cargo.value, hide.checked);
+    sheet.showModal();
+    find('.filter-body').scrollTop = 0;
+  };
+  find('#reset-filters').onclick = () => draft([], 'all', false);
+  find('#apply-filters').onclick = () => {
+    commit({area: checkedAreas(sheet), cargo: sheet.querySelector('[name="map-cargo"]:checked').value,
+      hide: sheet.querySelector('[data-hide]').checked});
+    sheet.close();
+  };
+  find('#cancel-filters').onclick = () => sheet.close();
+  sheet.onclick = event => {
+    if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
+  };
+  const handle = find('.filter-head');
+  let startY;
+  handle.onpointerdown = event => {
+    if (!event.isPrimary || event.target.closest('button')) return;
+    startY = event.clientY;
+    handle.setPointerCapture(event.pointerId);
+  };
+  handle.onpointercancel = () => { startY = undefined; };
+  handle.onpointerup = event => {
+    if (startY !== undefined && event.clientY - startY >= 55) sheet.close();
+    startY = undefined;
+  };
+}
+

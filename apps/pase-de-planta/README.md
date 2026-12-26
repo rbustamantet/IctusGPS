@@ -116,3 +116,9 @@ La botonera conserva dos filas de cuatro controles, ahora con iconos SVG de traz
 ## Botonera adaptable (0.3.7)
 
 A partir de 521 px, los grupos de selección y herramientas comparten una fila. Hasta 520 px se muestran en dos filas. El reloj abre Últimas 24 horas sin contador en la botonera. El menú del propietario contiene Archivo, Equipo y Registro. Los permisos y las confirmaciones de administración se mantienen.
+
+## Filtros adaptables y selección (0.3.8)
+
+Hasta 820 px, Filtros abre un panel inferior con ubicación, cargo y la opción de ocultar camas vacías. Restablecer modifica la selección del panel. Aplicar filtros actualiza el mapa y cerrar sin aplicar conserva los filtros anteriores. En pantallas más anchas los cambios se aplican al instante. La búsqueda permanece visible.
+
+La estrella se llama Mis pacientes y Seleccionar abre Seleccionar mis pacientes. La selección sigue vinculada al código de cama. El botón Traslados y los avisos de traslado de las tarjetas comparten el mismo icono de doble flecha.

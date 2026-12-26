@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
+import * as mapControls from '../src/map-controls.js';
 import * as model from '../src/model.js';
 import * as statistics from '../src/statistics.js';
 import * as reportModel from '../src/report-model.js';
@@ -22,7 +23,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   dom.window.HTMLElement.prototype.scrollIntoView=function(){};
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
-  Object.assign(ctx,model,statistics,reportModel,privacy,pieCharts,operationalStatistics,paseTools,{
+  Object.assign(ctx,mapControls,model,statistics,reportModel,privacy,pieCharts,operationalStatistics,paseTools,{
     createPageNavigation,
     appVersion:'0.1.0',configured:false,config:{},TextEncoder,structuredClone,
     api:{get:async()=>{throw new Error('Demo must not query server');}},
@@ -43,10 +44,48 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('.registry-notice'),null);
   assert.ok(!$('#app').textContent.includes('No introducir datos identificativos'));
   assert.ok($('#map').textContent.includes('B4UI1'));
+  assert.ok($('.bed-notices .transfer-notice svg'));
+  assert.equal($('.transfer-notice svg').innerHTML,$('#transferList svg').innerHTML);
+  $('#transferList').click();
+  assert.equal($('#modal h2').textContent,'Pendientes de traslado');
+  $('#close').click();
+  $('#area-caption').click();
+  assert.equal($('#area-panel').hidden,false);
   $('[data-area="ui"]').click(); $('[data-area="urpa"]').click();
   assert.ok($('#map').textContent.includes('B4UI1'));assert.ok($('#map').textContent.includes('URPA3'));assert.ok(!$('#map').textContent.includes('B442.A'));
   $('#all-areas').click();assert.ok($('#map').textContent.includes('B442.A'));
-  $('#bed-search-toggle').click();$('#bed-search-input').value='b4ui1';
+  $('#area-caption').click();
+  const sheet = $('#filter-sheet');
+  const filter = selector => sheet.querySelector(selector);
+  $('#open-filters').click();
+  filter('[data-area="ui"]').click();
+  filter('[data-hide]').click();
+  filter('[value="ictus"]').click();
+  assert.ok($('#map').textContent.includes('B442.A'));
+  $('#cancel-filters').click();
+  $('#open-filters').click();
+  assert.equal(filter('[data-all-areas]').checked,true);
+  assert.equal(filter('[data-hide]').checked,false);
+  assert.equal(filter('[value="all"]').checked,true);
+  filter('[data-area="ui"]').click();
+  filter('[data-area="urpa"]').click();
+  filter('[data-hide]').click();
+  $('#apply-filters').click();
+  assert.equal(sheet.open,false);
+  assert.equal($('#hide').checked,true);
+  assert.equal($('#area-caption').textContent,'2 áreas');
+  assert.ok($('#open-filters').classList.contains('filtered'));
+  assert.ok($('#map').textContent.includes('B4UI1'));
+  assert.ok($('#map').textContent.includes('URPA3'));
+  assert.ok(!$('#map').textContent.includes('B442.A'));
+  assert.ok(!$('#map').textContent.includes('Sin caso cargado'));
+  $('#open-filters').click();
+  $('#reset-filters').click();
+  assert.equal($('#hide').checked,true);
+  $('#apply-filters').click();
+  assert.ok($('#map').textContent.includes('B442.A'));
+  assert.ok(!$('#open-filters').classList.contains('filtered'));
+  $('#bed-search-input').value='b4ui1';
   $('#bed-search-input').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
   assert.ok($('#map').textContent.includes('B4UI1'));assert.ok(!$('#map').textContent.includes('B442.A'));
   $('#bed-search-clear').click();assert.ok($('#map').textContent.includes('B442.A'));
@@ -67,6 +106,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   const emptyBed=vm.runInContext('allBeds(s).find(b=>!s.cases[b])',ctx);
   const pickBeds=async beds=>{
     $('#selectBeds').click();
+    assert.equal($('#modal h2').textContent,'Seleccionar mis pacientes');
     $('#modal').querySelectorAll('input[type="checkbox"]').forEach(input=>{input.checked=beds.includes(input.value);});
     $('#save').click();await turn();
   };
@@ -226,7 +266,7 @@ test('secondary menu preserves role visibility and opens archive, team and admin
   const ctx = dom.getInternalVMContext(), reads = [], writes = [];
   dom.window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
   dom.window.HTMLDialogElement.prototype.close = function() { this.open = false; };
-  Object.assign(ctx, model, statistics, reportModel, privacy, pieCharts, operationalStatistics, paseTools, {
+  Object.assign(ctx, mapControls, model, statistics, reportModel, privacy, pieCharts, operationalStatistics, paseTools, {
     createPageNavigation, appVersion: '0.3.4', configured: false, config: {}, TextEncoder, structuredClone,
     auth: { getUser: async () => null, signOut: async () => {} },
     api: {
@@ -248,7 +288,7 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.equal($('#secondary-menu'), null);
     assert.ok($('.nav-actions > #archive'));
     assert.deepEqual([...$('.nav-selection').querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
-      ['Todos', 'Mis camas', 'Elegir', 'Limpiar']);
+      ['Todos', 'Mis pacientes', 'Seleccionar', 'Limpiar']);
     const checkIconControls = () => {
       for (const control of dom.window.document.querySelectorAll('.nav-row > button, .secondary-menu > summary')) {
         assert.ok(control.title);
