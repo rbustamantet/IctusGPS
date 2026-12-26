@@ -1840,3 +1840,12 @@ button.stat-kpi::after {
 @media (prefers-reduced-motion: reduce) {
   .document-menu > summary[aria-busy="true"]::before { animation: none; }
 }
+
+#unsaved { width: min(440px, 94vw); }
+#unsaved .modalbody { margin: 0; }
+#unsaved .modalfoot { justify-content: space-between; }
+#unsaved .modalfoot button { flex: 1 1 auto; }
+@media (max-width: 460px) {
+  #unsaved .modalfoot { flex-direction: column; }
+  #unsaved .modalfoot button { min-height: 44px; }
+}

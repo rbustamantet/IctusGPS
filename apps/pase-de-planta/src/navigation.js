@@ -1,5 +1,5 @@
 // Same-document navigation: Back/Forward never re-authenticate between these views.
-export function createPageNavigation({ history, events, canNavigate, renderMap, renderStatistics, url }) {
+export function createPageNavigation({ history, events, canNavigate, renderMap, renderStatistics, url, beforeTraverse }) {
   let restoring = false;
   let returnToList = null, returnToIndicator = null, closingCase = false;
   const view = () => history.state?.paseDePlanta?.view === 'statistics' ? 'statistics' : 'map';
@@ -71,6 +71,17 @@ export function createPageNavigation({ history, events, canNavigate, renderMap, 
     if (view() === 'statistics') history.back();
     else renderMap();
   }
-  events.addEventListener('popstate', restore);
+  // A popstate event arrives after the browser moved. If the editor stays
+  // open, return to its existing entry without re-rendering the form.
+  let undoing = false;
+  events.addEventListener('popstate', () => {
+    if (undoing) { undoing = false; return; }
+    if (!beforeTraverse || closingCase || !canNavigate()) return restore();
+    const forward = view() === 'statistics' && !returnToList && !returnToIndicator;
+    beforeTraverse(restore, () => {
+      undoing = true;
+      if (forward) history.back(); else history.forward();
+    });
+  });
   return { rendered, restore, backToMap, openStatisticsList, openStatisticsCase, closeStatisticsCase };
 }

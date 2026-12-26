@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createPageNavigation} from '../src/navigation.js';
-function surface(){
+function surface(beforeTraverse){
  const events=new EventTarget(),entries=[null],renders=[];let index=0,allowed=true;
  const history={get state(){return entries[index]},replaceState(s){entries[index]=structuredClone(s)},pushState(s){entries.splice(index+1);entries.push(structuredClone(s));index++},
  back(){if(index){index--;events.dispatchEvent(new Event('popstate'))}},forward(){if(index+1<entries.length){index++;events.dispatchEvent(new Event('popstate'))}}};
- let nav;nav=createPageNavigation({history,events,url:()=> 'https://www.ictusgps.com/www/pase-de-planta/',canNavigate:()=>allowed,
+ let nav;nav=createPageNavigation({history,events,beforeTraverse,url:()=> 'https://www.ictusgps.com/www/pase-de-planta/',canNavigate:()=>allowed,
  renderMap:()=>{renders.push('map');nav.rendered('map')},renderStatistics:()=>{renders.push('statistics');nav.rendered('statistics')}});
  return{history,entries,renders,nav,revoke:()=>{allowed=false}};
 }
@@ -56,4 +56,25 @@ test('indicator, case and browser Back use distinct anonymous entries',()=>{
  assert.deepEqual(s.renders,[]);
  s.history.forward();assert.deepEqual(s.history.state.paseDePlanta,{view:'statistics'});
  assert.deepEqual(returned,['list','indicator']);
+});
+
+test('cancelled Back and Forward keep the editor and navigation history intact',()=>{
+ let proceed=false,returned=0;
+ const s=surface((go,undo)=>proceed ? go() : undo());
+ s.nav.rendered('statistics');
+ s.nav.openStatisticsList(()=>returned++);
+ s.nav.openStatisticsCase(()=>returned++);
+ s.history.back();
+ assert.ok(s.history.state.paseDePlanta.caseOpen);
+ assert.equal(returned,0);
+ proceed=true;s.history.back();
+ assert.equal(returned,1);
+ assert.ok(s.history.state.paseDePlanta.listOpen);
+ s.history.back();s.history.back();
+ assert.equal(returned,2);
+ assert.deepEqual(s.renders,['map']);
+ proceed=false;s.history.forward();
+ assert.equal(s.history.state.paseDePlanta.view,'map');
+ assert.deepEqual(s.renders,['map']);
+ assert.equal(s.entries.length,4);
 });

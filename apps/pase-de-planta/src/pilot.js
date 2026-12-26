@@ -114,14 +114,74 @@ let evolutionDraftContext=null, bedSearch='';
 const draftScope=()=>demo ? 'demo' : (user?.userId || '')+':'+(privacySession || '');
 function captureEvolutionDraft() { evolutionDraftContext?.capture(); }
 function pruneEvolutionDrafts() { evolutionDrafts.prune(draftScope(),Object.values(s.cases).map(c=>c.id)); }
+// Only compare editable fields. No patient data is added to history or storage.
+let modalChanged = () => false;
+function watchModal(dialog) {
+  const controls = [...dialog.querySelectorAll(
+    '#caseform :is(input,textarea,select), #transfer-form :is(input,select), #task-text, ' +
+    '#target, #move-new-code, #newbed, #restore-bed, .checkboxgrid input, #email'
+  )].filter(field => !field.disabled && !field.readOnly);
+  const value = field => field.type === 'checkbox' ? field.checked : field.value;
+  const initial = controls.map(value);
+  modalChanged = () => dialog.open && dialog.isConnected && (
+    evolutionDraftContext?.changed() ||
+    controls.some((field,i) => field.isConnected &&
+      !(field.id === 'other-destination-input' && field.closest('label').hidden) &&
+      (field.validity.badInput || value(field) !== initial[i]))
+  );
+}
+function criteriaChanged() {
+  return [...document.querySelectorAll('#indicator-settings input')].some(
+    field => field.validity.badInput || field.value !== field.defaultValue
+  );
+}
+function askBeforeLeaving(leave, stay = () => {}, criteria = false) {
+  if (criteria ? !criteriaChanged() : !modalChanged()) return leave();
+  const warning = $('#unsaved');
+  if (warning.open) return;
+  const draft = !criteria && !!evolutionDraftContext;
+  const field = document.activeElement;
+  const body = $('#modal .modalbody');
+  warning.querySelector('p').textContent = draft
+    ? 'La evolución no se ha guardado en el registro. Si cierras, se conservará como borrador en esta pestaña durante la sesión.'
+    : criteria ? 'Si sales, se perderán los cambios que no hayas aplicado a los criterios.'
+    : 'Si sales ahora, se perderán los cambios que has hecho.';
+  const exit = $('#leave-editor');
+  exit.textContent = draft ? 'Cerrar con borrador' : 'Descartar cambios';
+  exit.className = draft ? '' : 'danger';
+  const finish = approved => {
+    warning.close();
+    warning.oncancel = exit.onclick = $('#keep-editing').onclick = null;
+    if (approved && (!body || body.isConnected)) {
+      if (!criteria) modalChanged = () => false;
+      leave();
+    } else {
+      stay();
+      if (field?.isConnected) field.focus({preventScroll:true});
+    }
+  };
+  $('#keep-editing').onclick = () => finish(false);
+  warning.oncancel = event => { event.preventDefault(); finish(false); };
+  exit.onclick = () => finish(true);
+  warning.showModal();
+}
 window.addEventListener('beforeunload',event=>{
   captureEvolutionDraft();
-  if(evolutionDrafts.has(draftScope())) {event.preventDefault();event.returnValue='';}
+  if(modalChanged() || criteriaChanged() || evolutionDrafts.has(draftScope())) {event.preventDefault();event.returnValue='';}
 });
 const pageNavigation = createPageNavigation({
   history: window.history, events: window, url: () => location.href,
   canNavigate: () => demo || !!(user && privacyAccepted),
   renderMap: () => draw(), renderStatistics: () => showStats(),
+  beforeTraverse: (proceed, undo) => {
+    // A statistics case has its own history entry. Returning to the list
+    // keeps the underlying criteria form intact.
+    if ($('#unsaved')?.open || $('#modal[open] #modal-content')?.inert) undo();
+    else if (modalChanged()) askBeforeLeaving(proceed, undo);
+    else if (statsPage && window.history.state?.paseDePlanta?.view !== 'statistics')
+      askBeforeLeaving(proceed, undo, true);
+    else proceed();
+  },
 });
 function clearPrivacySession() {
   evolutionDraftContext=null; evolutionDrafts.clear();
@@ -277,12 +337,18 @@ function header() {
 function shell(html) {
   summaryJob?.abort();
   captureEvolutionDraft(); evolutionDraftContext=null;
+  modalChanged = () => false;
   $('#app').innerHTML =
     header() +
     html +
     footer() +
-    '<dialog id="modal"><div id="modal-content"></div></dialog>';
-  $('#logout')?.addEventListener('click', logout);
+    '<dialog id="modal"><div id="modal-content"></div></dialog>' +
+    '<dialog id="unsaved" role="alertdialog" aria-labelledby="unsaved-title" aria-describedby="unsaved-message">' +
+    '<div class="modalhead"><h2 id="unsaved-title">Cambios sin guardar</h2></div>' +
+    '<p class="modalbody" id="unsaved-message"></p><div class="modalfoot">' +
+    '<button type="button" class="primary" id="keep-editing" autofocus>Seguir editando</button>' +
+    '<button type="button" id="leave-editor"></button></div></dialog>';
+  $('#logout')?.addEventListener('click', () => askBeforeLeaving(logout, undefined, true));
 }
 function alertPanel(text) {
   return '<div class="alert">' + e(text) + '</div>';
@@ -441,7 +507,7 @@ async function refresh(force = true) {
     const { census: x, caseIds } = (await registryApi.get('/api/my-census')).data;
     if (pending || previous !== s || previousSelection !== selected) return;
     if (!privacyAccepted || privacySession !== refreshingSession || !user || demo) return;
-    if (statsPage && $('#modal')?.open) return;
+    if ($('#modal')?.open || criteriaChanged()) return;
     lastSync = Date.now();
     const changed = selected.length !== caseIds.length || caseIds.some((id,i) => selected[i] !== id);
     if (x.revision !== s.revision || changed || force) {
@@ -685,6 +751,7 @@ function modal(title, body, actions = '', explanation = '') {
   d.onclose = () => {if(!d.open){captureEvolutionDraft();evolutionDraftContext=null;}disposePdfResources();};
   d.oncancel = event => {
     event.preventDefault();
+    if (d.querySelector('#modal-content').inert) return;
     const menu = d.querySelector('.document-menu[open]');
     if (!menu) {
       if (!dismissInfo(d)) close();
@@ -702,6 +769,7 @@ function modal(title, body, actions = '', explanation = '') {
     '<p class="error" id="modal-error" role="alert"></p></div>' +
     (actions ? '<div class="modalfoot">' + actions + '</div>' : '');
   $('#close').onclick = close;
+  watchModal(d);
   if (!d.open) d.showModal();
 }
 function merror(err) {
@@ -710,10 +778,13 @@ function merror(err) {
   else status(typeof err === 'string' ? err : fmtErr(err), true);
 }
 function close() {
-  if (statsPage && pageNavigation.closeStatisticsCase()) return;
-  dismissModal();
+  askBeforeLeaving(() => {
+    if (statsPage && pageNavigation.closeStatisticsCase()) return;
+    dismissModal();
+  });
 }
 function dismissModal() {
+  modalChanged = () => false;
   summaryJob?.abort();
   captureEvolutionDraft(); evolutionDraftContext=null;
   $('#modal').querySelector('.document-menu[open]')?.removeAttribute('open');
@@ -723,6 +794,8 @@ async function mutate(m, afterSave) {
   if (!demo && !privacyAccepted) { privacyScreen(); return; }
   if (pending) return;
   pending = true;
+  const editing = $('#modal[open] #modal-content');
+  if (editing) editing.inert = true;
   const mutationSession = privacySession, mutationUser = user?.userId;
   const statisticsDialog = statsPage ? $('#modal') : null;
   const statisticsBody = statisticsDialog?.querySelector('.modalbody');
@@ -775,6 +848,7 @@ async function mutate(m, afterSave) {
     }
     return false;
   } finally {
+    if (editing) editing.inert = false;
     pending = false;
   }
 }
@@ -879,10 +953,10 @@ function openCase(b) {
       '</div>',
     '<button id="edit">Editar ficha</button><button id="move">Mover de cama</button><button id="transferOpen">↗ Traslado</button><button class="primary" id="evolve">＋ Evolución</button>'
   );
-  $('#edit').onclick = () => editCase(b, c);
-  $('#move').onclick = () => move(b, c);
-  $('#transferOpen').onclick = () => transferForm(b);
-  $('#evolve').onclick = () => evolve(b, c);
+  $('#edit').onclick = () => askBeforeLeaving(() => editCase(b, c));
+  $('#move').onclick = () => askBeforeLeaving(() => move(b, c));
+  $('#transferOpen').onclick = () => askBeforeLeaving(() => transferForm(b));
+  $('#evolve').onclick = () => askBeforeLeaving(() => evolve(b, c));
   bindTasks(b,c);
   $('#modal').querySelectorAll('[data-copy-evolution]').forEach(button => {
     button.onclick = () => copyEvolution(button, c.evolutions[Number(button.dataset.copyEvolution)].text);
@@ -908,16 +982,17 @@ function taskPanel(c) {
       '<p class="muted">No hay tareas completadas.</p>') + '</div></details></details>';
 }
 function bindTasks(b,c) {
-  const reopen = (completedOpen = $('#completed-tasks').open) => {
+  const reopen = (completedOpen = $('#completed-tasks').open, text = $('#task-text').value) => {
     const scrollTop = $('.modalbody').scrollTop;
     return () => {
       openCase(b);
       $('#task-panel').open = true;
+      $('#task-text').value = text;
       $('#completed-tasks').open = completedOpen;
       $('.modalbody').scrollTop = scrollTop;
     };
   };
-  $('#task-add-form').onsubmit=event=>{event.preventDefault();if($('#task-add-form').reportValidity()) mutate({action:'task',taskAction:'add',bed:b,caseId:c.id,text:$('#task-text').value},reopen());};
+  $('#task-add-form').onsubmit=event=>{event.preventDefault();if($('#task-add-form').reportValidity()) mutate({action:'task',taskAction:'add',bed:b,caseId:c.id,text:$('#task-text').value},reopen(undefined,''));};
   $('#modal').querySelectorAll('[data-task]').forEach(input=>{input.onchange=async()=>{
     const original=caseTasks(c).find(t=>t.id===input.dataset.task);input.disabled=true;
     const ok=await mutate({action:'task',taskAction:'toggle',taskId:input.dataset.task,done:input.checked,bed:b,caseId:c.id},reopen(input.checked ? false : $('#completed-tasks').open));
@@ -1083,6 +1158,7 @@ function transferForm(b) {
     (history ? '<details class="transfer-log"><summary>Historial de traslado</summary>' + history + '</details>' : '') +
     '<p class="muted transfer-hint">Gestionar el traslado no libera la cama. El alta se registra por separado.</p>',
     '<button id="back-patient">Volver a la ficha</button>');
+  $('#transfer-form').onsubmit = event => event.preventDefault();
   const sel = $('#transfer-destination');
   const other = $('#other-destination-input');
   const syncOther = () => {
@@ -1109,7 +1185,7 @@ function transferForm(b) {
   });
   $('#save-destination')?.addEventListener('click', () => save('destination'));
   $('#decline-transfer')?.addEventListener('click', () => save('declined'));
-  $('#back-patient').onclick = () => openCase(b);
+  $('#back-patient').onclick = () => askBeforeLeaving(() => openCase(b));
 }
 function evolve(b, c) {
   modal(
@@ -1139,7 +1215,7 @@ function evolve(b, c) {
     if(JSON.stringify(value)===JSON.stringify(initial)) evolutionDrafts.remove(scope,c.id);
     else evolutionDrafts.set(scope,c.id,value);
   };
-  evolutionDraftContext={capture};
+  evolutionDraftContext={capture, changed: () => JSON.stringify(fields()) !== JSON.stringify(initial)};
   form.addEventListener('input',capture);form.addEventListener('change',capture);
   $('#draft-discard').onclick=()=>{
     if(!confirm('¿Descartar el borrador de evolución y sus cambios no guardados?')) return;
@@ -1251,18 +1327,20 @@ function choose() {
     ];
     const session = privacySession, actor = user?.userId, local = demo;
     save.disabled = true;
+    const editor = $('#modal-content');
+    editor.inert = true;
     try {
       if (!demo) await registryApi.put('/api/preferences', { caseIds: next });
       if (privacySession !== session || user?.userId !== actor || local !== demo) return;
       selected = next;
       if (demo) keepDemo();
       mode = next.length ? 'mine' : 'all';
-      if (save.isConnected) close();
+      if (save.isConnected) dismissModal();
       if (!statsPage) renderMap();
     } catch (err) {
       save.disabled = false;
       if (save.isConnected) merror(err);
-    }
+    } finally { editor.inert = false; }
   };
 }
 async function clearSelectedPatients() {
@@ -1625,7 +1703,7 @@ function restoreArchivedCase(c) {
     '<p><strong>'+e(c.bed)+' · '+e(diagnosisTitle(c.diagnosis))+'</strong></p><label>Cama de destino<select id="restore-bed"'+(!available.length?' disabled':'')+'>'+
     '<option value="">'+(available.length?'Selecciona una cama libre':'No hay camas libres')+'</option>'+opts(available.map(b=>[b,b]),preferred)+'</select></label>',
     '<button id="restore-cancel">Volver al archivo</button><button id="restore-confirm" class="primary"'+(!available.length?' disabled':'')+'>Confirmar recuperación</button>');
-  $('#restore-cancel').onclick=()=>openArchive();
+  $('#restore-cancel').onclick=()=>askBeforeLeaving(() => openArchive());
   $('#restore-confirm').onclick=()=>{
     const bed=$('#restore-bed').value;
     if(!bed) return merror('Selecciona una cama libre.');
@@ -1911,6 +1989,7 @@ function bindIndicatorSettings() {
   if (!form) return;
   const apply = value => {
     statsIndicatorSettings=indicatorSettings(value);
+    form.reset();
     try { localStorage.setItem(indicatorSettingsKey,JSON.stringify(statsIndicatorSettings)); } catch {}
     drawStatistics();
   };
@@ -2123,6 +2202,7 @@ function drawStatistics(historyOnly = false) {
   bindComparison();
   if (historyOnly) return;
   const criteriaOpen = $('.indicator-criteria')?.open;
+  const criteria = criteriaChanged() ? $('#indicator-settings') : null;
   $('#stats-panel-census').innerHTML = current;
   $('#stats-panel-transfers').innerHTML = pending;
   if (criteriaOpen) $('.indicator-criteria').open = true;
@@ -2132,7 +2212,8 @@ function drawStatistics(historyOnly = false) {
       figure.classList.toggle('selected', figure.dataset.chart === statsChart);
     });
   };
-  bindIndicatorSettings();
+  if (criteria) $('#indicator-settings').replaceWith(criteria);
+  else bindIndicatorSettings();
   $('#stats-content').querySelectorAll('[data-stat-bed]').forEach(button => {
     button.onclick = () => openStatisticsPatient(button);
   });
@@ -2173,7 +2254,7 @@ async function loadStatsArchive(append = false) {
   } catch (err) {
     if (token !== statsLoadId || !statsPage) return;
     stateEl.innerHTML = '<span class="error">' + e(fmtErr(err)) + '</span><button id="stats-retry">Actualizar estadísticas</button>';
-    $('#stats-retry').onclick = () => demo ? showStats() : refresh();
+    $('#stats-retry').onclick = () => $('#stats-refresh').click();
   }
 }
 function statsPeriodText(short, from = statsStart, to = statsEnd) {
@@ -2270,7 +2351,10 @@ function showStats() {
     if (button) openStatisticsGroup(button);
   });
   $('#stats-back').onclick = pageNavigation.backToMap;
-  $('#stats-refresh').onclick = () => demo ? showStats() : refresh();
+  $('#stats-refresh').onclick = () => askBeforeLeaving(() => {
+    $('#indicator-settings')?.reset();
+    if (demo) showStats(); else refresh();
+  }, undefined, true);
   if (demo) status('Demostración local');
   else if (lastSync) status('Sincronizado · ' + clockTime(lastSync));
   const range = $('#stats-range'), start = $('#stats-start'), end = $('#stats-end');
@@ -2408,9 +2492,12 @@ async function showTeam() {
     $('#invite').onclick = async () => {
       const el = $('#email');
       if (!el.reportValidity() || !el.value) return;
+      const email = el.value;
       try {
-        const r = (await registryApi.post('/api/team/invite', { email: el.value }))
+        const r = (await registryApi.post('/api/team/invite', { email }))
           .data;
+        if (!el.isConnected || el.value !== email) return;
+        el.value = '';
         $('#invite-feedback').textContent = 'Correo autorizado. Comparte con el destinatario el enlace: ' + r.joinUrl;
       } catch (err) {
         merror(err);
@@ -2424,7 +2511,7 @@ async function showTeam() {
             if (!confirm('¿Retirar el acceso de este profesional?')) return;
             try {
               await registryApi.post('/api/team/remove', { userId: b.dataset.revoke });
-              showTeam();
+              if (b.isConnected) b.closest('.archiverow').remove();
             } catch (err) {
               merror(err);
             }
