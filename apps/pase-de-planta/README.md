@@ -156,3 +156,7 @@ El censo compara todos los ingresos con las 28 camas asignadas al servicio. Si s
 ## Regreso desde una ficha en Estadísticas (0.3.15)
 
 Las fichas de Traslados y Planificación de salidas se abren sobre la pestaña activa. Cerrar, Escape y Atrás devuelven el foco a la fila de origen y conservan la posición de la página y de la lista. Si el paciente ha salido de esa lista, se conserva la posición de la página dentro de los límites del contenido actualizado. El historial de navegación solo recibe una marca de apertura, sin datos de la ficha.
+
+## Ayuda en Estadísticas (0.3.16)
+
+En Censo actual, Traslados y Actividad histórica, los iconos de información despliegan explicaciones bajo el título. Otro toque o Escape las cierran. Las fechas, los recuentos, los avisos de datos incompletos y el exceso de ocupación siguen visibles. El informe A4 conserva las explicaciones completas.

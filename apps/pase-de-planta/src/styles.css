@@ -1352,7 +1352,7 @@ pre {
   #stats-document > summary svg { display: none; }
 }
 .stat-section { margin:14px 0 28px; }
-.stat-section-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:13px; }
+.stat-section-head { display:flex; flex-wrap:wrap; gap:4px 16px; margin:-4px 0 13px; }
 .stat-section h2 { font-size:21px; color:#173b64; margin:0 0 4px; letter-spacing:-.3px; }
 .stat-section-head p { color:var(--muted); font-size:13px; margin:0; }
 .stat-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:0 0 13px; }
@@ -1379,6 +1379,24 @@ pre {
 .stat-panel { background:white; border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0; }
 .stat-panel h3 { margin:0 0 12px; font-size:16px; color:#1b5082; }
 .stat-panel h3:not(:first-child) { margin-top:18px; }
+.stats-heading { margin:0 0 12px; }
+.stats-title { display:flex; align-items:center; gap:4px; }
+.stats-title h2, .stats-title h3 { margin:0; }
+.stats-info {
+  display:grid; place-items:center; flex:none; width:42px; height:42px; padding:0;
+  margin:-8px -8px -8px -4px; border:0; background:transparent; color:#215d96;
+}
+.stats-info svg { width:20px; height:20px; }
+.stats-info:hover, .stats-info[aria-expanded="true"] { background:transparent; box-shadow:none; color:var(--navy); }
+.stats-info[aria-expanded="true"] svg, .stats-info:hover svg {
+  background:#d8e9fa; border-radius:50%; box-shadow:0 0 0 4px #d8e9fa;
+}
+.stats-info:focus-visible { outline-offset:-5px; border-radius:50%; }
+.stats-explanation {
+  margin:10px 0 0; padding:10px 13px; font-size:.875rem; line-height:1.5; color:#284b69;
+  background:#edf5fc; border-left:3px solid #3475b0; border-radius:4px 8px 8px 4px;
+  max-width:76ch; overflow-wrap:anywhere;
+}
 .stat-panel h4 { font-size:13px; margin:16px 0 8px; color:#3e617d; }
 .stat-panel .muted { font-size:13px; margin:7px 0; }
 .stat-panel .stat-kpis.compact { grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:7px; }
@@ -1585,13 +1603,14 @@ pre {
   display:flex; flex-direction:column; justify-content:space-between; gap:14px;
   padding:clamp(16px,2vw,26px); background:#edf4fc; border-color:#c9daeb;
 }
-.service-occupancy h3, .service-occupancy .stat-note { margin:0; }
+.service-occupancy .stats-heading { margin:0; }
+.service-occupancy .stats-explanation { background:#ffffffcf; }
+.service-occupancy > div:last-child { margin-block:auto; }
 .service-figures { flex-wrap:wrap; font-size:clamp(27px,3vw,40px); line-height:1.15; letter-spacing:-.03em; }
 .occupancy-caption { margin-top:4px; color:#49657e; font-size:.8125rem; }
 .service-occupancy .occupancy-bar { margin:14px 0 9px; height:13px; background:#d2e2f1; }
 .service-occupancy .occupancy-fill, .physical-occupancy [data-area="own"] .occupancy-fill { background:#184e91; }
 .occupancy-status { color:#184e91; font-weight:650; font-size:.875rem; }
-.service-occupancy .stat-note { color:#49657e; font-size:.8125rem; }
 .service-occupancy.over-capacity { border-color:#e4c28b; background:#fff7eb; }
 .over-capacity .occupancy-status, .over-capacity .service-figures strong:last-child { color:#95480a; }
 .physical-occupancy ul { margin:0; padding:0; list-style:none; display:grid; gap:15px; }

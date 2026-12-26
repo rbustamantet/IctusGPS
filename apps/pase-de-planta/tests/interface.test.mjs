@@ -236,6 +236,28 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.ok($('#stats-period-short').textContent.includes(model.date().slice(0,4)));
   assert.equal($('#stats-status').textContent,'');
   const censusBefore=$('#stats-content .stat-kpis').textContent;
+  const checkInfo=(section,keys)=>{
+    const buttons=[...$('#stats-panel-'+section).querySelectorAll('button.stats-info')];
+    assert.deepEqual(buttons.map(b=>b.getAttribute('aria-controls')),keys.map(k=>'stats-help-'+k));
+    for (const button of buttons) {
+      const help=$('#'+button.getAttribute('aria-controls'));
+      assert.equal(button.getAttribute('aria-expanded'),'false');
+      assert.ok(help.hidden && help.textContent.trim());
+      assert.ok(button.getAttribute('aria-label').includes(button.previousElementSibling.textContent));
+      button.focus();
+      button.querySelector('svg').dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));
+      assert.equal(button.getAttribute('aria-expanded'),'true');
+      assert.equal(help.hidden,false);
+      button.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+      assert.ok(help.hidden);
+      assert.equal(dom.window.document.activeElement,button);
+      button.click();assert.equal(help.hidden,false);
+      button.click();assert.ok(help.hidden);
+    }
+  };
+  checkInfo('census',['census','service','beds','stays']);
+  assert.match($('#stats-help-service').textContent,/28 camas/);
+  assert.match($('#stats-help-stays').textContent,/acumulativos/);
   const checkChart=key=>{
     const choice=$('.stat-pie-selector input:checked');
     assert.equal(choice.value,key);
@@ -257,11 +279,15 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
     assert.equal(dom.window.document.activeElement,$('#stats-tab-'+target));
   };
   $('#stats-tab-transfers').click();checkTab('transfers');
+  checkInfo('transfers',['transfers','delays']);
+  assert.match($('#stats-help-delays').textContent,/medianas/);
   keyTab('transfers','ArrowRight','history');
   keyTab('history','ArrowRight','census');
   keyTab('census','ArrowLeft','history');
   keyTab('history','Home','census');
   keyTab('census','End','history');
+  checkInfo('history',['history','events']);
+  assert.ok($('#stats-panel-history .stat-section-head').textContent.includes('Archivo completo'));
   assert.equal(dom.window.history.length,historyLength);
   assert.equal(reportSelections.length,chartReportCount);
   const selectPeriod=async value=>{
@@ -272,6 +298,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
     assert.equal($('#stats-period-error').textContent,'');
   };
   await selectPeriod('month');
+  checkInfo('history',['history','events']);
   assert.equal($('#stats-start').value,model.date().slice(0,7)+'-01');
   await selectPeriod('all');
   assert.equal($('#stats-start').value,'');
@@ -350,6 +377,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   const excess=renderOccupancy([...model.fixed.filter(b=>b!=='B4UI1'),'URG1','URG2']);
   assert.match(excess.querySelector('.over-capacity').textContent,/103,6 %/);
   assert.match(excess.querySelector('.occupancy-status').textContent,/1 paciente por encima/);
+  assert.equal(excess.querySelector('.occupancy-status').closest('[hidden]'),null);
   assert.ok(excess.querySelector('.service-occupancy .occupancy-excess'));
   assert.ok(Math.abs(parseFloat(excess.querySelector('.service-occupancy .occupancy-fill').style.width)-2800/29)<.001);
   assert.equal(excess.querySelector('.physical-occupancy .occupancy-excess'),null);
