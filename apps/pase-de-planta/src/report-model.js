@@ -191,7 +191,7 @@ export function activityChart({ timeline, monthly }) {
 }
 
 // Use the full archive so an admission and discharge on the same day still count.
-// Only the pending transfer list needs bed-level information.
+// Only the two planning lists need bed-level information.
 export function makeDailyReport(census, archive, generatedAt = new Date().toISOString()) {
   const today = reportDay(generatedAt);
   const x = calculateStatistics(Object.values(census.cases), archive, today, today, today);
@@ -202,6 +202,13 @@ export function makeDailyReport(census, archive, generatedAt = new Date().toISOS
       status: transferLabel(c.transfer), requested: request?.date ?? null, days: request?.days ?? null,
     };
   }).sort((a,b) => (b.days ?? -1) - (a.days ?? -1) || a.bed.localeCompare(b.bed, 'es', { numeric: true }));
+  const forecastRows = x.forecast.map(c => {
+    const days = elapsedDays(c.admission, today);
+    return {
+      bed: c.bed, cargo: cargoName(c.cargo), location: zones.find(([key]) => key === zone(c.bed))?.[1],
+      admission: days === null ? null : c.admission, days,
+    };
+  }).sort((a,b) => a.bed.localeCompare(b.bed, 'es', { numeric: true }));
   const areas = [
     ['Unidad de Ictus', ['ui']], ['Planta de Neurología', ['ward']],
     ['Ectópicos y Urgencias', ['ucri', 'uca', 'urpa', 'a', 'b', 'er']],
@@ -210,7 +217,7 @@ export function makeDailyReport(census, archive, generatedAt = new Date().toISOS
   const forecastBy = predicate => x.forecast.filter(predicate).length;
   return {
     kind: 'daily', title: 'Informe diario', subtitle: displayDate(today), generatedAt,
-    active: x.active, admissions: x.admitted, forecast: x.forecast.length, transfers, legacy: x.legacy,
+    active: x.active, admissions: x.admitted, forecast: forecastRows.length, forecastRows, transfers, legacy: x.legacy,
     byCargo: [
       ['Ictus', x.activeIctus, x.admittedIctus, forecastBy(c => c.cargo === 'ictus')],
       ['Neurología General', x.activeGeneral, x.admittedGeneral, forecastBy(c => c.cargo === 'general')],

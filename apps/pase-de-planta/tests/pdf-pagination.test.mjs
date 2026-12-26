@@ -123,6 +123,7 @@ test('daily report prints an empty day or a paginated transfer list without clin
     assert.equal(pages.length===1,count<=4);
     const text=pages.flat().map(l=>l.text).join(' ');
     assert.doesNotMatch(text,/PRIVATE/);
+    assert.match(text,/No hay altas previstas/);
     if(!count)assert.match(text,/No hay solicitudes pendientes/);
     else {
       assert.match(text,/Sin fecha/);
@@ -130,5 +131,34 @@ test('daily report prints an empty day or a paginated transfer list without clin
       for(const page of pages)assert.ok(page.some(l=>l.text==='Cama'));
       for(const bed of Object.keys(census.cases))assert.equal(pages.flat().filter(l=>l.text===bed).length,1);
     }
+  }
+});
+
+test('daily forecast table follows transfers and repeats its title and labels with each group of beds',async()=>{
+  const { makeDailyReport } = await import('../src/report-model.js');
+  for (const [transfers, forecasts] of [[4,5],[12,3],[0,62]]) {
+    const census={cases:{}};
+    for(let i=0;i<transfers+forecasts;i++){
+      const forecast=i>=transfers;
+      const bed=(forecast?'A':'B')+(300+i)+'.A';
+      census.cases[bed]={id:bed,bed,cargo:'general',admission:'2026-12-25',diagnosis:'PRIVATE',
+        transfer:forecast?'none':'managed',destination:'Destino',dischargeForecast:forecast};
+    }
+    const daily=makeDailyReport(census,[],'2026-12-26T14:00:00Z');
+    const pages=(await render(reportDefinition(daily,census))).map(lines);
+    assert.equal(pages.length===1,transfers===4);
+    const beds=[];
+    for(const [index,page] of pages.entries()){
+      const rows=page.map(l=>l.text);
+      const onPage=rows.filter(t=>/^A\d+\.A$/.test(t));
+      assert.equal(rows.filter(t=>t==='Altas previstas').length,(index===0?3:0)+(onPage.length?1:0));
+      if(onPage.length) {
+        assert.ok(rows.includes('Estancia') && rows.includes('Cama') && rows.includes('1 día'));
+        assert.ok(rows.lastIndexOf('Altas previstas') < rows.indexOf(onPage[0]));
+      }
+      assert.doesNotMatch(rows.join(' '),/PRIVATE/);
+      beds.push(...onPage);
+    }
+    assert.deepEqual(beds,daily.forecastRows.map(f=>f.bed));
   }
 });

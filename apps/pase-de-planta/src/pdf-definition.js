@@ -16,12 +16,12 @@ function sectionPageBreak(node, following) {
   return node.headlineLevel === 1 && following.length === 0;
 }
 const empty = text => ({ text: text || 'Sin registros.', color: '#60758a', margin: [0, 3, 0, 6] });
-const table = (headers, rows, widths) => rows.length ? ({
+const table = (headers, rows, widths, verticalPadding = 7) => rows.length ? ({
   table: { headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths: widths || headers.map(() => '*'), body: [
     headers.map(text => ({ text, bold: true, color: 'white', fillColor: blue })),
     ...rows.map((row, i) => row.map(value => ({ text: String(value ?? '—'), fillColor: i % 2 ? 'white' : pale }))),
   ] }, layout: { hLineWidth: () => .35, vLineWidth: () => 0, hLineColor: () => line,
-    paddingLeft: () => 7, paddingRight: () => 7, paddingTop: () => 7, paddingBottom: () => 7 },
+    paddingLeft: () => 7, paddingRight: () => 7, paddingTop: () => verticalPadding, paddingBottom: () => verticalPadding },
   margin: [0, 2, 0, 8], fontSize: 8.5,
 }) : empty();
 function dailyContent(r) {
@@ -30,13 +30,29 @@ function dailyContent(r) {
     ['Traslados pendientes', r.transfers.length, '#905512'], ['Altas previstas', r.forecast, '#08735d'],
   ];
   const note = text => ({ text, color: '#49637a', fontSize: 8.5, margin: [0, 0, 0, 4] });
-  const breakdown = (label, rows) => table(
+  const dailyTable = (headers, rows, widths) => table(headers, rows, widths, 3);
+  const duration = days => days === null ? '—' : days + (days === 1 ? ' día' : ' días');
+  const breakdown = (label, rows) => dailyTable(
     [label, 'Ingresados', 'Ingresos de hoy', 'Altas previstas'], rows, ['*', 78, 90, 84]);
-  const transferTable = r.transfers.length ? table(
+  const transferTable = r.transfers.length ? dailyTable(
     ['Cama', 'Destino solicitado', 'Estado', 'Solicitud', 'Demora'],
     r.transfers.map(t => [t.bed, t.destination, t.status, t.requested ? displayDate(t.requested) : 'Sin fecha',
-      t.days === null ? '—' : t.days + (t.days === 1 ? ' día' : ' días')]),
+      duration(t.days)]),
     [52, '*', 100, 58, 46]) : empty('No hay solicitudes pendientes.');
+  const forecastTitle = { text: 'Altas previstas', style: 'section', margin: [0, 10, 0, 6] };
+  let forecastTable;
+  if (r.forecastRows.length) {
+    forecastTable = dailyTable(
+      ['Cama', 'Cargo', 'Ubicación', 'Ingreso', 'Estancia'],
+      r.forecastRows.map(f => [f.bed, f.cargo, f.location, displayDate(f.admission), duration(f.days)]),
+      [52, 100, '*', 58, 46]);
+    // Keep the title, column labels and first bed together, even after a long transfer list.
+    forecastTable.table.body.unshift([{ ...forecastTitle, colSpan: 5, margin: [-7, 7, 0, 3] }, {}, {}, {}, {}]);
+    forecastTable.table.headerRows = 2;
+    forecastTable.layout.hLineWidth = i => i === 0 ? 0 : .35;
+  } else {
+    forecastTable = { unbreakable: true, stack: [forecastTitle, empty('No hay altas previstas.')] };
+  }
   return [
     { columns: cards.map(([label, count, color]) => ({
       width: '*', table: { widths: ['*'], body: [[{ fillColor: pale, margin: [5, 6, 4, 6], stack: [
@@ -48,9 +64,10 @@ function dailyContent(r) {
       breakdown('Por cargo', r.byCargo), breakdown('Por ubicación', r.byArea),
       note('Los ingresos de hoy se agrupan por cargo y ubicación al ingreso, incluso si el paciente ya ha recibido el alta. Las altas previstas excluyen las salidas de la Unidad de Ictus sin alta hospitalaria.'),
       ...(r.legacy ? [note('Se usa el último dato disponible cuando falta el cargo o la ubicación de origen. Casos afectados · ' + r.legacy + '.')] : [])),
-    { text: 'Traslados pendientes', style: 'section', headlineLevel: 1, margin: [0, 14, 0, 6] },
+    { text: 'Traslados pendientes', style: 'section', headlineLevel: 1, margin: [0, 10, 0, 6] },
     ...(r.transfers.length ? [note('Demora en días naturales desde la solicitud vigente, de mayor a menor.')] : []),
     transferTable,
+    forecastTable,
   ];
 }
 
