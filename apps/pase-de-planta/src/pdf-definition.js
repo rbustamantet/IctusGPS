@@ -1,6 +1,6 @@
-import { activityChart, makeSummaryReport, makeBriefReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
+import { makeSummaryReport, makeBriefReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
 import { displayDate } from './model.js';
-import { chartPercent, pieChartSvg } from './pie-charts.js';
+import { statisticsDefinition } from './statistics-pdf.js';
 
 const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
 // Keep a section together when it fits on a sheet. Oversized sections remain
@@ -24,81 +24,6 @@ const table = (headers, rows, widths) => rows.length ? ({
     paddingLeft: () => 7, paddingRight: () => 7, paddingTop: () => 7, paddingBottom: () => 7 },
   margin: [0, 2, 0, 8], fontSize: 8.5,
 }) : empty();
-const metrics = rows => table(['Indicador', 'Resultado'], rows, ['*', 132]);
-
-function bars(rows) {
-  if (!rows.length) return empty();
-  const max = Math.max(1, ...rows.map(row => row.count));
-  return rows.map(row => ({ margin: [0, 2, 0, 4], columns: [
-    { text: row.label || row.key || row.day, width: 177, fontSize: 8.5 },
-    { width: 255, canvas: [{ type: 'rect', x: 0, y: 1, w: 240, h: 9, color: pale },
-      { type: 'rect', x: 0, y: 1, w: Math.max(0, 240 * row.count / max), h: 9, color: '#2970b3' }] },
-    { text: String(row.count), width: '*', fontSize: 8.5, alignment: 'right' },
-  ] }));
-}
-function comparisonSection({ period, notice, sample, sections }) {
-  const dates = (a,b) => displayDate(a) + ' – ' + displayDate(b);
-  const title = 'Comparación de periodos · ' + period.days + (period.days === 1 ? ' día' : ' días');
-  const body = sections.flatMap(group => [
-    [{ text:group.title, colSpan:4, bold:true, color:blue, fillColor:pale },{},{},{}],
-    ...group.rows.map(r => [r.label, r.currentText, r.priorText,
-      r.change + (r.percent ? ' (' + r.percent + ')' : '')].map((text,index) =>
-      ({ text, alignment:index ? 'right' : 'left' }))),
-  ]);
-  return section(title,
-    { text:'Selección · ' + dates(period.start,period.end) + '      Anterior · ' + dates(period.from,period.to), margin:[0,0,0,6] },
-    ...(notice ? [{ text:notice, color:ink, margin:[0,0,0,6] }] : []),
-    { table:{ headerRows:1, dontBreakRows:true, widths:['*',72,72,102], body:[
-      ['Indicador','Selección','Anterior','Cambio'].map((text,i) => ({
-        text, bold:true, fillColor:blue, color:'white', alignment:i ? 'right' : 'left',
-      })), ...body,
-    ] }, fontSize:8.5, layout:{ hLineWidth:()=>.35, vLineWidth:()=>0, hLineColor:()=>line,
-      paddingLeft:()=>6, paddingRight:()=>6, paddingTop:()=>5, paddingBottom:()=>5 } },
-    { text:sample, margin:[0,5,0,0], fontSize:8.5, color:'#48647e' });
-}
-
-function activityChartSection(history) {
-  const {title, unit, series, rows} = activityChart(history);
-  const width = 266;
-  const header = [unit, 'Actividad', ...series.map(s => s.label)].map((text,i) => ({
-    text, color:'white', fillColor: i < 2 ? blue : series[i-2].color,
-    bold:true, alignment: i < 2 ? 'left' : 'center',
-  }));
-  const body = rows.map(({label,values}) => [
-    { text:label, margin:[0,1,0,0] },
-    { canvas:values.flatMap(({fraction},i) => {
-      const track = { type:'rect', x:0, y:1 + 8*i, w:width, h:6, color:pale };
-      return fraction ? [track,{ ...track, w:width*fraction, color:series[i].color }] : [track];
-    }) },
-    ...values.map(({count}) => ({ text:String(count), bold:true, alignment:'center', margin:[0,1,0,0] })),
-  ]);
-  return section(title, {
-    table:{ headerRows:1, keepWithHeaderRows:1, dontBreakRows:true, widths:['*',width,58,50], body:[header,...body] },
-    layout:{ hLineWidth:()=>.35, vLineWidth:()=>0, hLineColor:()=>line,
-      paddingLeft:()=>6, paddingRight:()=>6, paddingTop:()=>5, paddingBottom:()=>5 },
-    fontSize:8.5,
-  });
-}
-const patients = rows => table(['Cama', 'Diagnóstico', 'Situación'], rows.map(c => [
-  c.bed, c.diagnosis, [c.cargo, c.transfer, c.destination, c.delays].filter(Boolean).join('\n'),
-]), [57, '*', 155]);
-
-function distributionCharts(charts) {
-  return { unbreakable: true, margin: [0, 13, 0, 3], columnGap: 18, columns: charts.map(chart => ({
-    width: '*', stack: [
-      { text: chart.title, bold: true, color: blue, fontSize: 10, margin: [0, 0, 0, 5] },
-      { text: chart.total + ' pacientes ingresados', color: '#60758a', fontSize: 8 },
-      { svg: pieChartSvg(chart), width: 140, alignment: 'center', margin: [0, 3, 0, 5] },
-      { table: { widths: [10, '*', 62], body: chart.slices.map(slice => [
-        { canvas: [{ type: 'rect', x: 0, y: 3, w: 7, h: 7, color: slice.color }] },
-        { text: slice.label, fontSize: 8, color: ink },
-        { text: slice.count + ' · ' + chartPercent(slice.count, chart.total), fontSize: 8, bold: true, alignment: 'right' },
-      ]) }, layout: { hLineWidth: () => 0, vLineWidth: () => 0,
-        paddingLeft: () => 0, paddingRight: () => 2, paddingTop: () => 4, paddingBottom: () => 4 } },
-    ],
-  })) };
-}
-
 function dailyContent(r) {
   const cards = [
     ['Ingresados', r.active, blue], ['Ingresos de hoy', r.admissions, '#2467a4'],
@@ -130,16 +55,19 @@ function dailyContent(r) {
 }
 
 export function reportDefinition(selection, census, cases = [], demo = false, icon = null, brand = {}) {
+  if (selection.kind === 'statistics') {
+    const report = makeStatisticsReport(census, selection.statistics, undefined, selection.indicators);
+    return statisticsDefinition(report, selection.comparison, demo, icon, brand);
+  }
   const report = selection.kind === 'summary' ? makeSummaryReport(cases)
     : selection.kind === 'brief' ? makeBriefReport(cases)
     : selection.kind === 'activity' ? makeActivityReport(census)
-      : selection.kind === 'statistics' ? makeStatisticsReport(census, selection.statistics, undefined, selection.indicators)
-        : selection.kind === 'daily' ? selection : null;
+    : selection.kind === 'daily' ? selection : null;
   if (!report) throw new Error('Tipo de documento no válido.');
-  const isStatistics = report.kind === 'statistics' || report.kind === 'daily';
+  const isDaily = report.kind === 'daily';
   const content = [
     { text: report.title, style: 'title' },
-    ...(!isStatistics ? [
+    ...(!isDaily ? [
       { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },
       { text: 'Generado: ' + reportDateTime(report.generatedAt), fontSize: 8, color: '#516a80', margin: [0, 0, 0, 12] },
     ] : []),
@@ -177,32 +105,6 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     for (const group of report.groups) content.push(section(group.title,
       table(['Fecha y hora', 'Cama', 'Actividad'], group.rows.map(r => [r.at, r.bed,
         r.diagnosis + '\n' + [r.detail, r.actor].filter(Boolean).join(' · ')]), [96, 65, '*'])));
-  } else {
-    const h = report.history;
-    const indicatorSection = (group,widths) => section(group.title,table(group.headers,group.rows,widths),
-      {text:group.note,fontSize:8,color:'#60758a',margin:[0,2,0,4]});
-    content.push(section('Censo actual del servicio', metrics(report.census),
-      { text: 'El censo actual no depende del periodo seleccionado. Camas disponibles en el mapa: ' + report.bedCount, fontSize: 8.5 }),
-      indicatorSection(report.indicators.serviceOccupancy, ['*',100]),
-      indicatorSection(report.indicators.occupancy, ['*',100,50,70]),
-      distributionCharts(report.distributions),
-      indicatorSection(report.indicators.prolonged, ['*',90,110]),
-      section('Distribución actual por área', bars(report.activeZones)),
-      section('Planificación de salidas', metrics(report.planning)),
-      section('Previsión de alta', patients(report.forecast)),
-      section('Posible salida de la Unidad de Ictus', patients(report.exitUnit)),
-      section('Situación actual de traslados', bars(report.currentTransfer)),
-      indicatorSection(report.indicators.delays, ['*',70,85,110]),
-      section('Traslados pendientes', patients(report.currentPending)),
-      section('Solicitudes denegadas', patients(report.currentDenied)),
-      { text: 'Actividad del periodo seleccionado', style: 'title', pageBreak: 'before' },
-      metrics(h.metrics),
-      { text: 'Altas consultadas: ' + h.archiveCount + ' · Altas con estancia calculable: ' + h.staySample +
-        (h.legacy ? ' · Ingresos históricos sin cargo de origen: ' + h.legacy : ''), fontSize: 8.5 },
-      selection.comparison ? comparisonSection(selection.comparison) : section('Ingresos por cargo', metrics(h.cargo)),
-      section('Área de ingreso', bars(h.admissionZones)),
-      section('Hitos de traslado registrados en el periodo', bars(h.transferHistory)),
-      activityChartSection(h));
   }
   return {
     info: { title: report.title + ' · Pase de Planta', author: 'Rafael Bustamante Toledo', subject: demo ? 'Casos ficticios de demostración' : 'Registro de Neurología' },
@@ -215,9 +117,9 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       { columns: [icon ? { width: 52, stack: [{ image: icon, width: 38, height: 38 }] } :
           { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38"><path d="M4 31V8M34 31V16H15V25H4M34 25H4M8 16H13V24H8Z" fill="none" stroke="white" stroke-width="2"/></svg>', width: 38, margin: [0, 0, 14, 0] },
         { stack: [{ text: 'Pase de Planta', color: 'white', bold: true, fontSize: 15 },
-          { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: isStatistics ? 7.5 : 9, margin: [0, 4, 0, 0] }], width: isStatistics ? 246 : '*' },
-        ...(isStatistics ? [{stack:[
-          {text:(report.kind === 'daily' ? 'Informe diario · ' : 'Período: ') + report.subtitle,fontSize:8,color:'white'},
+          { text: 'Hospital Regional Universitario de Málaga · Neurología', color: '#e2edfb', fontSize: isDaily ? 7.5 : 9, margin: [0, 4, 0, 0] }], width: isDaily ? 246 : '*' },
+        ...(isDaily ? [{stack:[
+          {text:'Informe diario · ' + report.subtitle,fontSize:8,color:'white'},
           {text:'Generado: ' + reportDateTime(report.generatedAt),fontSize:8,color:'#e2edfb',margin:[0,6,0,0]}
         ],width:211,alignment:'right',margin:[0,2,0,0]}] : []),
       ], absolutePosition: { x: 43, y: 17 } },

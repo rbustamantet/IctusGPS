@@ -55,6 +55,11 @@ test('full synthetic demonstration supports all three document models and statis
   for (const selection of [{ kind: 'summary' }, { kind: 'activity' }, { kind: 'statistics', statistics: history }]) {
     const doc = reportDefinition(selection, s, active, true);
     assert.equal(doc.pageSize, 'A4');
+    if(selection.kind==='statistics'){
+      assert.equal(doc.content.length,3);
+      assert.ok(doc.content.every(page=>JSON.stringify(page).includes('DATOS FICTICIOS')));
+      continue;
+    }
     assert.ok(doc.content.length > 3);
     assert.equal(doc.footer(1, 2).stack.find(node=>node.table).table.body[0][1].alignment,'center');
   }
@@ -65,15 +70,15 @@ test('Edge and frontend use identical domain validation; no AppDeploy backend de
   assert.ok(!(await readFile('src/pilot.js','utf8')).includes('@appdeploy'));
 });
 
-test('statistics metadata is two lines in the header without a printed timezone',()=>{
+test('statistics distinguishes historic activity and the time of the current census',()=>{
  const {s,archive}=demoData(),active=Object.values(s.cases);
  const stats=calculateStatistics(active,archive.map(statsArchiveRow),'',date());
  const def=reportDefinition({kind:'statistics',statistics:statisticsSnapshot(stats,'',date(),archive.length)},s,active,false);
- const nodes=def.header().stack[1].columns.at(-1).stack;
- assert.equal(nodes.length,2);assert.match(nodes[0].text,/^Período: /);
- assert.match(nodes[1].text,/^Generado: \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}$/);
- assert.ok(!JSON.stringify(def.content).includes('Generado:'));
- assert.ok(!JSON.stringify(def.header()).includes('Madrid'));
+ const [first,second,third]=def.content.map(page=>page.stack.flatMap(n=>n.columns?.map(c=>c.text)??[]).join(' '));
+ assert.match(first,/Todo el registro hasta el/);
+ assert.match(first,/Situación actual/);
+ for (const body of [second,third]) assert.match(body,/Situación a las \d{2}:\d{2} h del/);
+ assert.doesNotMatch(first+second+third,/Madrid|DATOS FICTICIOS|B4UI1|Diagnóstico/);
 });
 
 test('admissions and discharges share dates and scale but retain separate episode lists',()=>{

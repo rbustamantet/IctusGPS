@@ -159,7 +159,7 @@ Las fichas de Traslados y Planificación de salidas se abren sobre la pestaña a
 
 ## Ayuda en Estadísticas (0.3.16)
 
-En Censo actual, Traslados y Actividad histórica, los iconos de información despliegan explicaciones bajo el título. Otro toque o Escape las cierran. Las fechas, los recuentos, los avisos de datos incompletos y el exceso de ocupación siguen visibles. El informe A4 conserva las explicaciones completas.
+En Censo actual, Traslados y Actividad histórica, los iconos de información despliegan explicaciones bajo el título. Otro toque o Escape las cierran. Las fechas, los recuentos, los avisos de datos incompletos y el exceso de ocupación siguen visibles. El informe A4 incorpora notas de interpretación.
 
 ## Indicadores interactivos (0.3.17)
 
@@ -169,13 +169,13 @@ Cerrar o Atrás devuelve de la ficha al listado y del listado al indicador. El h
 
 ## Gráfico de ingresos y altas (0.3.18)
 
-Actividad histórica compara ingresos (azul) y altas efectivas (verde) en un solo gráfico, con la misma escala y una columna de cifras para cada serie. Pulsa una cifra subrayada para consultar los episodios de ese día o mes. Cada episodio se cuenta en su fecha de ingreso y en su fecha de alta, según la hora de Madrid. Un ingreso anterior al intervalo puede aportar un alta dentro de él. Se respeta el intervalo seleccionado incluso en meses parciales. La impresión y el PDF reproducen el gráfico con las dos columnas de cifras.
+Actividad histórica compara ingresos (azul) y altas efectivas (verde) en un solo gráfico, con la misma escala y una columna de cifras para cada serie. Pulsa una cifra subrayada para consultar los episodios de ese día o mes. Cada episodio se cuenta en su fecha de ingreso y en su fecha de alta, según la hora de Madrid. Un ingreso anterior al intervalo puede aportar un alta dentro de él. Se respeta el intervalo seleccionado incluso en meses parciales. El informe general presenta ambas series con una escala común.
 
 ## Comparar periodos y firma móvil (0.3.19)
 
 En Actividad histórica, Comparar periodos contrasta la selección con el intervalo inmediatamente anterior de igual duración en días naturales. Inicio anterior permite adelantar la fecha hacia el pasado sin solapar periodos. La flecha circular restablece el intervalo automático. Cambiar la selección principal también restablece esa referencia. Todo el registro no tiene un intervalo anterior definido.
 
-Las cifras subrayadas de ambas columnas abren sus episodios o hitos. Cambio resta el valor anterior al seleccionado. La variación porcentual toma como base el valor anterior y se omite si es cero o no hay cambio. La estancia media se compara en días y solo utiliza altas con fechas válidas. Cuando no hay actividad anterior registrada, se muestra un aviso y se omite la variación. El PDF y la impresión incluyen la tabla cuando está desplegada.
+Las cifras subrayadas de ambas columnas abren sus episodios o hitos. Cambio resta el valor anterior al seleccionado. La variación porcentual toma como base el valor anterior y se omite si es cero o no hay cambio. La estancia media se compara en días y solo utiliza altas con fechas válidas. Cuando no hay actividad anterior registrada, se muestra un aviso y se omite la variación. El PDF y la impresión respetan la referencia personalizada cuando la tabla está desplegada.
 
 El pie móvil conserva la foto y los tres renglones de la firma a la izquierda, con el nombre de la aplicación y su versión a la derecha.
 
@@ -188,3 +188,11 @@ El listado de traslados incluye las tres fases pendientes y excluye denegaciones
 ## Cabecera del hospital (0.3.23)
 
 El título Pase de Planta queda centrado en una línea. Junto al icono de la aplicación aparece el escudo del Hospital Universitario Regional de Málaga en pantallas de hasta 850 px y el logotipo completo en pantallas más anchas. El logotipo mide el 80 % de la altura del icono. El botón de salida muestra la etiqueta «Cerrar sesión» o «Salir de prueba» al pasar el cursor. Los lectores de pantalla anuncian la misma etiqueta.
+
+## PDF general de Estadísticas (0.3.24)
+
+En Estadísticas → Documento → Estadísticas, la impresión y la descarga utilizan las mismas tres páginas A4. La primera resume la actividad del periodo y distingue el censo actual. La segunda detalla la ocupación, las distribuciones y las estancias prolongadas. La tercera presenta los traslados y las demoras. El informe general solo contiene cifras agregadas. Informe diario mantiene su diseño independiente y su listado de traslados por cama.
+
+Con fechas definidas, el PDF compara el intervalo seleccionado con el anterior de igual duración, incluso con el panel de comparación cerrado. Si está abierto usa la referencia elegida. Todo el registro omite la comparación. Los periodos largos agrupan días o meses contiguos para conservar las dos series completas. La dotación, el censo y las demoras se calculan a la hora de generación en Madrid, con los umbrales de la pantalla.
+
+Las fuentes Inter y Manrope se cargan localmente solo para este informe. Las versiones reducidas a caracteres latinos, signos de puntuación y el signo menos están junto a sus licencias SIL OFL en `public/resources/estadisticas/`.

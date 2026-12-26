@@ -54,18 +54,17 @@ test('custom thresholds are validated and PDF reports use the same current figur
  const settings={stayThresholds:[5,10,20],delayThreshold:4};
  const history=statisticsSnapshot(calculateStatistics(cases,[],'2026-12-25',today),'2026-12-25',today,0);
  const report=makeStatisticsReport(census,history,today+'T12:00:00Z',settings);
- const expected=indicatorTables(currentIndicators(census,today,settings));
+ const expected=currentIndicators(census,today,settings);
  assert.deepEqual(report.indicators,expected);
  const differentPeriod={...history,start:'2026-01-01'};
  assert.deepEqual(makeStatisticsReport(census,differentPeriod,today+'T12:00:00Z',settings).indicators,expected);
  const definition=reportDefinition({kind:'statistics',statistics:history,indicators:settings},census);
- for(const group of Object.values(expected)){
-  const node=definition.content.find(n=>n.stack?.[0]?.text===group.title);
-  assert.ok(node,group.title);
-  assert.deepEqual(node.stack.find(n=>n.table).table.body[0].map(c=>c.text),group.headers);
- }
- assert.match(JSON.stringify(definition.content),/Casos > 4 d/);
- assert.match(JSON.stringify(definition.content),/Más de 20 días/);
+ assert.deepEqual(report.longestWait,{days:5,managed:1});
+ assert.doesNotMatch(JSON.stringify(report),/CASO FICTICIO|B4UI1|URG1|ficticio-/);
+ const pages=definition.content.map(page=>JSON.stringify(page));
+ for(const th of settings.stayThresholds)assert.ok(pages[1].includes('Más de '+th+' días'));
+ assert.match(pages[2],/Más de 4 días/);
+ assert.match(pages[2],/Con fecha válida/);
 });
 
 test('service occupancy counts every active patient against the fixed assigned capacity and may exceed 100 percent',()=>{

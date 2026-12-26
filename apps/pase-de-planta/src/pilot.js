@@ -1740,8 +1740,11 @@ function bindStatisticsReportActions() {
   const actions = bindReportActions(() => {
     if (daily()) return makeDailyReport(s, statsArchive);
     const { x, comparison } = statisticsDetails.get($('#stats-content'));
+    // The executive report always compares dated periods. Respect an open custom comparison.
+    const prior = !comparison && comparisonPeriod(statsStart, statsEnd);
     return { kind: 'statistics', statistics: statisticsSnapshot(x, statsStart, statsEnd, statsArchive.length),
-      comparison, indicators: statsIndicatorSettings };
+      comparison: comparison || (prior ? periodComparison(x, Object.values(s.cases), statsArchive, prior) : null),
+      indicators: statsIndicatorSettings };
   }, {
     prefix: 'stats', available: () => statisticsExportReady(daily()), active: () => statsPage,
     context: () => JSON.stringify([s.revision, statsRevision, statsArchive.length, date(),

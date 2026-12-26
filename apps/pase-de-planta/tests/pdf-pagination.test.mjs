@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { chartBuckets, statisticsFonts } from '../src/statistics-pdf.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import pdfMake from 'pdfmake/build/pdfmake.js';
@@ -18,38 +20,35 @@ const render = doc => new Promise(resolve=>pdfMake.createPdf(doc)._getPages({},r
 const lines = page => page.items.filter(item=>item.type==='line').map(item=>({
   text:item.item.inlines.map(inline=>inline.text).join(''),y:item.item.y,
 }));
-const section = doc => doc.content.find(node=>node.stack?.[0]?.text==='Posible salida de la Unidad de Ictus');
-
-test('PDF moves the whole patient section to the next page when the remaining space is insufficient',async()=>{
-  const doc=fixture(2), group=section(doc);
-  doc.content=[{canvas:[{type:'rect',x:0,y:0,w:1,h:605,color:'#ffffff'}]},group];
-  const pages=await render(doc);
-  assert.equal(pages.length,2);
-  assert.ok(!lines(pages[0]).some(l=>l.text.includes('Posible salida') || l.text==='Cama'));
-  const body=lines(pages[1]);
-  for(const text of ['Posible salida de la Unidad de Ictus','Cama','B4UI1','B4UI2'])
-    assert.ok(body.some(l=>l.text===text),text);
+test('general A4 export always has three pages and no bed-level or clinical content',async()=>{
+  for (const n of [0,2,65]) {
+    const doc=fixture(n);
+    const pages=await render(doc);
+    assert.equal(pages.length,3);
+    const body=pages.map(p=>lines(p).map(l=>l.text).join(' '));
+    assert.match(body[0],/Actividad asistencial/);
+    assert.match(body[1],/Censo y ocupación/);
+    assert.match(body[2],/Traslados y demoras/);
+    assert.doesNotMatch(body.join(' '),/B4UI|DIAGNÓSTICO|NaN|Infinity|undefined/);
+    assert.ok(body.every((p,i)=>p.includes('0'+(i+1)+' / 03')));
+    if(n===65)assert.match(body[1],/supera la dotación asignada en 37/);
+  }
 });
 
-test('PDF tables longer than one page repeat headers and retain every complete patient row',async()=>{
-  const doc=fixture(65),group=section(doc);
-  doc.content=[{text:'Contenido anterior',margin:[0,0,0,120]},group];
-  const pages=await render(doc);
-  assert.ok(pages.length>3);
-  const contentPages=pages.map(lines);
-  assert.ok(!contentPages[0].some(l=>l.text.includes('Posible salida')));
-  assert.ok(contentPages[1].some(l=>l.text.includes('Posible salida')));
-  for(let i=0;i<65;i++){
-    const bed='B4UI'+(i+1);
-    const rowPage=contentPages.find(p=>p.some(l=>l.text===bed));
-    assert.ok(rowPage,bed);
-    assert.ok(rowPage.some(l=>l.text==='Cama'));
-    assert.ok(rowPage.some(l=>l.text==='DIAGNÓSTICO FICTICIO '+i));
-    assert.equal(contentPages.filter(p=>p.some(l=>l.text===bed)).length,1);
-  }
-  for(const page of contentPages.slice(1)){
-    assert.ok(page.some(l=>/^B4UI\d+$/.test(l.text)),'No heading-only or blank continuation page');
-    assert.ok(page.filter(l=>l.y>=98 && l.y<775).every(l=>l.y<760),'Body stays above the footer');
+test('the published Inter and Manrope fonts render all three branded pages with the real header assets',async()=>{
+  const read=name=>readFileSync(new URL('../public/resources/'+name,import.meta.url),'base64');
+  const vfs=Object.fromEntries(Object.values(statisticsFonts).flatMap(f=>Object.values(f)).map(n=>[n,read('estadisticas/'+n)]));
+  const stats=calculateStatistics([],[],'2026-01-01','2026-01-07');
+  const doc=reportDefinition({kind:'statistics',statistics:statisticsSnapshot(stats,'2026-01-01','2026-01-07',0)},
+    {cases:{},extra:[]},[],true,'data:image/png;base64,'+read('cama-192.png'),{
+      authorImage:'data:image/jpeg;base64,'+read('rafael.jpg'),
+      hospitalImage:'data:image/png;base64,'+read('HRU_Malaga_blanco.png')});
+  const pages=await new Promise(resolve=>pdfMake.createPdf(doc,null,statisticsFonts,vfs)._getPages({},resolve));
+  assert.equal(pages.length,3);
+  for(const p of pages){
+    assert.equal(p.items.filter(i=>i.type==='image').length,3);
+    assert.ok(lines(p).some(l=>l.text==='DATOS FICTICIOS'));
+    assert.ok(lines(p).every(l=>l.y>0 && l.y<830));
   }
 });
 
@@ -77,43 +76,35 @@ test('brief A4 reports retain a long last evolution and every pending task acros
   assert.match(all,/Solicitar EEG/);assert.match(all,/Pendiente final/);
 });
 
-test('paired activity bars keep dates and both totals together and repeat the legend on long reports',async()=>{
-  const start='2026-01-01',end='2026-02-28';
-  const archive=[{id:'one',bed:'B4UI1',cargo:'ictus',admission:start,dischargedAt:end+'T08:30:00Z'}];
-  const statistics=statisticsSnapshot(calculateStatistics([],archive,start,end),start,end,1);
-  const doc=reportDefinition({kind:'statistics',statistics},{cases:{},extra:[]});
-  const chart=doc.content.find(n=>n.stack?.[0]?.text==='Ingresos y altas por día');
-  assert.ok(chart);
-  doc.content=[chart];
-  const pages=await render(doc);
-  assert.ok(pages.length>1);
-  const dates=[];
-  for(const page of pages){
-    const body=lines(page);
-    for(const text of ['Día','Ingresos','Altas']) assert.ok(body.some(l=>l.text===text));
-    for(const row of body.filter(l=>/^\d\d\/\d\d\/2026$/.test(l.text))){
-      dates.push(row.text);
-      const counts=body.filter(l=>l.y===row.y && /^[01]$/.test(l.text)).map(l=>l.text);
-      assert.deepEqual(counts,[row.text==='01/01/2026'?'1':'0',row.text==='28/02/2026'?'1':'0']);
-    }
+test('long activity series preserve all admissions and discharges within three pages',async()=>{
+  for(const [start,end] of [['2026-01-01','2026-02-28'],['2024-01-01','2026-12-26']]){
+    const archive=[{id:'one',bed:'B4UI1',cargo:'ictus',admission:start,dischargedAt:end+'T08:30:00Z'}];
+    const statistics=statisticsSnapshot(calculateStatistics([],archive,start,end),start,end,1);
+    const {rows}=chartBuckets(statistics);
+    assert.ok(rows.length<=10);
+    assert.equal(rows[0].total,1);
+    assert.equal(rows.at(-1).discharged,1);
+    assert.equal(rows.reduce((n,x)=>n+x.total+x.discharged,0),2);
+    const doc=reportDefinition({kind:'statistics',statistics},{cases:{},extra:[]});
+    const pages=await render(doc);
+    assert.equal(pages.length,3);
+    const values=lines(pages[0]).map(l=>l.text);
+    for(const row of rows)assert.ok(values.includes(row.label));
   }
-  assert.equal(new Set(dates).size,59);
-  assert.equal(dates.length,59);
 });
 
-test('the optional period comparison fits on one A4 page with the two exact intervals',async()=>{
+test('period comparison spans the executive summary and transfer page with exact dates',async()=>{
   const start='2026-12-20',end='2026-12-26';
   const archive=[{id:'one',bed:'B4UI1',cargo:'ictus',admission:'2026-12-15',dischargedAt:end+'T08:30:00Z'}];
   const x=calculateStatistics([],archive,start,end);
   const statistics=statisticsSnapshot(x,start,end,archive.length);
   const comparison=periodComparison(x,[],archive,comparisonPeriod(start,end));
   const doc=reportDefinition({kind:'statistics',statistics,comparison},{cases:{},extra:[]});
-  const group=doc.content.find(n=>n.stack?.[0]?.text==='Comparación de periodos · 7 días');
-  doc.content=[group];
   const pages=await render(doc);
-  assert.equal(pages.length,1);
-  const text=lines(pages[0]).map(l=>l.text).join(' ');
-  for(const label of ['20/12/2026','26/12/2026','13/12/2026','19/12/2026','Ingresos por cargo','Hitos de traslado','−100 %']) assert.ok(text.includes(label),label);
+  assert.equal(pages.length,3);
+  const text=pages.map(p=>lines(p).map(l=>l.text).join(' '));
+  for(const label of ['20/12/2026','26/12/2026','13/12/2026','19/12/2026','Actividad de traslados'])assert.ok(text[2].includes(label),label);
+  for(const label of ['Ingresos por cargo','−100 %','20–26 dic','13–19 dic'])assert.ok(text[0].includes(label),label);
 });
 
 test('daily report prints an empty day or a paginated transfer list without clinical text',async()=>{

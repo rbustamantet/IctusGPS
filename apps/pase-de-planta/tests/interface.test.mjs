@@ -336,7 +336,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#compare-reset').click();await turn();
   assert.equal($('#compare-date').value,priorStart);
   $('#compare-toggle').click();await turn();
-  assert.equal(reportSelections.at(-1).comparison,null);
+  assert.equal(reportSelections.at(-1).comparison.period.from,priorStart);
   await selectPeriod('month');
   checkInfo('history',['history','events']);
   assert.equal($('#stats-start').value,model.date().slice(0,7)+'-01');
@@ -345,6 +345,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#stats-start').value,'');
   assert.match($('#stats-period-long').textContent,/^Hasta /);
   assert.equal(reportSelections.at(-1).statistics.start,'');
+  assert.equal(reportSelections.at(-1).comparison,null);
   await selectPeriod('custom');
   assert.equal($('#stats-dates').hidden,false);
   assert.equal($('#stats-period-long').textContent,'');

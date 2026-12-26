@@ -23,10 +23,14 @@ test('census pies group actual responsibility and physical location independentl
   const report = makeStatisticsReport(census,statisticsSnapshot(stats,'2026-01-01','2026-01-31',1));
   assert.deepEqual(report.distributions,charts);
   const def = reportDefinition({kind:'statistics',statistics:statisticsSnapshot(stats,'2026-01-01','2026-01-31',1)},census);
-  const pdfCharts=def.content.find(n=>n.columns?.length===2 && n.columns.every(c=>c.stack?.some(n=>n.svg)));
-  assert.equal(pdfCharts.columns.length,2);
-  assert.equal(pdfCharts.columns[0].stack.find(n=>n.svg).svg,pieChartSvg(charts[0]));
-  assert.equal(pdfCharts.columns[1].stack.find(n=>n.svg).svg,pieChartSvg(charts[1]));
+  const page=def.content[1].stack;
+  const rings=page.filter(n=>n.svg);
+  assert.equal(rings.length,2);
+  assert.ok(rings.every(n=>n.svg.includes('<path') && n.svg.includes('r="28"')));
+  const labels=page.flatMap(n=>n.columns?.map(c=>c.text)??[]);
+  for(const chart of charts)for(const s of chart.slices){
+    assert.ok(labels.includes(s.count+'  ·  '+chartPercent(s.count,chart.total)));
+  }
 });
 
 test('empty census and single-sector charts remain truthful and render without invalid geometry', () => {

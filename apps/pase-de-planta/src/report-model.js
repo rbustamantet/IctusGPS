@@ -1,10 +1,10 @@
 import {
   activityGroups, recentActivity, displayDate, diagnosisTitle, cargoName,
-  transferLabel, transferHistoryText, zone, evolutionTime, allBeds, zones, date, transferDelays,
+  transferLabel, transferHistoryText, zone, evolutionTime, zones, date, transferDelays,
 } from './model.js';
 import { calculateStatistics, transferMetrics, elapsedDays } from './statistics.js';
 import { censusDistributions } from './pie-charts.js';
-import { currentIndicators, indicatorTables } from './operational-statistics.js';
+import { currentIndicators } from './operational-statistics.js';
 import { briefCase, pendingText } from './pase-tools.js';
 
 export const reportDay = value => new Intl.DateTimeFormat('sv-SE', {
@@ -221,35 +221,22 @@ export function makeDailyReport(census, archive, generatedAt = new Date().toISOS
 }
 
 export function makeStatisticsReport(census, history, generatedAt = new Date().toISOString(), settings) {
-  const current = calculateStatistics(Object.values(census.cases), [], '', history.end, reportDay(generatedAt));
-  const days = value => value === null ? 'No disponible' :
-    value.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' días';
-  const patients = cases => [...cases].sort((a, b) => a.bed.localeCompare(b.bed, 'es', { numeric: true }))
-    .map(c => ({ bed: c.bed, diagnosis: diagnosisTitle(c.diagnosis), cargo: cargoName(c.cargo),
-      transfer: transferLabel(c.transfer), destination: c.destination || 'Destino no indicado',
-      delays: transferDelays(c, reportDay(generatedAt)).map(d => d.days + ' d desde ' + d.label.toLowerCase()).join(' · '),
-    }));
+  const today = reportDay(generatedAt);
+  const current = calculateStatistics(Object.values(census.cases), [], today, today, today);
+  // Only aggregated results leave this model. Never attach a patient or a bed to the general PDF.
+  let longestWait = null;
+  for (const c of current.currentPending) {
+    const dates = Object.fromEntries(transferDelays(c, today).map(d => [d.key, d.days]));
+    if (dates.assessment != null && (!longestWait || dates.assessment > longestWait.days)) {
+      longestWait = { days: dates.assessment, managed: dates.managed };
+    }
+  }
   return {
-    kind: 'statistics', title: 'Estadísticas de actividad asistencial', generatedAt,
-    subtitle: (history.start ? displayDate(history.start) : 'Desde el primer registro') + ' — ' + displayDate(history.end),
-    census: [['Pacientes ingresados', current.active], ['Cargo Ictus', current.activeIctus],
-      ['Neurología General', current.activeGeneral], ['Estancia media actual', days(current.activeStay)]],
-    bedCount: allBeds(census).length,
-    activeZones: current.activeZones,
+    kind: 'statistics', generatedAt, history, longestWait,
+    indicators: currentIndicators(census, today, settings),
     distributions: censusDistributions(current),
-    indicators: indicatorTables(currentIndicators(census,reportDay(generatedAt),settings)),
-    planning: [['Previsión de alta', current.forecast.length], ['Posible salida de UI', current.exitUnit.length]],
-    forecast: patients(current.forecast), exitUnit: patients(current.exitUnit),
+    activeStay: current.activeStay, activeZones: current.activeZones,
+    forecast: current.forecast.length, exitUnit: current.exitUnit.length,
     currentTransfer: current.currentTransfer,
-    currentPending: patients(current.currentPending), currentDenied: patients(current.currentDenied),
-    history: {
-      metrics: [['Ingresos en el periodo', history.admitted], ['Altas efectivas', history.discharged],
-        ['Estancia media al alta', days(history.meanStay)], ['Ingresos totales del registro', history.totalAll]],
-      staySample: history.staySample, archiveCount: history.archiveCount, legacy: history.legacy,
-      cargo: [['Ictus', history.admittedIctus], ['Neurología General', history.admittedGeneral]],
-      admissionZones: zones.map(([key, label], i) => ({ key, label, count: history.admissionZones[i].count })),
-      transferHistory: transferMetrics.map(([stage, label], i) => ({ stage, label, count: history.transferHistory[i].count })),
-      monthly: history.monthly, timeline: history.timeline,
-    },
   };
 }
