@@ -134,3 +134,7 @@ La flecha vuelve al mapa de camas. Documento reúne Imprimir y Descargar PDF en 
 La cabecera muestra Pase de Planta y Neurología · HRU de Málaga. Los cuatro contadores ocupan una fila junto a la fecha de actividad y el manual. Hasta 820 px se distribuyen en dos filas con fecha y manual en la columna derecha.
 
 El resumen utiliza el censo completo aunque se filtre el mapa. Ectópicos reúne los ingresos fuera de las camas propias, incluidos los de Urgencias. La ubicación y el cargo se contabilizan por separado y pueden coincidir en un mismo ingreso.
+
+## Menú Documento (0.3.11)
+
+Estadísticas, los resúmenes individuales, colectivos y archivados, el pase breve, Últimas 24 horas y el manual comparten el menú Documento. Una impresora identifica Imprimir y una flecha hacia abajo identifica Descargar PDF. En el pie de las ventanas, el menú se abre hacia arriba.
