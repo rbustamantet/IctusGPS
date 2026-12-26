@@ -1,5 +1,5 @@
 import { bindIconHints } from './icon-hints.js';
-import { mapControls, bindMapControls, mapOverview, transferIcon, icon, reportIcon, refreshIcon, calendarIcon } from './map-controls.js';
+import { mapControls, bindMapControls, renderMapFilters, mapOverview, transferIcon, icon, reportIcon, refreshIcon, calendarIcon } from './map-controls.js';
 import { createPageNavigation } from './navigation.js';
 import './styles.css';
 import './map-controls.css';
@@ -585,17 +585,10 @@ function draw() {
       '</div></div>' +
       mapControls(demo) + '<div id="map"></div></main>'
   );
-  bindMapControls($('.controls'), {area, cargo, hide, search: bedSearch}, filters => {
-    ({area, cargo, hide} = filters);
-    renderMap();
+  bindMapControls($('.controls'), applyMapFilters);
+  document.querySelectorAll('[data-mode]').forEach(button => {
+    button.onclick = () => applyMapFilters({mode:button.dataset.mode});
   });
-  document.querySelectorAll('[data-mode]').forEach(
-    b =>
-      (b.onclick = () => {
-        mode = b.dataset.mode;
-        renderMap();
-      })
-  );
   $('#selectBeds').onclick = choose;
   $('#clearSelection').onclick = clearSelectedPatients;
   $('#activity24').onclick = showActivity;
@@ -604,13 +597,15 @@ function draw() {
   $('#team')?.addEventListener('click', showTeam);
   $('#openDemo')?.addEventListener('click', startDemo);
   $('#resetRegistry')?.addEventListener('click', resetMenu);
-  $('#bed-search-input').oninput=event=>{bedSearch=event.target.value;renderMap();};
-  $('#bed-search-clear').onclick=()=>{bedSearch='';$('#bed-search-input').value='';renderMap();$('#bed-search-input').focus();};
   $('#allSummary').onclick = () => showAllSummary();
   $('#addBed').onclick = addBed;
   $('#refresh').onclick = () => refresh();
   $('#transferList').onclick = transfers;
   $('#help').onclick = help;
+  renderMap();
+}
+function applyMapFilters(patch) {
+  ({area, cargo, hide, mode, search:bedSearch} = {area, cargo, hide, mode, search:bedSearch, ...patch});
   renderMap();
 }
 function visibleBeds() {
@@ -648,8 +643,9 @@ function renderMap() {
       b.setAttribute('aria-pressed', String(active));
     });
   const beds = visibleBeds();
-  if ($('#bed-search-count')) $('#bed-search-count').textContent=bedSearch ? beds.length+' camas coincidentes con los filtros actuales' : '';
-  $('#bed-search-clear').hidden = !bedSearch;
+  renderMapFilters($('.controls'), {area, cargo, hide, mode, search:bedSearch}, applyMapFilters);
+  $('#bed-search-count').textContent = bedSearch.trim()
+    ? beds.length + (beds.length === 1 ? ' cama coincidente' : ' camas coincidentes') : '';
   const renderZone = ([z, label, description], grouped = false) => {
     const bs = beds.filter(b => zone(b) === z);
     if (!bs.length && !area.length) return '';

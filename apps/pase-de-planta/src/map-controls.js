@@ -71,6 +71,7 @@ export function mapControls(demo) {
       </div>
     </div>
     <div id="area-panel" hidden>${areaChoices(false)}</div>
+    <div id="active-filters" role="group" aria-label="Filtros activos" hidden></div>
     <small id="bed-search-count" role="status"></small>
     <div class="sync"><span id="status" role="status">${demo ? 'Demostración local' : 'Sincronizado con el servicio'}</span>
       <button id="refresh">${refreshIcon}Actualizar</button></div>
@@ -94,29 +95,69 @@ function setAreas(root, areas) {
 }
 const checkedAreas = root => Array.from(root.querySelectorAll('[data-area]:checked'), el => el.dataset.area);
 
-export function bindMapControls(root, initial, apply) {
+// Render from the applied map state. Unconfirmed mobile edits belong only to the sheet.
+export function renderMapFilters(root, { area, cargo, hide, mode, search }, apply) {
+  const find = selector => root.querySelector(selector);
+  const caption = find('#area-caption'), opener = find('#open-filters');
+  const input = find('#bed-search-input'), list = find('#active-filters');
+  setAreas(find('#area-panel'), area);
+  caption.textContent = area.length ? area.length + (area.length === 1 ? ' área' : ' áreas') : 'Todas las áreas';
+  caption.classList.toggle('filtered', !!area.length);
+  find('#cargo').value = cargo;
+  find('#cargo').classList.toggle('filtered', cargo !== 'all');
+  find('#hide').checked = hide;
+  if (input.value !== search) input.value = search;
+  const searching = !!search.trim();
+  input.classList.toggle('filtered', searching);
+  find('#bed-search-clear').hidden = !search;
+  const active = !!area.length || cargo !== 'all' || hide;
+  opener.classList.toggle('filtered', active);
+  opener.setAttribute('aria-label', active ? 'Filtros activos' : 'Filtros');
+
+  // Refreshes and typing must not remove focus from an existing control.
+  const key = JSON.stringify([area, cargo, hide, mode, searching]);
+  if (list.dataset.state === key) return;
+  list.dataset.state = key;
+  list.replaceChildren();
+  const add = (id, label, patch, description = label) => {
+    const button = root.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.dataset.removeFilter = id;
+    button.textContent = label;
+    button.setAttribute('aria-label', 'Quitar filtro de ' + description);
+    const index = list.childElementCount;
+    button.onclick = () => {
+      apply(patch);
+      const next = list.children[index] || list.lastElementChild || (opener.getClientRects().length ? opener : caption);
+      next.focus({preventScroll:true});
+    };
+    list.append(button);
+    return button;
+  };
+  if (mode === 'mine') add('mine', 'Mis pacientes', {mode:'all'});
+  for (const [id,label] of zones) {
+    if (area.includes(id)) add(id, label.replace('Ectópicos · ', ''),
+      {area:area.filter(key => key !== id)}, 'ubicación, ' + label);
+  }
+  if (cargo !== 'all') add('cargo', 'Cargo · ' + cargoOptions.find(([id]) => id === cargo)[1], {cargo:'all'});
+  if (hide) add('hide', 'Solo ocupadas', {hide:false}, 'camas ocupadas');
+  // Search already has a clear button. Avoid repeating a diagnosis outside the field.
+  if (list.childElementCount + Number(searching) > 1) {
+    const clear = add('all', 'Quitar filtros', {area:[],cargo:'all',hide:false,mode:'all',search:''});
+    clear.setAttribute('aria-label', 'Quitar todos los filtros y la búsqueda sin borrar la selección de pacientes');
+  }
+  list.hidden = !list.childElementCount;
+}
+
+export function bindMapControls(root, apply) {
   const find = selector => root.querySelector(selector);
   const panel = find('#area-panel'), caption = find('#area-caption'), sheet = find('#filter-sheet');
   const cargo = find('#cargo'), hide = find('#hide'), opener = find('#open-filters');
   const search = find('#bed-search-input');
-  search.value = initial.search;
-  function showApplied({ area, cargo: service, hide: occupiedOnly }) {
-    setAreas(panel, area);
-    caption.textContent = area.length ? area.length + (area.length === 1 ? ' área' : ' áreas') : 'Todas las áreas';
-    caption.classList.toggle('filtered', !!area.length);
-    cargo.value = service;
-    hide.checked = occupiedOnly;
-    const active = !!area.length || service !== 'all' || occupiedOnly;
-    opener.classList.toggle('filtered', active);
-    opener.setAttribute('aria-label', active ? 'Filtros activos' : 'Filtros');
-  }
-  showApplied(initial);
-  function commit(filters) {
-    showApplied(filters);
-    apply(filters);
-  }
+  search.oninput = () => apply({search:search.value});
+  find('#bed-search-clear').onclick = () => { apply({search:''}); search.focus(); };
   function applyDesktop() {
-    commit({area: checkedAreas(panel), cargo: cargo.value, hide: hide.checked});
+    apply({area: checkedAreas(panel), cargo: cargo.value, hide: hide.checked});
   }
   caption.onclick = () => {
     panel.hidden = !panel.hidden;
@@ -148,7 +189,7 @@ export function bindMapControls(root, initial, apply) {
   };
   find('#reset-filters').onclick = () => draft([], 'all', false);
   find('#apply-filters').onclick = () => {
-    commit({area: checkedAreas(sheet), cargo: sheet.querySelector('[name="map-cargo"]:checked').value,
+    apply({area: checkedAreas(sheet), cargo: sheet.querySelector('[name="map-cargo"]:checked').value,
       hide: sheet.querySelector('[data-hide]').checked});
     sheet.close();
   };
