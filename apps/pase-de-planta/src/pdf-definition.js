@@ -87,6 +87,10 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
     : selection.kind === 'brief' ? makeBriefReport(cases)
     : selection.kind === 'activity' ? makeActivityReport(census) : null;
   if (!report) throw new Error('Tipo de documento no válido.');
+  if (selection.scope === 'visible') {
+    report.title = report.kind === 'brief' ? 'Pase breve' : 'Resumen clínico';
+    report.subtitle = 'Pacientes visibles en el mapa · ' + cases.length + (cases.length === 1 ? ' paciente' : ' pacientes');
+  }
   const content = [
     { text: report.title, style: 'title' },
     { text: report.subtitle, color: '#556e84', margin: [0, 0, 0, 9] },

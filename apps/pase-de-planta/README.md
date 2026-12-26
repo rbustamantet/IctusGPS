@@ -86,9 +86,11 @@ Recuperar alta usa el registro archivado leído por el servidor, una cama existe
 
 La lectura del complemento incorpora las tareas de la ficha. `pendientes` combina el contexto existente con las tareas abiertas; `contexto_asistencial` conserva el texto de situación y `pendientes_casillas` devuelve solo identificador, texto y estado resuelto. Las tareas resueltas siguen disponibles en el campo estructurado y se excluyen del texto de pendientes abiertos. Los metadatos de procedencia no se exponen. Registrar una evolución conserva las casillas y sus estados. La validación de anonimización también revisa el texto de las tareas.
 
-## Alcance del resumen y selección (0.3.1)
+## Alcance del resumen y selección (0.3.31)
 
-Resumen de todos usa por defecto los pacientes de las camas seleccionadas, incluso si se muestra Todo el servicio. El recuadro identifica ese alcance y permite cambiar a Todas las camas. Resumen completo y Pase breve conservan el alcance al alternar y lo aplican al texto, copia, impresión y PDF. Una selección vacía de pacientes no se sustituye por todos los casos. Los filtros visuales restantes no alteran el informe. Borrar selección limpia la preferencia personal mediante el endpoint existente, vuelve a Todo el servicio y conserva la lista si falla la petición.
+En Resumen, Incluir permite elegir Todas las camas, Mis pacientes (cuando hay selección o se está en esa vista) y Pacientes visibles. Esta última opción usa las mismas camas y el mismo orden que el mapa, aplica la búsqueda, la ubicación, el cargo y el modo Todos o Mis pacientes, y omite camas vacías. Si no queda ningún paciente, se puede cambiar de alcance sin generar ni copiar un documento vacío.
+
+Al abrir Resumen se mantiene el alcance inicial de Mis pacientes cuando hay selección o se está en esa vista. En los demás casos se abre Todas las camas. Cambiar entre Resumen completo y Pase breve conserva el alcance para el texto, la copia, la impresión y el PDF. Limpiar borra la selección personal y vuelve a Todos. Si falla la petición, conserva la lista.
 
 ## Pendientes solo en casillas (0.3.2)
 

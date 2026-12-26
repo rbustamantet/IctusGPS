@@ -159,6 +159,38 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.ok($('#map').textContent.includes('URPA3'));
   assert.ok(!$('#map').textContent.includes('B442.A'));
   assert.ok(!$('#map').textContent.includes('Sin caso cargado'));
+  const switchSummary = async (control, value) => {
+    $(control).value = value;
+    $(control).dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    await turn(); await turn();
+  };
+  const visibleSummary = async () => {
+    const beds = [...$('#map').querySelectorAll('[data-summary]')].map(b => b.dataset.summary);
+    const cases = vm.runInContext('s.cases',ctx);
+    const expected = beds.map(b => cases[b]);
+    $('#allSummary').click();
+    await switchSummary('#summary-scope','visible');
+    assert.equal($('#summary-scope').value,'visible');
+    assert.ok($('#summary-scope-notice').textContent.includes('Pacientes visibles'));
+    assert.equal($('#summary').textContent,expected.map(model.summary).join('\n\n══════════════════════════\n\n'));
+    assert.deepEqual(reportSelections.at(-1),{kind:'summary',scope:'visible',caseIds:expected.map(c=>c.id)});
+    return expected;
+  };
+  // Match occupied cards in map order, including grouped intermediate units.
+  const filteredCases = await visibleSummary();
+  assert.equal(filteredCases.length,6);
+  assert.equal(filteredCases.at(-1).bed,'URPA3');
+  $('#copy').click(); await turn();
+  assert.deepEqual(outputs.at(-1),['copy',$('#summary').textContent]);
+  $('#report-document summary').click(); $('#report-download').click(); await turn();
+  assert.equal(outputs.at(-1)[0],'download');
+  await switchSummary('#summary-layout','brief');
+  assert.equal($('#summary-scope').value,'visible');
+  assert.equal($('#summary').textContent,filteredCases.map(paseTools.briefSummary).join('\n\n══════════════════════════\n\n'));
+  assert.deepEqual(reportSelections.at(-1),{kind:'brief',scope:'visible',caseIds:filteredCases.map(c=>c.id)});
+  $('#report-document summary').click(); $('#report-print').click(); await turn();
+  assert.equal(outputs.at(-1)[0],'print');
+  $('#close').click();
   $('#open-filters').click();
   $('#reset-filters').click();
   assert.equal($('#hide').checked,true);
@@ -169,6 +201,14 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#bed-search-input').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
   assert.ok($('#map').textContent.includes('B4UI1'));assert.ok(!$('#map').textContent.includes('B442.A'));
   $('#bed-search-clear').click();assert.ok($('#map').textContent.includes('B442.A'));
+  $('#cargo').value='general'; $('#cargo').dispatchEvent(new dom.window.Event('change'));
+  $('#bed-search-input').value='epilepsia';
+  $('#bed-search-input').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+  const matchingCases = await visibleSummary();
+  assert.ok(matchingCases.some(c=>c.bed==='B443.B'));
+  assert.ok(matchingCases.every(c=>c.cargo==='general' && /epilepsia/i.test(c.diagnosis)));
+  $('#close').click(); $('#bed-search-clear').click();
+  $('#cargo').value='all'; $('#cargo').dispatchEvent(new dom.window.Event('change'));
   let actionIcons;
   function checkDocument(prefix='report') {
     const menu=$('#'+prefix+'-document');
@@ -189,6 +229,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
     if(prefix!=='stats') assert.ok($('#modal').open);
   }
   $('[data-summary]').click();await turn();await turn();
+  assert.equal($('#summary-scope'),null);
   checkDocument();$('#close').click();
   $('#allSummary').click();assert.ok($('#modal').open);await turn();await turn();
   checkDocument('report');$('#report-document summary').click();
@@ -220,6 +261,13 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#modal').querySelectorAll('input[type="checkbox"]').length,activeCases.length);
   assert.ok(!$('#modal').querySelector('input[value="'+emptyBed+'"]'));
   assert.equal($('#clearSelection').disabled,false);
+  $('#bed-search-input').value=selectedCases[1].bed;
+  $('#bed-search-input').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+  const mineVisible=await visibleSummary();
+  assert.deepEqual(mineVisible.map(c=>c.id),[selectedIds[1]]);
+  assert.match($('#summary-scope-notice').textContent,/1 paciente\./);
+  assert.deepEqual([...$('#summary-scope').options].map(o=>o.text),['Mis pacientes','Todas las camas','Pacientes visibles']);
+  $('#close').click();
   $('[data-mode="all"]').click();
   $('#bed-search-input').value='no-match-for-map';$('#bed-search-input').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
   $('#allSummary').click();await turn();await turn();
@@ -242,6 +290,13 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#summary-scope').value,'all');assert.equal(reportSelections.at(-1).kind,'summary');
   assert.equal(reportSelections.at(-1).caseIds.length,activeCases.length);
   $('#summary-scope').value='selected';$('#summary-scope').dispatchEvent(new dom.window.Event('change',{bubbles:true}));await turn();await turn();
+  assert.deepEqual(reportSelections.at(-1).caseIds,selectedIds);
+  const prepared = reportSelections.length;
+  await switchSummary('#summary-scope','visible');
+  assert.match($('#summary').textContent,/No hay pacientes visibles/);
+  assert.equal($('#copy, #report-document'),null);
+  assert.equal(reportSelections.length,prepared);
+  await switchSummary('#summary-scope','selected');
   assert.deepEqual(reportSelections.at(-1).caseIds,selectedIds);
   $('#close').click();$('#bed-search-clear').click();
   await pickPatients([selectedIds[0]]);$('#allSummary').click();await turn();await turn();
@@ -300,7 +355,8 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.ok($('[data-mode="all"]').classList.contains('active'));
   vm.runInContext('demo=true;privacyAccepted=false;',ctx);
   $('#allSummary').click();await turn();await turn();
-  assert.equal($('#summary-scope'),null);assert.match($('#summary-scope-notice').textContent,/Todas las camas/);
+  assert.equal($('#summary-scope').value,'all');assert.match($('#summary-scope-notice').textContent,/Todas las camas/);
+  assert.deepEqual([...$('#summary-scope').options].map(o=>o.value),['all','visible']);
   assert.equal(reportSelections.at(-1).caseIds.length,activeCases.length);
   $('#close').click();await pickPatients([]);assert.ok($('[data-mode="all"]').classList.contains('active'));
   $('#allSummary').click();await turn();await turn();

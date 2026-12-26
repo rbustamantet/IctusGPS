@@ -81,6 +81,18 @@ test('the published Inter and Manrope fonts render all three branded pages with 
   }
 });
 
+test('filtered A4 summaries identify the visible subset and preserve map order in both formats',async()=>{
+  const example = bed => ({bed,diagnosis:'CASO FICTICIO',admission:'2026-12-25',cargo:'ictus'});
+  const cases = {URPA3:example('URPA3'),B4UI1:example('B4UI1'),B443:example('B443')};
+  for (const kind of ['summary','brief']) {
+    const doc = reportDefinition({kind,scope:'visible'},{cases},[cases.B4UI1,cases.URPA3]);
+    const text = (await render(doc)).flatMap(lines).map(line=>line.text).join(' ');
+    assert.match(text,/Pacientes visibles en el mapa · 2 pacientes/);
+    assert.doesNotMatch(text,/del servicio|B443/);
+    assert.match(text,/B4UI1.*URPA3/);
+  }
+});
+
 test('oversized clinical narratives continue without truncation or a blank initial page',async()=>{
   const history=Array.from({length:260},(_,i)=>'Registro_ficticio_'+String(i).padStart(3,'0')+'.').join(' ');
   const c={id:'ficticio',bed:'B4UI1',cargo:'ictus',diagnosis:'CASO FICTICIO',admission:'2026-12-25',history};
