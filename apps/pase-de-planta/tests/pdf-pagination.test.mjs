@@ -76,3 +76,27 @@ test('brief A4 reports retain a long last evolution and every pending task acros
   for(let i=0;i<220;i++) assert.ok(all.includes('Nota_ficticia_'+String(i).padStart(3,'0')+'.'));
   assert.match(all,/Solicitar EEG/);assert.match(all,/Pendiente final/);
 });
+
+test('paired activity bars keep dates and both totals together and repeat the legend on long reports',async()=>{
+  const start='2026-01-01',end='2026-02-28';
+  const archive=[{id:'one',bed:'B4UI1',cargo:'ictus',admission:start,dischargedAt:end+'T08:30:00Z'}];
+  const statistics=statisticsSnapshot(calculateStatistics([],archive,start,end),start,end,1);
+  const doc=reportDefinition({kind:'statistics',statistics},{cases:{},extra:[]});
+  const chart=doc.content.find(n=>n.stack?.[0]?.text==='Ingresos y altas por día');
+  assert.ok(chart);
+  doc.content=[chart];
+  const pages=await render(doc);
+  assert.ok(pages.length>1);
+  const dates=[];
+  for(const page of pages){
+    const body=lines(page);
+    for(const text of ['Día','Ingresos','Altas']) assert.ok(body.some(l=>l.text===text));
+    for(const row of body.filter(l=>/^\d\d\/\d\d\/2026$/.test(l.text))){
+      dates.push(row.text);
+      const counts=body.filter(l=>l.y===row.y && /^[01]$/.test(l.text)).map(l=>l.text);
+      assert.deepEqual(counts,[row.text==='01/01/2026'?'1':'0',row.text==='28/02/2026'?'1':'0']);
+    }
+  }
+  assert.equal(new Set(dates).size,59);
+  assert.equal(dates.length,59);
+});

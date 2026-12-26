@@ -1,4 +1,4 @@
-import { makeSummaryReport, makeBriefReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
+import { activityChart, makeSummaryReport, makeBriefReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
 import { chartPercent, pieChartSvg } from './pie-charts.js';
 
 const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
@@ -34,6 +34,28 @@ function bars(rows) {
       { type: 'rect', x: 0, y: 1, w: Math.max(0, 240 * row.count / max), h: 9, color: '#2970b3' }] },
     { text: String(row.count), width: '*', fontSize: 8.5, alignment: 'right' },
   ] }));
+}
+function activityChartSection(history) {
+  const {title, unit, series, rows} = activityChart(history);
+  const width = 266;
+  const header = [unit, 'Actividad', ...series.map(s => s.label)].map((text,i) => ({
+    text, color:'white', fillColor: i < 2 ? blue : series[i-2].color,
+    bold:true, alignment: i < 2 ? 'left' : 'center',
+  }));
+  const body = rows.map(({label,values}) => [
+    { text:label, margin:[0,1,0,0] },
+    { canvas:values.flatMap(({fraction},i) => {
+      const track = { type:'rect', x:0, y:1 + 8*i, w:width, h:6, color:pale };
+      return fraction ? [track,{ ...track, w:width*fraction, color:series[i].color }] : [track];
+    }) },
+    ...values.map(({count}) => ({ text:String(count), bold:true, alignment:'center', margin:[0,1,0,0] })),
+  ]);
+  return section(title, {
+    table:{ headerRows:1, keepWithHeaderRows:1, dontBreakRows:true, widths:['*',width,58,50], body:[header,...body] },
+    layout:{ hLineWidth:()=>.35, vLineWidth:()=>0, hLineColor:()=>line,
+      paddingLeft:()=>6, paddingRight:()=>6, paddingTop:()=>5, paddingBottom:()=>5 },
+    fontSize:8.5,
+  });
 }
 const patients = rows => table(['Cama', 'Diagnóstico', 'Situación'], rows.map(c => [
   c.bed, c.diagnosis, [c.cargo, c.transfer, c.destination, c.delays].filter(Boolean).join('\n'),
@@ -126,8 +148,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       section('Ingresos por cargo', metrics(h.cargo)),
       section('Área de ingreso', bars(h.admissionZones)),
       section('Hitos de traslado registrados en el periodo', bars(h.transferHistory)),
-      section(h.monthly ? 'Ingresos por mes' : 'Ingresos por día', bars(h.timeline.map(r => ({ label: r.day, count: r.total }))),
-      table([h.monthly ? 'Mes' : 'Día', 'Ingresos'], h.timeline.map(r => [r.day, r.total]), ['*', 90])));
+      activityChartSection(h));
   }
   return {
     info: { title: report.title + ' · Pase de Planta', author: 'Rafael Bustamante Toledo', subject: demo ? 'Casos ficticios de demostración' : 'Registro de Neurología' },

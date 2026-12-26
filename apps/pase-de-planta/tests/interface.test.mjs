@@ -507,8 +507,28 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   await returnFromCase(()=>dom.window.history.back());
   checkTab('transfers');
   $('#stats-tab-history').click();
-  vm.runInContext(`archive.push(...Array.from({length:51},(_,i)=>({...s.cases.B4UI1,id:'old-'+i,
+  vm.runInContext(`archive.push(...Array.from({length:51},(_,i)=>({...s.cases.B4UI1,id:'old-'+i,admission:date(),
     dischargedAt:date()+'T08:00:00Z'})));loadStatsArchive()`,ctx);
+  assert.equal($('#activity-chart-title').textContent,'Ingresos y altas por día');
+  assert.equal($('.stat-chart tbody').children.length,7);
+  const lastDay=$('.stat-chart tr:last-child [data-stat-group="history-discharge-day-'+model.date()+'"]');
+  assert.equal(lastDay.textContent,'51');
+  // 51 additional episodes admitted and discharged today, plus 4 active admissions.
+  assert.equal($('.stat-chart tbody tr:last-child td button').textContent,'55');
+  assert.equal($('.stat-chart tbody tr:last-child .activity-bars span:first-child i').style.width,'100%');
+  const dischargeWidth = parseFloat($('.stat-chart tbody tr:last-child .activity-bars span:last-child i').style.width);
+  assert.ok(Math.abs(dischargeWidth - 100*51/55) < .001);
+  assert.equal($('.stat-chart tbody tr:first-child td:last-child button'),null);
+  lastDay.click();
+  assert.equal($('#stat-detail').children.length,50);
+  assert.equal($('#stat-detail button'),null);
+  assert.equal($('#modal h2').textContent,'Altas · '+model.displayDate(model.date()));
+  await returnFromCase(()=>dom.window.history.back());
+  assert.equal(dom.window.document.activeElement,lastDay);
+  $('.stat-chart tbody tr:first-child td button').click();
+  assert.match($('#modal h2').textContent,/^Ingresos · /);
+  assert.ok($('#stat-detail button'));
+  await returnFromCase(()=>$('#close').click());
   $('[data-stat-group="history-discharged"]').click();
   assert.equal($('#stat-detail').children.length,50);
   $('#detail-more').click();

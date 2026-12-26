@@ -1,4 +1,4 @@
-import { zone, zones, date, sevenDays } from './model.js';
+import { zone, zones, date } from './model.js';
 
 const madridCalendar = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -43,6 +43,46 @@ export const zoneBreakdown = (rows, getZone = c => zone(c.bed), groups, prefix =
     return { key, label, count: matches.length };
   });
 
+// An episode contributes independently on the admission day and on the Madrid discharge day.
+function activityTimeline(admitted, discharged, start, end, groups) {
+  let first = start || end;
+  if (!start) {
+    for (const c of admitted) if (c.admission < first) first = c.admission;
+    for (const c of discharged) {
+      const day = madridDay(c.dischargedAt);
+      if (day < first) first = day;
+    }
+  }
+  const monthly = elapsedDays(first, end) > 62;
+  const period = day => monthly ? day.slice(0, 7) : day;
+  const buckets = new Map();
+  function bucket(day) {
+    if (!buckets.has(day)) buckets.set(day, { day, total: 0, discharged: 0 });
+    return buckets.get(day);
+  }
+  function add(record, day, field, prefix) {
+    const key = period(day);
+    bucket(key)[field]++;
+    if (groups) {
+      const group = prefix + key;
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(record);
+    }
+  }
+  for (const c of admitted) add(c, c.admission, 'total', 'history-day-');
+  for (const c of discharged) add(c, madridDay(c.dischargedAt), 'discharged', 'history-discharge-day-');
+  // Fill gaps on the same axis. Limit empty months without dropping recorded events.
+  const cursor = new Date((monthly ? period(first) + '-01' : first) + 'T00:00:00Z');
+  const last = Date.parse(end);
+  while (cursor.getTime() <= last && (!monthly || buckets.size < 240)) {
+    const day = cursor.toISOString().slice(0, 10);
+    bucket(period(day));
+    if (monthly) cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    else cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return { monthly, timeline: [...buckets.values()].sort((a,b) => a.day.localeCompare(b.day)) };
+}
+
 export function calculateStatistics(active, archived, start, end, today = date(), groups) {
   // The screen can retain the exact contributing rows without adding them to reports.
   const count = (key, rows) => {
@@ -65,41 +105,7 @@ export function calculateStatistics(active, archived, start, end, today = date()
   groups?.set('forecast', forecast);
   groups?.set('exitUnit', exitUnit);
   groups?.set('unknown', active.filter(c => !['ictus','general'].includes(c.cargo)));
-  const daily = new Map();
-  for (const c of admitted) daily.set(c.admission, (daily.get(c.admission) || 0) + 1);
-  // Fill short daily series, aggregate long periods by calendar month.
-  const first = start || [...daily.keys()].sort()[0] || end;
-  const span = elapsedDays(first, end);
-  let timeline;
-  let monthly = span !== null && span > 62;
-  if (monthly) {
-    const months = new Map();
-    for (const [d, count] of daily) {
-      const m = d.slice(0, 7);
-      months.set(m, (months.get(m) || 0) + count);
-    }
-    const lastMonth = end.slice(0, 7);
-    let cursor = first.slice(0, 7);
-    while (cursor <= lastMonth && months.size < 240) {
-      if (!months.has(cursor)) months.set(cursor, 0);
-      const d = new Date(cursor + '-01T12:00:00Z');
-      d.setUTCMonth(d.getUTCMonth() + 1);
-      cursor = d.toISOString().slice(0, 7);
-    }
-    timeline = [...months].sort().map(([day, total]) => ({ day, total }));
-  } else {
-    timeline = Array.from({ length: (span ?? 0) + 1 }, (_, i) => {
-      const day = new Date(Date.parse(first) + i * 86400000).toISOString().slice(0, 10);
-      return { day, total: daily.get(day) || 0 };
-    });
-  }
-  if (groups) {
-    for (const c of admitted) {
-      const key = 'history-day-' + c.admission.slice(0, monthly ? 7 : 10);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(c);
-    }
-  }
+  const {timeline, monthly} = activityTimeline(admitted, discharged, start, end, groups);
   const transferEvents = all.flatMap(record => (record.transferEvents || [])
     .filter(event => inPeriod(event.date)).map(event => ({ record, event })));
   return {

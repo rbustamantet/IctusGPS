@@ -166,3 +166,7 @@ En Censo actual, Traslados y Actividad histórica, los iconos de información de
 Las tarjetas con flecha y las cifras subrayadas abren los casos que intervienen en cada cálculo. La mediana utiliza solo fechas válidas. La columna de casos incluye también los que carecen de fecha. En el histórico se cuentan episodios de ingreso o hitos de traslado según el indicador. Cada alta muestra la cama y las fechas del episodio archivado, sin abrir la ficha del ocupante actual. Solo los ingresos activos permiten abrir Ficha.
 
 Cerrar o Atrás devuelve de la ficha al listado y del listado al indicador. El historial de navegación guarda únicamente el tipo de vista. Los listados se preparan en memoria con la misma consulta que las cifras, sin incorporar datos clínicos adicionales al PDF.
+
+## Gráfico de ingresos y altas (0.3.18)
+
+Actividad histórica compara ingresos (azul) y altas efectivas (verde) en un solo gráfico, con la misma escala y una columna de cifras para cada serie. Pulsa una cifra subrayada para consultar los episodios de ese día o mes. Cada episodio se cuenta en su fecha de ingreso y en su fecha de alta, según la hora de Madrid. Un ingreso anterior al intervalo puede aportar un alta dentro de él. Se respeta el intervalo seleccionado incluso en meses parciales. La impresión y el PDF reproducen el gráfico con las dos columnas de cifras.

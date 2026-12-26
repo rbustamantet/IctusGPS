@@ -80,7 +80,7 @@ export function statisticsSnapshot(x, start, end, archiveCount) {
     admitted: x.admitted, discharged: x.discharged, totalAll: x.totalAll,
     meanStay: x.meanStay, staySample: x.staySample,
     admittedIctus: x.admittedIctus, admittedGeneral: x.admittedGeneral, legacy: x.legacy,
-    monthly: x.monthly, timeline: x.timeline.map(row => ({ day: row.day, total: row.total })),
+    monthly: x.monthly, timeline: x.timeline.map(row => ({ day: row.day, total: row.total, discharged: row.discharged })),
     admissionZones: x.admissionZones.map(row => ({ key: row.key, count: row.count })),
     transferHistory: x.transferHistory.map(row => ({ stage: row.stage, count: row.count })),
   };
@@ -102,17 +102,36 @@ export function validateStatisticsSnapshot(value, activeCount, today = date()) {
       (n.staySample === 0 ? n.meanStay !== null :
         typeof n.meanStay !== 'number' || !Number.isFinite(n.meanStay) || n.meanStay < 0 || n.meanStay > 366000)) return null;
   if (!Array.isArray(n.timeline) || n.timeline.length > 1200 ||
-      n.timeline.some((row, i) => !row || !count(row.total) ||
+      n.timeline.some((row, i) => !row || !count(row.total) || !count(row.discharged) ||
         (n.monthly ? !/^\d{4}-(0[1-9]|1[0-2])$/.test(row.day) : !day(row.day)) ||
         (n.start && row.day < n.start.slice(0, n.monthly ? 7 : 10)) ||
         row.day > n.end.slice(0, n.monthly ? 7 : 10) || (i > 0 && row.day <= n.timeline[i - 1].day)) ||
-      n.timeline.reduce((sum, row) => sum + row.total, 0) !== n.admitted) return null;
+      n.timeline.reduce((sum, row) => sum + row.total, 0) !== n.admitted ||
+      n.timeline.reduce((sum, row) => sum + row.discharged, 0) !== n.discharged) return null;
   const validRows = (rows, expected, key) => Array.isArray(rows) && rows.length === expected.length &&
     expected.every(([id], i) => rows[i]?.[key] === id && count(rows[i].count));
   if (!validRows(n.admissionZones, zones, 'key') ||
       n.admissionZones.reduce((sum, row) => sum + row.count, 0) !== n.admitted ||
       !validRows(n.transferHistory, transferMetrics, 'stage')) return null;
   return statisticsSnapshot(n, n.start, n.end, n.archiveCount);
+}
+
+// Share the labels, colours and a single linear scale across the screen and A4.
+export function activityChart({ timeline, monthly }) {
+  const peak = timeline.reduce((max, row) => Math.max(max, row.total, row.discharged), 1);
+  const series = [
+    { label: 'Ingresos', field: 'total', color: '#2266a9', prefix: 'history-day-' },
+    { label: 'Altas', field: 'discharged', color: '#10816f', prefix: 'history-discharge-day-' },
+  ];
+  return {
+    title: monthly ? 'Ingresos y altas por mes' : 'Ingresos y altas por día',
+    unit: monthly ? 'Mes' : 'Día', series,
+    rows: timeline.map(row => ({
+      day: row.day,
+      label: monthly ? row.day.slice(5) + '/' + row.day.slice(0,4) : displayDate(row.day),
+      values: series.map(({field}) => ({ count: row[field], fraction: row[field] / peak })),
+    })),
+  };
 }
 
 export function makeStatisticsReport(census, history, generatedAt = new Date().toISOString(), settings) {

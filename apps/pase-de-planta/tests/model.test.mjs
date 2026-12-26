@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { base, change, date, demoData, evolutionTime, zone, recentActivity } from '../src/model.js';
 import { calculateStatistics, statsArchiveRow } from '../src/statistics.js';
-import { statisticsSnapshot, makeSummaryReport } from '../src/report-model.js';
+import { statisticsSnapshot, makeSummaryReport, activityChart, validateStatisticsSnapshot } from '../src/report-model.js';
 import { reportDefinition } from '../src/pdf-definition.js';
 
 const newCase = () => ({ diagnosis: 'caso ficticio de prueba', admission: date(), sex: 'Mujer', age: 61, history: 'Ejemplo inventado.', focus: 'Prueba pendiente.', observations: 'NO_INCLUIR_EN_PDF' });
@@ -74,4 +74,45 @@ test('statistics metadata is two lines in the header without a printed timezone'
  assert.match(nodes[1].text,/^Generado: \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}$/);
  assert.ok(!JSON.stringify(def.content).includes('Generado:'));
  assert.ok(!JSON.stringify(def.header()).includes('Madrid'));
+});
+
+test('admissions and discharges share dates and scale but retain separate episode lists',()=>{
+  const active = [{id:'current',bed:'B4UI1',cargo:'ictus',admission:'2026-03-29'}];
+  const archived = [
+    {id:'old',bed:'B4UI1',cargo:'ictus',admission:'2026-03-20',dischargedAt:'2026-03-27T23:15:00Z'},
+    {id:'both',bed:'B4UI2',cargo:'general',admission:'2026-03-29',dischargedAt:'2026-03-29T21:59:00Z'},
+    {id:'night',bed:'B4UI3',cargo:'general',admission:'2026-03-23',dischargedAt:'2026-03-29T22:00:00Z'},
+  ];
+  const start='2026-03-28', end='2026-03-31', groups=new Map();
+  const x=calculateStatistics(active,archived,start,end,end,groups);
+  assert.deepEqual(x.timeline.map(r=>[r.day,r.total,r.discharged]),[
+    ['2026-03-28',0,1],['2026-03-29',2,1],['2026-03-30',0,1],['2026-03-31',0,0],
+  ]);
+  assert.deepEqual(groups.get('history-day-2026-03-29'),[archived[1],active[0]]);
+  assert.deepEqual(groups.get('history-discharge-day-2026-03-29'),[archived[1]]);
+  assert.deepEqual(groups.get('history-discharge-day-2026-03-30'),[archived[2]]);
+  const snapshot=statisticsSnapshot(x,start,end,archived.length);
+  assert.deepEqual(validateStatisticsSnapshot(snapshot,1,end),snapshot);
+  assert.deepEqual(activityChart(snapshot).rows[1].values.map(v=>v.fraction),[1,.5]);
+  snapshot.timeline[1].discharged++;
+  assert.equal(validateStatisticsSnapshot(snapshot,1,end),null);
+});
+
+test('month buckets include only the selected interval, even with no admissions or no matching activity',()=>{
+  const groups=new Map(), first='2026-01-15', last='2026-04-04';
+  const archived=['2026-01-14','2026-01-15','2026-04-04','2026-04-05'].map((day,id)=>({
+    id,bed:'B4UI1',cargo:'ictus',admission:'2025-12-30',dischargedAt:day+'T09:00:00Z',
+  }));
+  const x=calculateStatistics([],archived,first,last,last,groups);
+  assert.equal(x.monthly,true);
+  assert.deepEqual(x.timeline.map(r=>[r.day,r.total,r.discharged]),[
+    ['2026-01',0,1],['2026-02',0,0],['2026-03',0,0],['2026-04',0,1],
+  ]);
+  assert.deepEqual(groups.get('history-discharge-day-2026-04'),[archived[2]]);
+  assert.equal(activityChart(x).rows[0].label,'01/2026');
+  const none=calculateStatistics([],[],first,first);
+  assert.deepEqual(activityChart(none).rows[0].values.map(v=>v.fraction),[0,0]);
+  const missing=calculateStatistics([],[{...archived[0],admission:null}],'',last);
+  assert.equal(missing.timeline[0].discharged,1);
+  assert.equal(missing.timeline[0].day,'2026-01');
 });
