@@ -157,6 +157,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   const copy=$('[data-copy-evolution]');assert.ok(copy);copy.click();await turn();
   assert.ok(copy.classList.contains('copied'));assert.equal(outputs.at(-1)[0],'copy');
   const currentBed=vm.runInContext('Object.values(s.cases).find(c => c.evolutions?.length).bed',ctx);
+  assert.ok(!$('#modal').textContent.includes('Situación y pendientes'));
+  $('#edit').click();assert.equal($('#caseform [name="focus"]'),null);$('#cancel').click();
+  vm.runInContext('openCase('+JSON.stringify(currentBed)+')',ctx);
   $('#task-panel').open=true;$('#task-text').value='Pendiente ficticio de interfaz';
   $('#task-add-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await turn();
   assert.match($('#task-panel').textContent,/Pendiente ficticio/);

@@ -52,13 +52,14 @@ test('connector reads checklist tasks without source metadata and preserves them
   const { next } = writeOperation('registrar_ingreso', { ...fictional, pendientes:'Disfagia en seguimiento.' }, base(), 'Prueba');
   const c=next.cases.B4UI1;
   c.tasks=[
+    ...c.tasks,
     {id:crypto.randomUUID(),text:'Comprobar prueba ficticia.',done:false,sourceFocus:'Texto de procedencia interno.',migrationId:'test'},
     {id:crypto.randomUUID(),text:'Gestión ficticia resuelta.',done:true}
   ];
   const before=structuredClone(c.tasks);
   const report=readOperation('obtener_casos_para_resumen',{anonimizado:true,cama:'B4UI1'},next).casos[0];
-  assert.equal(report.contexto_asistencial,'Disfagia en seguimiento.');
-  assert.equal(report.pendientes,'Disfagia en seguimiento.\n\nPendientes con casillas:\n- Comprobar prueba ficticia.');
+  assert.equal(report.contexto_asistencial,'');
+  assert.equal(report.pendientes,'- Disfagia en seguimiento.\n- Comprobar prueba ficticia.');
   assert.deepEqual(report.pendientes_casillas,c.tasks.map(t=>({id:t.id,texto:t.text,resuelto:t.done})));
   assert.ok(!JSON.stringify(report).includes('Texto de procedencia interno'));
   assert.ok(!report.pendientes.includes('Gestión ficticia resuelta'));

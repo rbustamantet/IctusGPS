@@ -5,7 +5,7 @@ Registro independiente de Neurología con acceso restringido. **No introducir da
 ## Estructura
 
 - `src/`: aplicación y modelo de validación compartido con el servidor.
-- `public/`: configuración pública, iconos y manual PDF de 18 páginas.
+- `public/`: configuración pública, iconos y manual PDF de 19 páginas.
 - `supabase/migrations/`: tablas protegidas y transacción de escritura atómica.
 - `supabase/functions/pase-de-planta/`: API que verifica JWT, correo confirmado, autorización y aceptación del aviso; aplica el modelo de validación antes de guardar.
 - `tests/`: pruebas del modelo y de PostgreSQL, incluidas revisión concurrente, repetición de solicitudes, revocación y permisos.
@@ -89,3 +89,9 @@ La lectura del complemento incorpora las tareas de la ficha. `pendientes` combin
 ## Alcance del resumen y selección (0.3.1)
 
 Resumen de todos usa por defecto los pacientes de las camas seleccionadas, incluso si se muestra Todo el servicio. El recuadro identifica ese alcance y permite cambiar a Todas las camas. Resumen completo y Pase breve conservan el alcance al alternar y lo aplican al texto, copia, impresión y PDF. Una selección vacía de pacientes no se sustituye por todos los casos. Los filtros visuales restantes no alteran el informe. Borrar selección limpia la preferencia personal mediante el endpoint existente, vuelve a Todo el servicio y conserva la lista si falla la petición.
+
+## Pendientes solo en casillas (0.3.2)
+
+El cuadro de texto de situación y pendientes se sustituye por la lista de tareas de cada ficha. El texto anterior se convierte por líneas, sin deducir resoluciones; las coincidencias exactas con tareas existentes no se duplican, aunque estén resueltas. Si dividir el texto superase el límite habitual de tareas, se conserva íntegro en una sola casilla. Las tareas conservan su estado durante edición, evoluciones, cambios de cama, alta y recuperación. Los resúmenes completos, el Pase breve, la copia, impresión, PDF y complemento muestran las tareas abiertas. Las resueltas siguen visibles en la ficha.
+
+Ejecutar `scripts/migrate-pending-tasks.sql` una vez en el proyecto identificado de Pase de Planta después de desplegar el modelo: convierte censo y archivo en una transacción, bloquea escrituras concurrentes y aumenta la revisión para rechazar sesiones obsoletas. Es repetible y conserva el resto del registro. El lector también adapta copias antiguas y los nuevos pendientes del complemento se guardan directamente como tareas. No introduce cambios de esquema ni permisos.

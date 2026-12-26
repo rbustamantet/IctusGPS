@@ -1,4 +1,4 @@
-import { date, diagnosisTitle, displayDate, evolutionTime, transferLabel, zone } from './model.js';
+import { date, diagnosisTitle, displayDate, evolutionTime, transferLabel, zone, caseTasks } from './model.js';
 
 const normalized = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export function matchesBedSearch(bed, patient, query) {
@@ -15,9 +15,9 @@ export function latestEvolution(patient) {
     (Date.parse(b.note.at) || 0)-(Date.parse(a.note.at) || 0) || b.index-a.index)[0]?.note || null;
 }
 export function pendingText(patient, includeResolved=false) {
-  const tasks=(patient.tasks || []).filter(t=>includeResolved || !t.done)
+  const tasks=caseTasks(patient).filter(t=>includeResolved || !t.done)
     .map(t=>(t.done ? '[x] ' : '[ ] ')+t.text);
-  return [patient.focus || '',tasks.length ? 'Pendientes con casillas\n'+tasks.join('\n') : ''].filter(Boolean).join('\n\n') || 'No consta';
+  return tasks.join('\n') || 'Sin tareas pendientes.';
 }
 export function briefCase(patient) {
   const note=latestEvolution(patient);

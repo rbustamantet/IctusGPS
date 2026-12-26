@@ -29,7 +29,7 @@ export function makeSummaryReport(cases, generatedAt = new Date().toISOString())
       meta: [c.sex || 'Sexo no indicado', c.age == null ? null : c.age + ' años',
         cargoName(c.cargo), 'Ingreso: ' + displayDate(c.admission),
         c.dischargedAt ? 'Alta: ' + reportDateTime(c.dischargedAt) : null].filter(Boolean).join(' · '),
-      history: c.history || 'No consta', focus: pendingText(c,true),
+      history: c.history || 'No consta', focus: pendingText(c),
       notices: [c.vigilance ? 'Vigilancia especial' : null,
         c.dischargeForecast ? 'Previsión de alta' : null,
         zone(c.bed) === 'ui' && c.unitExit ? 'Posible salida de Unidad de Ictus' : null].filter(Boolean),

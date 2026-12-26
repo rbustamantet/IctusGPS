@@ -22,7 +22,7 @@ test('brief reports select the latest clinical evolution and omit history, older
  assert.equal(latestEvolution(c).text,'Evolución actual');
  const text=briefSummary(c);assert.match(text,/Evolución actual/);assert.match(text,/Solicitar EEG/);
  for(const token of ['Historia de prueba','ANTIGUA_NO_INCLUIR','OBSERVACION_PRIVADA','HECHO_NO_INCLUIR']) assert.ok(!text.includes(token));
- assert.match(summary(c),/\[x\] HECHO_NO_INCLUIR/);
+ assert.ok(!summary(c).includes('HECHO_NO_INCLUIR'));
  const report=makeBriefReport([c]);assert.deepEqual(report.cases,[briefCase(c)]);
  const pdf=reportDefinition({kind:'brief'},{cases:{}},[c]);assert.match(JSON.stringify(pdf.content),/Evolución actual/);
  assert.ok(!JSON.stringify(pdf.content).includes('OBSERVACION_PRIVADA'));
@@ -46,9 +46,9 @@ test('evolution drafts survive reopening and reload in the same tab, remain scop
 test('checklist operations are validated, preserve history and notes, and survive accidental-discharge recovery',()=>{
  let s=admit(),c=s.cases.B4UI1,id=c.id;
  s=change(s,{action:'task',taskAction:'add',bed:c.bed,caseId:id,text:'Valorar deglución'},'Prueba').next;
- const task=s.cases.B4UI1.tasks[0];
+ const task=s.cases.B4UI1.tasks.find(t=>t.text==='Valorar deglución');
  s=change(s,{action:'task',taskAction:'toggle',taskId:task.id,done:true,bed:c.bed,caseId:id},'Otro').next;
- assert.equal(s.cases.B4UI1.tasks[0].done,true);
+ assert.equal(s.cases.B4UI1.tasks.find(t=>t.id===task.id).done,true);
  const edited=change(s,{action:'edit',bed:c.bed,caseId:id,case:{...s.cases.B4UI1,diagnosis:'CASO FICTICIO EDITADO'}},'Otro').next;
  assert.deepEqual(edited.cases.B4UI1.tasks,s.cases.B4UI1.tasks);
  assert.throws(()=>change(s,{action:'task',taskAction:'add',bed:c.bed,caseId:'wrong',text:'Prueba'},'Prueba'),/cambiado/);
@@ -66,5 +66,5 @@ test('checklist operations are validated, preserve history and notes, and surviv
  assert.throws(()=>restoreCase(discharged.next,discharged.archive,'NOEXISTE','Prueba'),/existente/);
  assert.equal(Object.keys(discharged.next.cases).length,0);
  const removed=change(restored.next,{action:'task',taskAction:'remove',taskId:task.id,bed:'B442.A',caseId:id},'Otro').next;
- assert.equal(removed.cases['B442.A'].tasks.length,0);
+ assert.deepEqual(removed.cases['B442.A'].tasks.map(t=>t.text),['RM pendiente']);
 });

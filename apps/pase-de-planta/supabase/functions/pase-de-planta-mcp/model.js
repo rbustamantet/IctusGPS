@@ -149,6 +149,22 @@ function cleanDestination(m) {
     throw new Error('Especifica otro destino sin identificadores personales (máximo 180 caracteres).');
   return { destinationCode: key, destination: other };
 }
+// Read older cases and archives through the same checklist without changing
+// clinical wording or inferring that a task has been completed.
+export function caseTasks(c) {
+  const tasks = (Array.isArray(c?.tasks) ? c.tasks : []).map(task => ({ ...task }));
+  const focus = String(c?.focus || '').trim();
+  if (!focus) return tasks;
+  let lines = focus.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length + tasks.length > 30) lines = [focus];
+  lines.forEach((text, index) => {
+    if (tasks.some(task => task.text.trim() === text)) return;
+    let id = 'legacy-focus-' + index;
+    while (tasks.some(task => task.id === id)) id += '-copy';
+    tasks.push({ id, text, done: false });
+  });
+  return tasks;
+}
 export function summary(c) {
   let out = [
     c.bed +
@@ -243,7 +259,7 @@ export function cleanCase(raw, existing, bed, actor) {
           ? 'ictus'
           : 'general',
     history: txt('history', 13000),
-    focus: txt('focus', 5000),
+    focus: '',
     observations: txt('observations', 5000),
     admissionCargo: existing ? existing.admissionCargo || null : (zone(bed) === 'ui' || raw.cargo === 'ictus' ? 'ictus' : 'general'),
     admissionZone: existing ? existing.admissionZone || null : zone(bed),
@@ -259,6 +275,7 @@ export function cleanCase(raw, existing, bed, actor) {
     ...(existing?.destinationCode ? { destinationCode: existing.destinationCode } : {}),
     transferEvents: Array.isArray(existing?.transferEvents) ? existing.transferEvents : [],
     evolutions: existing?.evolutions || [],
+    tasks: caseTasks({ ...existing, focus: raw.focus === undefined ? existing?.focus : txt('focus', 5000) }),
     createdBy: existing?.createdBy || actor,
     updatedBy: actor,
     updatedAt: new Date().toISOString(),
@@ -374,7 +391,12 @@ function setPlanning(c, values, actor) {
 }
 export function change(s, m, actor) {
   if (s.resetJob) throw new Error('Hay una limpieza del registro en curso.');
-  const next = structuredClone(s),
+  const next = structuredClone(s);
+  for (const c of Object.values(next.cases)) {
+    c.tasks = caseTasks(c);
+    c.focus = '';
+  }
+  const
     bed = bedCode(m.bed),
     old = next.cases[bed],
     exists = allBeds(next).includes(bed);

@@ -1,4 +1,4 @@
-import { allBeds, bedCode, change, clockTime, date, diagnosisTitle, riskText, validBed, zone, destinationSelection, transferDestinations } from './model.js';
+import { allBeds, bedCode, change, clockTime, date, diagnosisTitle, riskText, validBed, zone, destinationSelection, transferDestinations, caseTasks } from './model.js';
 
 export const APP_URL = 'https://www.ictusgps.com/www/pase-de-planta/';
 export const TOOLS = new Set(['listar_camas', 'obtener_casos_para_resumen', 'registrar_ingreso', 'registrar_evolucion']);
@@ -76,13 +76,13 @@ function shortDiagnosis(value) {
 }
 
 function checklistResult(c) {
-  const tasks = (c.tasks || []).map(t => ({
+  const tasks = caseTasks(c).map(t => ({
     id: t.id, texto: t.text, resuelto: t.done === true
   }));
   const open = tasks.filter(t => !t.resuelto).map(t => '- ' + t.texto);
   return {
-    contexto_asistencial: c.focus || '',
-    pendientes: [c.focus || '', open.length ? 'Pendientes con casillas:\n' + open.join('\n') : ''].filter(Boolean).join('\n\n'),
+    contexto_asistencial: '',
+    pendientes: open.join('\n'),
     pendientes_casillas: tasks
   };
 }

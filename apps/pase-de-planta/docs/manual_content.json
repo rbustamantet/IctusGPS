@@ -21,7 +21,7 @@
       ],
       [
         "Alcance de la versión",
-        "Pase de Planta 0.3.1 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
+        "Pase de Planta 0.3.2 es una aplicación independiente con interfaz en GitHub Pages y registro compartido mediante Supabase. La advertencia de confidencialidad se acepta obligatoriamente al entrar; no se repite en el mapa ni en las estadísticas. La demostración local utiliza ejemplos ficticios, no comparte datos entre dispositivos y se elimina al salir."
       ]
     ],
     "note": "La detección automática de posibles identificadores es una protección adicional: no verifica ni garantiza que un texto esté anonimizado."
@@ -156,8 +156,8 @@
         "Recoge de forma sintética los antecedentes relevantes, el motivo de ingreso, los hallazgos, las pruebas y la orientación diagnóstica que sea necesario conservar. El programa guarda el texto que escribes; no lo interpreta ni completa datos ausentes."
       ],
       [
-        "Situación y cuestiones pendientes",
-        "Mantén aquí la situación operativa actual: pruebas pendientes, decisiones previstas y tareas concretas. Evita dejar instrucciones desactualizadas después de que se resuelvan. Las Observaciones son un campo adicional que no aparece en los resúmenes copiados; también debe estar anonimizado."
+        "Pendientes en la lista de casillas",
+        "Después de guardar la ficha, despliega Pendientes con casillas para añadir pruebas, decisiones y tareas concretas. Marca cada tarea cuando se resuelva. Las Observaciones son un campo adicional que no aparece en los resúmenes copiados; también debe estar anonimizado."
       ],
       [
         "Editar una ficha existente",
@@ -196,7 +196,7 @@
       ],
       [
         "Texto de pendientes existente",
-        "La lista convive con Situación y pendientes, que conserva su texto. No se convierte ni se borra automáticamente. El resumen completo diferencia tareas pendientes y resueltas; el pase breve incluye solo las no resueltas."
+        "El texto anterior pasa a tareas sin perder contenido ni reabrir las completadas. Las coincidencias exactas no se duplican. Las resueltas siguen en la ficha; resumen completo, Pase breve, copia, impresión y PDF incluyen las abiertas."
       ],
       [
         "Copiar y planificar",
@@ -579,7 +579,7 @@
         ],
         [
           "Actualizar la situación",
-          "Editar ficha para la síntesis y pendientes; + Evolución para una nota fechada."
+          "Editar ficha para la síntesis; Pendientes con casillas para las tareas; + Evolución para una nota fechada."
         ],
         [
           "Marcar vigilancia o salida",

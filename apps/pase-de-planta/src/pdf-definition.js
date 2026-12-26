@@ -88,7 +88,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
         { text: c.meta, fontSize: 8.5, color: '#556e84', margin: [0, 0, 0, 6] },
         ...(c.notices.length ? [{ text: c.notices.join(' · '), bold: true, color: '#8b590b', margin: [0, 0, 0, 6] }] : []),
         { text: 'Historia clínica', style: 'section', margin: [0, 13, 0, 7] }, { text: c.history },
-      ] }, section('Situación y pendientes', { text: c.focus }),
+      ] }, section('Pendientes', { text: c.focus }),
         section('Traslado', { text: c.transfer }),
         section('Evoluciones', c.evolutions.length ? c.evolutions.map((n, index) => ({ headlineLevel: index ? 2 : undefined, margin: [0, 5, 0, 0], stack: [
           { text: n.date + ' · ' + n.time + ' · ' + n.actor, bold: true, fontSize: 8.5, margin: [0, 0, 0, 4] },
