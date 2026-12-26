@@ -1,4 +1,5 @@
 import { activityChart, makeSummaryReport, makeBriefReport, makeActivityReport, makeStatisticsReport, reportDateTime } from './report-model.js';
+import { displayDate } from './model.js';
 import { chartPercent, pieChartSvg } from './pie-charts.js';
 
 const blue = '#123b77', ink = '#193246', pale = '#edf3fa', line = '#cedbe8';
@@ -35,6 +36,27 @@ function bars(rows) {
     { text: String(row.count), width: '*', fontSize: 8.5, alignment: 'right' },
   ] }));
 }
+function comparisonSection({ period, notice, sample, sections }) {
+  const dates = (a,b) => displayDate(a) + ' – ' + displayDate(b);
+  const title = 'Comparación de periodos · ' + period.days + (period.days === 1 ? ' día' : ' días');
+  const body = sections.flatMap(group => [
+    [{ text:group.title, colSpan:4, bold:true, color:blue, fillColor:pale },{},{},{}],
+    ...group.rows.map(r => [r.label, r.currentText, r.priorText,
+      r.change + (r.percent ? ' (' + r.percent + ')' : '')].map((text,index) =>
+      ({ text, alignment:index ? 'right' : 'left' }))),
+  ]);
+  return section(title,
+    { text:'Selección · ' + dates(period.start,period.end) + '      Anterior · ' + dates(period.from,period.to), margin:[0,0,0,6] },
+    ...(notice ? [{ text:notice, color:ink, margin:[0,0,0,6] }] : []),
+    { table:{ headerRows:1, dontBreakRows:true, widths:['*',72,72,102], body:[
+      ['Indicador','Selección','Anterior','Cambio'].map((text,i) => ({
+        text, bold:true, fillColor:blue, color:'white', alignment:i ? 'right' : 'left',
+      })), ...body,
+    ] }, fontSize:8.5, layout:{ hLineWidth:()=>.35, vLineWidth:()=>0, hLineColor:()=>line,
+      paddingLeft:()=>6, paddingRight:()=>6, paddingTop:()=>5, paddingBottom:()=>5 } },
+    { text:sample, margin:[0,5,0,0], fontSize:8.5, color:'#48647e' });
+}
+
 function activityChartSection(history) {
   const {title, unit, series, rows} = activityChart(history);
   const width = 266;
@@ -145,7 +167,7 @@ export function reportDefinition(selection, census, cases = [], demo = false, ic
       metrics(h.metrics),
       { text: 'Altas consultadas: ' + h.archiveCount + ' · Altas con estancia calculable: ' + h.staySample +
         (h.legacy ? ' · Ingresos históricos sin cargo de origen: ' + h.legacy : ''), fontSize: 8.5 },
-      section('Ingresos por cargo', metrics(h.cargo)),
+      selection.comparison ? comparisonSection(selection.comparison) : section('Ingresos por cargo', metrics(h.cargo)),
       section('Área de ingreso', bars(h.admissionZones)),
       section('Hitos de traslado registrados en el periodo', bars(h.transferHistory)),
       activityChartSection(h));

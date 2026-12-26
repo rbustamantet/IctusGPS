@@ -38,7 +38,7 @@ import {
   clockTime,
 } from './model.js';
 import { calculateStatistics, statsArchiveRow, transferPending, madridDay } from './statistics.js';
-import { statisticsSnapshot, activityChart } from './report-model.js';
+import { statisticsSnapshot, activityChart, comparisonPeriod, periodComparison } from './report-model.js';
 import { createEvolutionDrafts, matchesBedSearch, briefSummary } from './pase-tools.js';
 import { currentIndicators, indicatorTables, indicatorSettings, defaultIndicatorSettings, indicatorPercent } from './operational-statistics.js';
 import { censusDistributions, chartPercent, pieChartSvg } from './pie-charts.js';
@@ -86,6 +86,7 @@ let s = base(),
   statsPage = false,
   statsLoadId = 0,
   statsRange = 'seven',
+  compareOpen = false, compareFrom = '',
   statsChart = 'cargo',
   statsStart = sevenDays()[0],
   statsEnd = date(),
@@ -241,7 +242,13 @@ function status(t, err = false) {
   }
 }
 function footer() {
-  return '<footer><a class="author" href="https://rafaelbustamante.com" target="_blank" rel="noopener"><img src="./resources/rafael.webp" alt="Retrato de Rafael Bustamante Toledo"><span><strong>Rafael Bustamante Toledo</strong><small>Neurólogo vascular · Desarrollador de apps médicas</small></span></a><span class="footer-meta">Ictus GPS · Pase de Planta<small>Versión ' + e(appVersion) + '</small></span></footer>';
+  return `<footer>
+    <a class="author" href="https://rafaelbustamante.com" target="_blank" rel="noopener">
+      <img src="./resources/rafael.webp" alt="">
+      <span><strong>Rafael Bustamante Toledo</strong><small>Neurólogo vascular<span>Desarrollador de apps médicas</span></small></span>
+    </a>
+    <span class="footer-meta">Ictus GPS · Pase de Planta<small>Versión ${e(appVersion)}</small></span>
+  </footer>`;
 }
 function header() {
   return (
@@ -336,6 +343,7 @@ async function logout() {
   s = base();
   archive = [];
   statsArchive = [];
+  compareOpen = false; compareFrom = '';
   selected = []; bedSearch=''; lastSync = null;
   loginScreen();
   if (!wasDemo) {
@@ -1621,22 +1629,25 @@ function detailRowHtml({c, discharged, stay, event, delay}, group, index) {
 function openStatisticsGroup(button) {
   if (pending) return;
   const content = $('#stats-content');
-  const key = button.dataset.statGroup, title = button.dataset.groupTitle;
+  const group = button.dataset.statGroup, title = button.dataset.groupTitle;
+  const previous = group.startsWith('previous-');
+  const key = previous ? group.slice('previous-'.length) : group;
   const page = document.scrollingElement || document.documentElement;
   const top = page.scrollTop, panel = button.closest('[role="tabpanel"]');
   const opened = pageNavigation.openStatisticsList(() => {
     dismissModal();
-    const target = button.isConnected ? button : panel.querySelector('[data-stat-group="' + key + '"]');
+    const target = button.isConnected ? button : panel.querySelector('[data-stat-group="' + group + '"]');
     (target || panel).focus({preventScroll:true});
     page.scrollTop = top;
   });
   if (!opened) return;
   let limit = 50;
   function show(scroll = 0, focusIndex = null) {
-    const {groups, today} = statisticsDetails.get(content);
-    const rows = detailRows(key, groups.get(key) || [], today);
+    const {groups, today, comparison} = statisticsDetails.get(content);
+    const rows = detailRows(key, groups.get(group) || [], today);
     const unit = key.startsWith('history-event-') ? 'hito' : key.startsWith('history-') ? 'episodio' : 'paciente';
-    const period = key.startsWith('history-') && key !== 'history-all' ? ' · ' + statsPeriodText(true) : '';
+    const period = previous ? ' · ' + statsPeriodText(true, comparison.period.from, comparison.period.to)
+      : key.startsWith('history-') && key !== 'history-all' ? ' · ' + statsPeriodText(true) : '';
     modal(title, `<p class="detail-count">${rows.length} ${unit}${rows.length === 1 ? '' : 's'}${e(period)}</p>
       <div id="stat-detail"></div><button id="detail-more">Mostrar más</button>`);
     const list = $('#stat-detail'), more = $('#detail-more');
@@ -1719,11 +1730,12 @@ function statisticsExportReady() {
 }
 function bindStatisticsReportActions() {
   return bindReportActions(() => {
-    const x = calculateStatistics(Object.values(s.cases), statsArchive, statsStart, statsEnd);
-    return { kind: 'statistics', statistics: statisticsSnapshot(x, statsStart, statsEnd, statsArchive.length), indicators: statsIndicatorSettings };
+    const { x, comparison } = statisticsDetails.get($('#stats-content'));
+    return { kind: 'statistics', statistics: statisticsSnapshot(x, statsStart, statsEnd, statsArchive.length),
+      comparison, indicators: statsIndicatorSettings };
   }, {
     prefix: 'stats', available: statisticsExportReady, active: () => statsPage,
-    context: () => JSON.stringify([s.revision, statsRevision, statsStart, statsEnd, statsArchive.length, statsIndicatorSettings, date()]),
+    context: () => JSON.stringify([s.revision, statsRevision, statsStart, statsEnd, statsArchive.length, compareOpen, compareFrom, statsIndicatorSettings, date()]),
   });
 }
 
@@ -1871,14 +1883,87 @@ function activityChartHtml(stats) {
       <tbody>${body}</tbody></table>
     </div></div>`;
 }
+function comparisonHtml(period, comparison) {
+  if (!period) return '';
+  const toggle = `<button id="compare-toggle" type="button" aria-expanded="${!!comparison}" aria-controls="comparison-body">
+    ${icon('<path d="M3 5h14m-4-4 4 4-4 4M21 19H7m4-4-4 4 4 4"/>')}
+    Comparar periodos <small>${period.days} ${period.days === 1 ? 'día' : 'días'}</small>
+  </button>`;
+  if (!comparison) return `<div class="comparison">${toggle}<div id="comparison-body" hidden></div></div>`;
+  const cell = (row, prior) => {
+    const value = prior ? row.before : row.value;
+    const text = prior ? row.priorText : row.currentText;
+    const key = (prior ? 'previous-' : '') + row.id;
+    const label = row.label + (prior ? ' · Anterior' : ' · Selección');
+    return value !== null && (value || row.id === 'history-stay') ? groupValue(key, label, text) : e(text);
+  };
+  const sections = comparison.sections.map(section =>
+    `<tbody><tr><th colspan="4" scope="rowgroup">${e(section.title)}</th></tr>` +
+    section.rows.map(row => `<tr>
+      <th scope="row">${e(row.label)}</th><td>${cell(row,false)}</td><td>${cell(row,true)}</td>
+      <td>${e(row.change)}${row.percent ? '<small>' + e(row.percent) + '</small>' : ''}</td>
+    </tr>`).join('') + '</tbody>').join('');
+  return `<div class="comparison">${toggle}
+    <div id="comparison-body">
+      <div class="comparison-ranges">
+        <div><strong>Selección</strong>${statsPeriodText(true)}</div>
+        <div><strong>Anterior</strong>${statsPeriodText(true,period.from,period.to)}</div>
+        <div class="comparison-input">
+          <label for="compare-date">Inicio anterior</label>
+          <input id="compare-date" type="date" required max="${period.latest}" value="${period.from}">
+          <button type="button" id="compare-reset" title="Usar el periodo inmediatamente anterior"
+            aria-label="Usar el periodo inmediatamente anterior" ${period.from === period.latest ? 'disabled' : ''}>
+            ${icon('<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>')}
+          </button>
+        </div>
+      </div>
+      <p role="alert" id="compare-error" class="error"></p>
+      ${comparison.notice ? '<p class="comparison-note">' + e(comparison.notice) + '</p>' : ''}
+      <table aria-label="Comparación de periodos">
+        <thead><tr><th scope="col">Indicador</th><th scope="col">Selección</th><th scope="col">Anterior</th><th scope="col">Cambio</th></tr></thead>
+        ${sections}
+      </table>
+      <p class="comparison-note">${e(comparison.sample)}</p>
+    </div>
+  </div>`;
+}
+function bindComparison() {
+  const toggle = $('#compare-toggle');
+  if (!toggle) return;
+  const update = id => {
+    drawStatistics(true);
+    $(id)?.focus({ preventScroll:true });
+  };
+  toggle.onclick = () => {
+    compareOpen = !compareOpen;
+    update('#compare-toggle');
+  };
+  const input = $('#compare-date');
+  if (!input) return;
+  input.onchange = () => {
+    if (!input.value || !comparisonPeriod(statsStart,statsEnd,input.value)) {
+      $('#compare-error').textContent = 'Elige una fecha hasta el ' + displayDate(input.max) + ' para que los periodos no se solapen.';
+      input.value = input.defaultValue;
+      return;
+    }
+    compareFrom = input.value === input.max ? '' : input.value;
+    update('#compare-date');
+  };
+  $('#compare-reset').onclick = () => {
+    compareFrom = '';
+    update('#compare-date');
+  };
+}
 function drawStatistics(historyOnly = false) {
   if (!statsPage || !$('#stats-content')) return;
-  statsReportActions?.refresh();
   const active = Object.values(s.cases);
   const groups = new Map(), today = date();
   const x = calculateStatistics(active, statsArchive, statsStart, statsEnd, today, groups);
   const indicators = currentIndicators(s,today,statsIndicatorSettings,groups), tables = indicatorTables(indicators);
-  statisticsDetails.set($('#stats-content'), { groups, today });
+  const period = comparisonPeriod(statsStart,statsEnd,compareFrom);
+  const comparison = statsComplete && compareOpen && period ? periodComparison(x,active,statsArchive,period,groups) : null;
+  statisticsDetails.set($('#stats-content'), { groups, today, x, comparison });
+  statsReportActions?.refresh();
   const current = '<section class="stat-section">' +
     statsHeading('census', 'Censo actual', 'El censo incluye a los pacientes que siguen ingresados, con independencia del periodo histórico elegido. La estancia se cuenta en días naturales desde el ingreso hasta hoy.', 'h2') +
     '<div class="stat-kpis">' +
@@ -1922,6 +2007,7 @@ function drawStatistics(historyOnly = false) {
       statsMetric('history-discharged', 'Altas efectivas', x.discharged) +
       statsMetric('history-stay', 'Estancia media al alta', daysLabel(x.meanStay), x.staySample + ' altas con fechas válidas') +
       statsMetric('history-all', 'Ingresos totales del registro', x.totalAll, 'Todos los periodos') + '</div>' +
+      comparisonHtml(period, comparison) +
       '<div class="stat-two">' + activityChartHtml(x) +
       '<div class="stat-panel"><h3>Ingresos por cargo</h3>' +
       statsTable([['Ictus',x.admittedIctus,'history-ictus'],['Neurología General',x.admittedGeneral,'history-general']]) + '<h3>Ingresos por ubicación</h3>' +
@@ -1932,6 +2018,7 @@ function drawStatistics(historyOnly = false) {
       '<div class="stat-kpis">' + x.transferHistory.map(t => statsMetric('history-event-' + t.stage,t.label,t.count)).join('') + '</div></div></section>';
   }
   $('#stats-history-content').innerHTML = history;
+  bindComparison();
   if (historyOnly) return;
   const criteriaOpen = $('.indicator-criteria')?.open;
   $('#stats-panel-census').innerHTML = current;
@@ -1987,14 +2074,14 @@ async function loadStatsArchive(append = false) {
     $('#stats-retry').onclick = () => demo ? showStats() : refresh();
   }
 }
-function statsPeriodText(short) {
+function statsPeriodText(short, from = statsStart, to = statsEnd) {
   const format = new Intl.DateTimeFormat('es-ES', {
     day: 'numeric', month: short ? 'short' : 'long', year: 'numeric', timeZone: 'UTC',
   });
-  const end = new Date(statsEnd);
-  if (!statsStart) return 'Hasta ' + format.format(end);
-  const start = new Date(statsStart);
-  return format.formatRange ? format.formatRange(start, end) : displayDate(statsStart) + ' – ' + displayDate(statsEnd);
+  const end = new Date(to);
+  if (!from) return 'Hasta ' + format.format(end);
+  const start = new Date(from);
+  return format.formatRange ? format.formatRange(start, end) : displayDate(from) + ' – ' + displayDate(to);
 }
 function bindStatisticsTabs(previousTab) {
   const tabs = [...$('.stats-tabs').querySelectorAll('[role="tab"]')];
@@ -2101,6 +2188,8 @@ function showStats() {
   statsReportActions = bindStatisticsReportActions();
   range.onchange = () => {
     statsRange = range.value;
+    compareFrom = '';
+    if (statsRange === 'all') compareOpen = false;
     if (statsRange === 'custom' && !statsStart) statsStart = sevenDays()[0];
     updateRange();
     applyRange();
@@ -2114,6 +2203,7 @@ function showStats() {
       return;
     }
     periodError.textContent = '';
+    compareFrom = '';
     statsStart = start.value;
     statsEnd = end.value;
     drawStatistics();
@@ -2247,7 +2337,7 @@ function help() {
     '<p>Pase de Planta colaborativa incluye mapa compartido y selección de camas, fichas y evoluciones, cambios de cama, traslados fechados, vigilancia especial, previsiones de alta y salida de Unidad de Ictus, archivo, novedades y estadísticas.</p>' +
     '<p>Pase de Planta conserva las funciones del registro original en una copia independiente: mapa de camas, evolución con hora HH:MM y copia individual, avisos, traslados, archivo, estadísticas y documentos A4. El acceso compartido utiliza cuentas individuales y correos autorizados. No introduzcas datos identificativos de pacientes ni combinaciones que permitan reconocerlos.</p></section>' +
     '<p>Borradores temporales en Nueva evolución, pendientes únicamente en la lista con casillas dentro de la ficha, búsqueda por cama o diagnóstico, Pase breve en Resumen y Recuperar alta desde Archivo.</p>' +
-    '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Los cuatro contadores superiores muestran los ingresos activos de todo el servicio, incluso al filtrar el mapa. Ectópicos incluye Urgencias. Los recuentos por ubicación y por cargo se solapan. Los iconos se distribuyen en una fila o en dos según el ancho de la pantalla. Al pasar el cursor se muestra su nombre. Todos (cuadrícula), Mis pacientes (estrella), Seleccionar (lista) y Limpiar (goma) controlan la selección de camas. El reloj abre Últimas 24 horas. Las barras abren Estadísticas, el botón de reproducción abre Demo y la caja abre Archivo. Los perfiles de administración tienen Opciones (tres puntos) en lugar de la caja. La selección se guarda por cama. En móvil, abre Filtros para combinar ubicaciones, cargo y camas ocupadas. Pulsa Aplicar filtros para confirmar o cierra para descartar. Para volver a ver todas las áreas y cargos, pulsa Restablecer y después Aplicar filtros. En ordenador, los cambios se aplican al momento. Puedes buscar por cama o diagnóstico y consultar los pendientes en Traslados. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha sin datos identificativos de pacientes. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes en la lista desplegable con casillas. El texto del cuadro antiguo se conserva como tareas y se incluye en los resúmenes mientras esté sin resolver. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados, el pase breve, Últimas 24 horas, Estadísticas y el manual, abre Documento y elige Imprimir (impresora) o Descargar PDF (flecha hacia abajo). En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando Imprimir está disponible, una pulsación abre el selector de Android. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Si hay camas seleccionadas, Resumen incluye solo sus pacientes. El recuadro lo advierte y el selector Incluir permite elegir Todas las camas sin perder la selección. El alcance se conserva al cambiar entre Resumen completo y Pase breve. Sin selección se incluyen todos los casos activos. Los demás filtros del mapa no limitan el resumen. Limpiar (goma), junto a Seleccionar (lista con marcas), vacía tu lista y vuelve a Todos. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas se abre en Censo actual. Pulsa una tarjeta con flecha o una cifra subrayada para ver los casos incluidos. Desde el listado puedes abrir la ficha de los pacientes ingresados. Las altas se distinguen como archivadas y los hitos se muestran por fecha. Pulsa el icono de información junto al título para consultar cómo se calcula cada indicador. Vuelve a pulsarlo o usa Escape para cerrar la explicación. En Traslados puedes revisar las demoras y las solicitudes pendientes o denegadas. Si abres una ficha desde Estadísticas, al cerrarla o pulsar Atrás vuelves al mismo punto de la lista. En Actividad histórica elige el periodo o usa Intervalo personalizado para editar Desde y Hasta. El gráfico compara los ingresos en azul y las altas en verde con la misma escala. Pulsa una cifra subrayada para ver los episodios de ese día o mes. Desde cualquier pestaña, Documento permite imprimir o descargar el informe completo con el periodo elegido. La flecha vuelve al mapa de camas. Estadísticas incorpora dos gráficos circulares del censo actual, con número y porcentaje: por cargo (Ictus / Neurología General) y por ubicación (Unidad de Ictus y planta de Neurología / ectópicos y Urgencias). Ambos se incluyen en el PDF y la impresión. Destaca el total de ingresados, incluidos ectópicos y Urgencias, frente a las 28 camas asignadas al servicio, con porcentaje y exceso de pacientes sobre dotación. El tramo naranja indica los ingresos que superan la dotación. Las barras de ocupación física muestran las camas ocupadas y libres en la Unidad de Ictus, la planta y el conjunto de ambas áreas. También se muestran las estancias prolongadas y las medianas de demora de los traslados pendientes. Criterios de estancia y demora permite ajustar los umbrales; se guardan en este navegador y se reflejan en el PDF. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El menú Opciones incluye Archivo y Equipo. Solo el propietario puede acceder a Registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. No introduzcas datos identificativos de pacientes. No sustituye a la historia clínica oficial.</p>',
+    '<ol class="guide"><li>Crea y confirma tu cuenta con el correo autorizado por el responsable; después entra con tu contraseña. Antes de abrir el registro, lee y acepta la advertencia de confidencialidad: está prohibido introducir datos identificativos de pacientes. Se acepta una vez por sesión y vuelve a solicitarse al cerrar sesión y entrar de nuevo; al recargar la misma pestaña se conserva. Las fichas y evoluciones ya no tienen casillas repetidas de caso ficticio.</li><li>Los cuatro contadores superiores muestran los ingresos activos de todo el servicio, incluso al filtrar el mapa. Ectópicos incluye Urgencias. Los recuentos por ubicación y por cargo se solapan. Los iconos se distribuyen en una fila o en dos según el ancho de la pantalla. Al pasar el cursor se muestra su nombre. Todos (cuadrícula), Mis pacientes (estrella), Seleccionar (lista) y Limpiar (goma) controlan la selección de camas. El reloj abre Últimas 24 horas. Las barras abren Estadísticas, el botón de reproducción abre Demo y la caja abre Archivo. Los perfiles de administración tienen Opciones (tres puntos) en lugar de la caja. La selección se guarda por cama. En móvil, abre Filtros para combinar ubicaciones, cargo y camas ocupadas. Pulsa Aplicar filtros para confirmar o cierra para descartar. Para volver a ver todas las áreas y cargos, pulsa Restablecer y después Aplicar filtros. En ordenador, los cambios se aplican al momento. Puedes buscar por cama o diagnóstico y consultar los pendientes en Traslados. UCRI, UCA y URPA se clasifican en apartados propios dentro de Ectópicos, no en Urgencias; para añadir camas, usa códigos como UCRI1, UCA1 o URPA1.</li><li>Abre una cama vacía y completa una ficha sin datos identificativos de pacientes. La fecha de ingreso alimenta las estadísticas y los días de estancia de cada tarjeta. En Novedades 24 h se muestran los ingresos, altas, cambios de cama, evoluciones, traslados y marcas de vigilancia registrados desde la activación del listado.</li><li>Abre la cama ocupada para añadir evoluciones o actualizar pendientes en la lista desplegable con casillas. El texto del cuadro antiguo se conserva como tareas y se incluye en los resúmenes mientras esté sin resolver. Cada evolución muestra su hora de registro en formato HH:MM y dispone de un icono en la parte superior derecha para copiar su texto; al copiar, sus colores se invierten durante cinco segundos. Si una evolución antigua carece de hora registrada, se indica sin inventarla. Pulsa Traslado, elige el destino y registra cada hito (Pendiente de valoración, Pendiente de gestión y Pendiente de traslado); si el centro deniega la solicitud, pulsa Traslado denegado. Se guarda la fecha automáticamente. La demora de los hitos de la solicitud vigente se consulta dentro de la ficha y en las estadísticas; no aparece en el frontal de la tarjeta. Los aceptados aún sin gestionar figuran como Pendientes de gestión. El panel de situación actual muestra cuatro indicadores: Pendientes de valoración, Pendientes de gestión, Pendientes de traslado (aceptados que ya están gestionados) y Denegados. Usa Mover de cama para un cambio interno: selecciona una cama libre o abre Crear una cama nueva y pulsa Crear cama y mover paciente.</li><li>Resumen permite copiar el texto sin observaciones. En los resúmenes individuales, colectivos y archivados, el pase breve, Últimas 24 horas, Estadísticas y el manual, abre Documento y elige Imprimir (impresora) o Descargar PDF (flecha hacia abajo). En ordenador, Descargar PDF inicia la descarga del archivo e Imprimir solicita el cuadro de impresión sin abandonar la sesión. En Android, Descargar PDF inicia la descarga sin abrir un visor desde la aplicación. El PDF se prepara en segundo plano. Cuando Imprimir está disponible, una pulsación abre el selector de Android. Android decide los destinos disponibles y la aplicación no puede preseleccionar uno. Las preferencias del navegador pueden abrir automáticamente los archivos descargados; la aplicación no ordena esa apertura. Los documentos se generan en este dispositivo; la demostración utiliza únicamente casos ficticios. Si hay camas seleccionadas, Resumen incluye solo sus pacientes. El recuadro lo advierte y el selector Incluir permite elegir Todas las camas sin perder la selección. El alcance se conserva al cambiar entre Resumen completo y Pase breve. Sin selección se incluyen todos los casos activos. Los demás filtros del mapa no limitan el resumen. Limpiar (goma), junto a Seleccionar (lista con marcas), vacía tu lista y vuelve a Todos. Alta conserva la ficha en Archivo. En Editar ficha o Nueva evolución puedes marcar o desmarcar Vigilancia especial; cuando está activa, la tarjeta conserva el borde ámbar y muestra una etiqueta naranja discreta con triángulo y el texto Vigilancia especial junto a los avisos de traslado y alta, debajo del diagnóstico; se conserva el color del cargo asistencial. El contenido de todas las tarjetas comienza arriba. En Editar ficha o Nueva evolución también puedes marcar o desmarcar Previsión de alta y, en la Unidad de Ictus, Posible salida de Unidad de Ictus. Guarda el formulario para aplicar las marcas; al cancelar no cambian. En el frontal de la tarjeta se muestran solo los avisos activos, igual que los traslados. La previsión de alta lleva una cara sonriente delante del texto. Son previsiones: no liberan la cama ni trasladan al paciente. Estadísticas se abre en Censo actual. Pulsa una tarjeta con flecha o una cifra subrayada para ver los casos incluidos. Desde el listado puedes abrir la ficha de los pacientes ingresados. Las altas se distinguen como archivadas y los hitos se muestran por fecha. Pulsa el icono de información junto al título para consultar cómo se calcula cada indicador. Vuelve a pulsarlo o usa Escape para cerrar la explicación. En Traslados puedes revisar las demoras y las solicitudes pendientes o denegadas. Si abres una ficha desde Estadísticas, al cerrarla o pulsar Atrás vuelves al mismo punto de la lista. En Actividad histórica elige el periodo o usa Intervalo personalizado para editar Desde y Hasta. Abre Comparar periodos para contrastar la selección con los días inmediatamente anteriores o elegir otro inicio con la misma duración. Si lo dejas abierto, el documento incluye la comparación. Con Todo el registro no se ofrece esta opción. El gráfico compara los ingresos en azul y las altas en verde con la misma escala. Pulsa una cifra subrayada para ver los episodios de ese día o mes. Desde cualquier pestaña, Documento permite imprimir o descargar el informe completo con el periodo elegido. La flecha vuelve al mapa de camas. Estadísticas incorpora dos gráficos circulares del censo actual, con número y porcentaje: por cargo (Ictus / Neurología General) y por ubicación (Unidad de Ictus y planta de Neurología / ectópicos y Urgencias). Ambos se incluyen en el PDF y la impresión. Destaca el total de ingresados, incluidos ectópicos y Urgencias, frente a las 28 camas asignadas al servicio, con porcentaje y exceso de pacientes sobre dotación. El tramo naranja indica los ingresos que superan la dotación. Las barras de ocupación física muestran las camas ocupadas y libres en la Unidad de Ictus, la planta y el conjunto de ambas áreas. También se muestran las estancias prolongadas y las medianas de demora de los traslados pendientes. Criterios de estancia y demora permite ajustar los umbrales; se guardan en este navegador y se reflejan en el PDF. Estadísticas distingue el censo actual de la actividad por intervalo, las estancias de las altas, los hitos de traslado y las salidas previstas.</li><li>El menú Opciones incluye Archivo y Equipo. Solo el propietario puede acceder a Registro para borrar los ingresos y el archivo o restablecer también las camas adicionales. Se exige confirmación escrita. La demostración es local y no modifica el registro compartido. Las actualizaciones se consultan automáticamente cada 30 segundos si la página está visible y no estás editando. Ante un conflicto, actualiza y revisa.</li></ol><p>La aplicación no importa datos del Site antiguo ni incorpora IA. No introduzcas datos identificativos de pacientes. No sustituye a la historia clínica oficial.</p>',
     documentMenu('manual')
   );
   bindReportActions({kind:'manual'}, {prefix:'manual'});

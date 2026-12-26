@@ -170,3 +170,11 @@ Cerrar o Atrás devuelve de la ficha al listado y del listado al indicador. El h
 ## Gráfico de ingresos y altas (0.3.18)
 
 Actividad histórica compara ingresos (azul) y altas efectivas (verde) en un solo gráfico, con la misma escala y una columna de cifras para cada serie. Pulsa una cifra subrayada para consultar los episodios de ese día o mes. Cada episodio se cuenta en su fecha de ingreso y en su fecha de alta, según la hora de Madrid. Un ingreso anterior al intervalo puede aportar un alta dentro de él. Se respeta el intervalo seleccionado incluso en meses parciales. La impresión y el PDF reproducen el gráfico con las dos columnas de cifras.
+
+## Comparar periodos y firma móvil (0.3.19)
+
+En Actividad histórica, Comparar periodos contrasta la selección con el intervalo inmediatamente anterior de igual duración en días naturales. Inicio anterior permite adelantar la fecha hacia el pasado sin solapar periodos. La flecha circular restablece el intervalo automático. Cambiar la selección principal también restablece esa referencia. Todo el registro no tiene un intervalo anterior definido.
+
+Las cifras subrayadas de ambas columnas abren sus episodios o hitos. Cambio resta el valor anterior al seleccionado. La variación porcentual toma como base el valor anterior y se omite si es cero o no hay cambio. La estancia media se compara en días y solo utiliza altas con fechas válidas. Cuando no hay actividad anterior registrada, se muestra un aviso y se omite la variación. El PDF y la impresión incluyen la tabla cuando está desplegada.
+
+El pie móvil conserva la foto y los tres renglones de la firma a la izquierda, con el nombre de la aplicación y su versión a la derecha.

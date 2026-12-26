@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { base, change, date, demoData, evolutionTime, zone, recentActivity } from '../src/model.js';
 import { calculateStatistics, statsArchiveRow } from '../src/statistics.js';
-import { statisticsSnapshot, makeSummaryReport, activityChart, validateStatisticsSnapshot } from '../src/report-model.js';
+import { comparisonPeriod, periodComparison, statisticsSnapshot, makeSummaryReport, activityChart, validateStatisticsSnapshot } from '../src/report-model.js';
 import { reportDefinition } from '../src/pdf-definition.js';
 
 const newCase = () => ({ diagnosis: 'caso ficticio de prueba', admission: date(), sex: 'Mujer', age: 61, history: 'Ejemplo inventado.', focus: 'Prueba pendiente.', observations: 'NO_INCLUIR_EN_PDF' });
@@ -115,4 +115,39 @@ test('month buckets include only the selected interval, even with no admissions 
   const missing=calculateStatistics([],[{...archived[0],admission:null}],'',last);
   assert.equal(missing.timeline[0].discharged,1);
   assert.equal(missing.timeline[0].day,'2026-01');
+});
+
+test('previous range uses inclusive civil dates across leap years, daylight saving and year boundaries',()=>{
+  const range = comparisonPeriod('2026-01-01','2026-01-07');
+  assert.deepEqual([range.from,range.to,range.days],['2025-12-25','2025-12-31',7]);
+  const leap = comparisonPeriod('2024-03-01','2024-03-01');
+  assert.equal(leap.from,'2024-02-29');assert.equal(leap.to,leap.from);
+  const earlier=comparisonPeriod('2026-05-01','2026-05-07','2026-03-26');
+  assert.equal(earlier.to,'2026-04-01');
+  assert.equal(comparisonPeriod('','2026-12-26'),null);
+  assert.equal(comparisonPeriod('2026-01-01','2026-01-07','2025-12-26'),null);
+  assert.equal(comparisonPeriod('2026-01-01','2026-01-07','2025-02-29'),null);
+});
+
+test('comparison uses the original event, admission and stay rules without exporting patient rows',()=>{
+  const range=comparisonPeriod('2026-12-20','2026-12-26');
+  const previous={id:'old',bed:'B4UI1',cargo:'general',admissionCargo:'ictus',admission:'2026-12-13',
+    dischargedAt:'2026-12-18T23:15:00Z',transferEvents:[{stage:'accepted',date:'2026-12-15'}]};
+  const archived=[previous,{...previous,id:'next',admission:'2026-12-20',dischargedAt:'2026-12-20T08:30:00Z',transferEvents:[]}];
+  const active=[{id:'current',bed:'B4UI1',cargo:'general',admission:'2026-12-23',diagnosis:'DATO DE PRUEBA'}];
+  const x=calculateStatistics(active,archived,range.start,range.end);
+  const groups=new Map();
+  const result=periodComparison(x,active,archived,range,groups);
+  const [activity,cargo,transfers]=result.sections.map(s=>s.rows);
+  assert.deepEqual(activity.map(r=>[r.value,r.before,r.change,r.percent]),[
+    [2,1,'+1','+100 %'],[1,1,'0',''],[0,6,'−6 d','']
+  ]);
+  assert.equal(cargo[0].before,1);assert.equal(cargo[1].percent,'');
+  assert.equal(transfers[1].percent,'−100 %');
+  assert.deepEqual(groups.get('previous-history-stay'),[previous]);
+  assert.equal(groups.get('previous-history-event-accepted')[0].record,previous);
+  assert.doesNotMatch(JSON.stringify(result),/B4UI1|DATO DE PRUEBA/);
+  const noData=periodComparison(x,active,archived,comparisonPeriod(range.start,range.end,'2026-11-01'));
+  assert.ok(noData.notice);
+  assert.ok(noData.sections.every(s=>s.rows.every(r=>r.change==='—' && !r.percent)));
 });

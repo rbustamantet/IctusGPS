@@ -4,7 +4,7 @@ import pdfMake from 'pdfmake/build/pdfmake.js';
 import fonts from 'pdfmake/build/vfs_fonts.js';
 import { reportDefinition } from '../src/pdf-definition.js';
 import { calculateStatistics } from '../src/statistics.js';
-import { statisticsSnapshot } from '../src/report-model.js';
+import { statisticsSnapshot, comparisonPeriod, periodComparison } from '../src/report-model.js';
 
 pdfMake.addVirtualFileSystem(fonts.pdfMake?.vfs || fonts);
 const fixture = count => {
@@ -99,4 +99,19 @@ test('paired activity bars keep dates and both totals together and repeat the le
   }
   assert.equal(new Set(dates).size,59);
   assert.equal(dates.length,59);
+});
+
+test('the optional period comparison fits on one A4 page with the two exact intervals',async()=>{
+  const start='2026-12-20',end='2026-12-26';
+  const archive=[{id:'one',bed:'B4UI1',cargo:'ictus',admission:'2026-12-15',dischargedAt:end+'T08:30:00Z'}];
+  const x=calculateStatistics([],archive,start,end);
+  const statistics=statisticsSnapshot(x,start,end,archive.length);
+  const comparison=periodComparison(x,[],archive,comparisonPeriod(start,end));
+  const doc=reportDefinition({kind:'statistics',statistics,comparison},{cases:{},extra:[]});
+  const group=doc.content.find(n=>n.stack?.[0]?.text==='Comparación de periodos · 7 días');
+  doc.content=[group];
+  const pages=await render(doc);
+  assert.equal(pages.length,1);
+  const text=lines(pages[0]).map(l=>l.text).join(' ');
+  for(const label of ['20/12/2026','26/12/2026','13/12/2026','19/12/2026','Ingresos por cargo','Hitos de traslado','−100 %']) assert.ok(text.includes(label),label);
 });

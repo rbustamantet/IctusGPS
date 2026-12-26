@@ -38,6 +38,11 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   vm.runInContext(src,ctx);await turn();
   const $=selector=>dom.window.document.querySelector(selector);
   assert.match($('#app').textContent,/conexión del registro compartido está pendiente/);
+  assert.equal($('footer .author strong').textContent,'Rafael Bustamante Toledo');
+  assert.equal($('footer .author small').firstChild.textContent,'Neurólogo vascular');
+  assert.equal($('footer .author small span').textContent,'Desarrollador de apps médicas');
+  assert.equal($('footer .footer-meta').firstChild.textContent,'Ictus GPS · Pase de Planta');
+  assert.equal($('footer .footer-meta small').textContent,'Versión 0.1.0');
   assert.equal($('#signin'),null);
   $('#demo').click();await turn();
   assert.equal($('.privacy-banner'),null);
@@ -297,10 +302,33 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
     assert.equal($('#stats-content .stat-kpis').textContent,censusBefore);
     assert.equal($('#stats-period-error').textContent,'');
   };
+  assert.equal($('#comparison-body').hidden,true);
+  $('#compare-toggle').click();await turn();
+  const priorStart=reportModel.comparisonPeriod(model.sevenDays()[0], model.date()).from;
+  assert.equal($('#compare-date').value,priorStart);
+  assert.equal($('#compare-reset').disabled,true);
+  assert.equal(reportSelections.at(-1).comparison.period.from,priorStart);
+  assert.match($('#comparison-body').textContent,/Sin actividad registrada/);
+  const setPrior=async day=>{
+    $('#compare-date').value=day;
+    $('#compare-date').dispatchEvent(new dom.window.Event('change'));await turn();
+  };
+  await setPrior(model.date());
+  assert.match($('#compare-error').textContent,/no se solapen/);
+  assert.equal($('#compare-date').value,priorStart);
+  const earlier=model.sevenDays(priorStart)[0];
+  await setPrior(earlier);
+  assert.equal(reportSelections.at(-1).comparison.period.from,earlier);
+  assert.equal($('#compare-reset').disabled,false);
+  $('#compare-reset').click();await turn();
+  assert.equal($('#compare-date').value,priorStart);
+  $('#compare-toggle').click();await turn();
+  assert.equal(reportSelections.at(-1).comparison,null);
   await selectPeriod('month');
   checkInfo('history',['history','events']);
   assert.equal($('#stats-start').value,model.date().slice(0,7)+'-01');
   await selectPeriod('all');
+  assert.equal($('#compare-toggle'),null);
   assert.equal($('#stats-start').value,'');
   assert.match($('#stats-period-long').textContent,/^Hasta /);
   assert.equal(reportSelections.at(-1).statistics.start,'');
@@ -507,6 +535,21 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   await returnFromCase(()=>dom.window.history.back());
   checkTab('transfers');
   $('#stats-tab-history').click();
+  vm.runInContext(`archive.push({...s.cases.B4UI1,id:'old-period',admission:'${priorStart}',
+    dischargedAt:'${priorStart}T12:00:00Z',transferEvents:[]});loadStatsArchive()`,ctx);
+  $('#compare-toggle').click();await turn();
+  const priorButton=$('[data-stat-group="previous-history-discharged"]');
+  assert.equal(priorButton.textContent,'1');
+  priorButton.click();
+  assert.equal($('#stat-detail').children.length,1);
+  assert.match($('#stat-detail').textContent,/Alta archivada/);
+  assert.ok($('#stat-detail').textContent.includes(model.displayDate(priorStart)));
+  assert.equal($('#stat-detail button'),null);
+  await returnFromCase(()=>dom.window.history.back());
+  assert.equal(dom.window.document.activeElement,priorButton);
+  assert.equal($('#compare-toggle').getAttribute('aria-expanded'),'true');
+  $('#compare-toggle').click();await turn();
+  vm.runInContext('archive.pop();loadStatsArchive()',ctx);
   vm.runInContext(`archive.push(...Array.from({length:51},(_,i)=>({...s.cases.B4UI1,id:'old-'+i,admission:date(),
     dischargedAt:date()+'T08:00:00Z'})));loadStatsArchive()`,ctx);
   assert.equal($('#activity-chart-title').textContent,'Ingresos y altas por día');

@@ -2,7 +2,7 @@ import {
   activityGroups, recentActivity, displayDate, diagnosisTitle, cargoName,
   transferLabel, transferHistoryText, zone, evolutionTime, allBeds, zones, date, transferDelays,
 } from './model.js';
-import { calculateStatistics, transferMetrics } from './statistics.js';
+import { calculateStatistics, transferMetrics, elapsedDays } from './statistics.js';
 import { censusDistributions } from './pie-charts.js';
 import { currentIndicators, indicatorTables } from './operational-statistics.js';
 import { briefCase, pendingText } from './pase-tools.js';
@@ -114,6 +114,62 @@ export function validateStatisticsSnapshot(value, activeCount, today = date()) {
       n.admissionZones.reduce((sum, row) => sum + row.count, 0) !== n.admitted ||
       !validRows(n.transferHistory, transferMetrics, 'stage')) return null;
   return statisticsSnapshot(n, n.start, n.end, n.archiveCount);
+}
+
+// Use civil days rather than local hours so clock changes never shift the comparison.
+export function comparisonPeriod(start, end, reference = '') {
+  const span = elapsedDays(start, end);
+  if (span === null) return null;
+  const shift = (day, offset) => new Date(Date.parse(day) + offset * 86400000).toISOString().slice(0,10);
+  const latest = shift(start, -span - 1);
+  if (elapsedDays(latest, start) === null || latest.startsWith('0000')) return null;
+  const from = reference || latest;
+  if (elapsedDays(from, latest) === null || from.startsWith('0000')) return null;
+  return { start, end, days: span + 1, latest, from, to: shift(from, span) };
+}
+
+const comparisonNumber = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
+function signedChange(value) {
+  const rounded = Math.round(Math.abs(value) * 10) / 10;
+  if (!rounded) return value === 0 ? '0' : (value < 0 ? '−' : '+') + '<0,1';
+  return (value > 0 ? '+' : '−') + comparisonNumber.format(rounded);
+}
+
+// Keep clinical rows in the in-memory detail map. Only aggregates go to the PDF.
+export function periodComparison(selected, active, archive, period, groups) {
+  const previous = new Map();
+  const prior = calculateStatistics(active, archive, period.from, period.to, period.to, previous);
+  const hasActivity = x => x.admitted || x.discharged || x.transferHistory.some(t => t.count);
+  const notice = !hasActivity(prior) ? 'Sin actividad registrada en el periodo anterior. No se calcula la variación.' : '';
+  const row = (key, label, value, before) => {
+    const id = 'history-' + key;
+    groups?.set('previous-' + id, previous.get(id));
+    const stay = key === 'stay';
+    const format = n => n === null ? '—' : comparisonNumber.format(n) + (stay ? ' d' : '');
+    const valid = !notice && value !== null && before !== null;
+    const change = valid ? signedChange(value - before) + (stay ? ' d' : '') : '—';
+    const percent = valid && !stay && before > 0 && value !== before
+      ? signedChange((value - before) * 100 / before) + ' %' : '';
+    return { id, label, value, before, currentText:format(value), priorText:format(before), change, percent };
+  };
+  return {
+    period, notice,
+    sample: 'Altas con estancia calculable · ' + selected.staySample + ' de ' + selected.discharged +
+      ' en la selección y ' + prior.staySample + ' de ' + prior.discharged + ' en el periodo anterior.',
+    sections: [
+      { title:'Actividad', rows:[
+        row('admitted','Ingresos',selected.admitted,prior.admitted),
+        row('discharged','Altas',selected.discharged,prior.discharged),
+        row('stay','Estancia media al alta',selected.meanStay,prior.meanStay),
+      ] },
+      { title:'Ingresos por cargo', rows:[
+        row('ictus','Ictus',selected.admittedIctus,prior.admittedIctus),
+        row('general','Neurología General',selected.admittedGeneral,prior.admittedGeneral),
+      ] },
+      { title:'Hitos de traslado', rows:selected.transferHistory.map((t,i) =>
+        row('event-' + t.stage,t.label,t.count,prior.transferHistory[i].count)) },
+    ],
+  };
 }
 
 // Share the labels, colours and a single linear scale across the screen and A4.
