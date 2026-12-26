@@ -112,3 +112,7 @@ La primera fila contiene Todos, Mis camas, Elegir camas y Borrar selección; est
 ## Navegación con iconos (0.3.6)
 
 La botonera conserva dos filas de cuatro controles, ahora con iconos SVG de trazo azul y sin rótulos visibles. Cada control tiene un título nativo al pasar el cursor y nombre accesible: Todos, Mis camas, Elegir, Limpiar, 24 h, Estadísticas, Demo y Opciones o Archivo. Los modos exponen también aria-pressed. El reloj conserva el contador de novedades y lo incorpora al nombre accesible. Limpiar sigue desactivado sin selección y Opciones conserva los permisos y el cierre con Escape. Los elementos dentro del menú mantienen sus nombres visibles.
+
+## Botonera adaptable (0.3.7)
+
+A partir de 521 px, los grupos de selección y herramientas comparten una fila. Hasta 520 px se muestran en dos filas. El reloj abre Últimas 24 horas sin contador en la botonera. El menú del propietario contiene Archivo, Equipo y Registro. Los permisos y las confirmaciones de administración se mantienen.

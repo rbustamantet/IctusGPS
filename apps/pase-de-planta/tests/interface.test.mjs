@@ -252,12 +252,10 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     const checkIconControls = () => {
       for (const control of dom.window.document.querySelectorAll('.nav-row > button, .secondary-menu > summary')) {
         assert.ok(control.title);
-        assert.ok(control.getAttribute('aria-label').startsWith(control.title));
+        assert.equal(control.getAttribute('aria-label'), control.title);
         assert.equal(control.querySelector('svg').getAttribute('aria-hidden'), 'true');
         assert.equal(control.querySelector('svg').getAttribute('focusable'), 'false');
-        const label = control.cloneNode(true);
-        label.querySelector('.activity-count')?.remove();
-        assert.equal(label.textContent.trim(), '');
+        assert.equal(control.textContent.trim(), '');
       }
     };
     checkIconControls();
@@ -266,8 +264,8 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.equal($('[data-mode="all"]').getAttribute('aria-pressed'), 'false');
     assert.equal($('[data-mode="mine"]').getAttribute('aria-pressed'), 'true');
     $('[data-mode="all"]').click();
-    assert.equal($('#activity24').title, '24 h');
-    assert.equal($('#activity24').getAttribute('aria-label'), '24 h · ' + $('#activityCount').textContent + ' novedades');
+    assert.equal($('#activity24').title, 'Últimas 24 horas');
+    assert.equal($('#activityCount'), null);
     assert.equal($('#clearSelection').disabled, true);
     assert.equal($('#clearSelection').hidden, false);
     const selectRole = value => vm.runInContext("demo=false;privacyAccepted=true;privacySession='10000000-0000-4000-8000-000000000001';user={userId:'test-member'};role=" + JSON.stringify(value) + ';draw()', ctx);
@@ -298,7 +296,8 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.ok(reads.includes('/api/team')); $('#close').click();
     selectRole('owner');
     checkIconControls();
-    assert.ok($('#secondary-menu #team')); assert.ok($('#secondary-menu #resetRegistry'));
+    assert.deepEqual([...$('#secondary-menu').querySelectorAll('button')].map(b => b.textContent),
+      ['Archivo', 'Equipo', 'Registro']);
     $('#secondary-menu > summary').click(); $('#resetRegistry').click();
     assert.equal($('#secondary-menu').open, false);
     assert.match($('#modal h2').textContent, /Administrar registro/);
