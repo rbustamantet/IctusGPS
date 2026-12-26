@@ -21,3 +21,25 @@ test('reloading an existing statistics history entry restores it without pushing
 test('history cannot restore protected views after logout or loss of privacy acceptance',()=>{
  const s=surface();s.nav.rendered('statistics');s.revoke();s.history.back();s.history.forward();s.nav.restore();s.nav.backToMap();assert.deepEqual(s.renders,[]);
 });
+test('a statistics case consumes one Back or Close without rerendering the list',()=>{
+ const s=surface();s.nav.rendered('statistics');
+ let visits=0;
+ for (const action of ['back','close','back']) {
+   assert.equal(s.nav.openStatisticsCase(()=>visits++),true);
+   assert.equal(s.nav.openStatisticsCase(()=>assert.fail()),false);
+   assert.equal(s.entries.length,3);
+   assert.deepEqual(s.history.state.paseDePlanta,{view:'statistics',caseOpen:true});
+   if(action==='back') s.history.back(); else s.nav.closeStatisticsCase();
+   assert.deepEqual(s.history.state.paseDePlanta,{view:'statistics'});
+   assert.deepEqual(s.renders,[]);
+ }
+ assert.equal(visits,3);
+ s.history.back();assert.deepEqual(s.renders,['map']);
+});
+test('a stale history marker never opens a patient, including after logout',()=>{
+ const s=surface();s.nav.rendered('statistics');
+ s.nav.openStatisticsCase(()=>{});s.history.back();s.history.forward();
+ assert.deepEqual(s.history.state.paseDePlanta,{view:'statistics'});
+ s.nav.openStatisticsCase(()=>assert.fail());s.nav.rendered('map');s.revoke();
+ s.history.back();assert.equal(s.nav.openStatisticsCase(()=>{}),false);
+});

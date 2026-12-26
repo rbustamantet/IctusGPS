@@ -389,6 +389,57 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#stats-tab-census').click();
   $('#indicator-defaults').click();
   assert.ok($('[data-indicator="prolonged"]').textContent.includes('Más de 30 días'));
+  const returnFromCase=async action=>{
+    const popped=new Promise(resolve=>dom.window.addEventListener('popstate',resolve,{once:true}));
+    action();await popped;await turn();
+    assert.equal($('#modal').open,false);
+    assert.equal($('#map'),null);
+    assert.equal(dom.window.history.state.paseDePlanta.caseOpen,undefined);
+  };
+  $('#stats-tab-transfers').click();
+  const transferList=$('[data-stat-list="currentPending"]');
+  const row=transferList.querySelector('[data-stat-bed]');
+  transferList.scrollTop=70;
+  dom.window.document.documentElement.scrollTop=530;
+  for(const leave of [
+    ()=>$('#close').click(),
+    ()=>dom.window.history.back(),
+    ()=>$('#modal').dispatchEvent(new dom.window.Event('cancel',{cancelable:true})),
+  ]) {
+    row.click();
+    assert.ok($('#modal').open);
+    assert.ok($('#modal h2').textContent.includes(row.dataset.statBed));
+    assert.deepEqual({...dom.window.history.state.paseDePlanta},{view:'statistics',caseOpen:true});
+    transferList.scrollTop=0;dom.window.document.documentElement.scrollTop=0;
+    await returnFromCase(leave);
+    checkTab('transfers');
+    assert.equal(dom.window.document.activeElement,row);
+    assert.equal(transferList.scrollTop,70);
+    assert.equal(dom.window.document.documentElement.scrollTop,530);
+  }
+  // A task save reopens the same case without adding another history entry.
+  row.click();
+  $('#task-panel').open=true;$('#task-text').value='Tarea ficticia en Estadísticas';
+  $('#task-add-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+  await turn();
+  assert.ok($('#modal').open);
+  assert.match($('#task-open-list').textContent,/Tarea ficticia en Estadísticas/);
+  await returnFromCase(()=>dom.window.history.back());
+  checkTab('transfers');
+  assert.equal(dom.window.document.activeElement.dataset.statBed,row.dataset.statBed);
+  assert.equal($('[data-stat-list="currentPending"]').scrollTop,70);
+  const updatedRow=dom.window.document.activeElement;
+  updatedRow.click();$('#edit').click();
+  $('#caseform [name="dischargeForecast"]').checked=true;
+  await returnFromCase(()=>$('#save').click());
+  checkTab('transfers');
+  $('#stats-tab-census').click();
+  const planned=$('[data-stat-list="forecast"] [data-stat-bed]');
+  assert.equal(planned.dataset.statBed,row.dataset.statBed);
+  planned.click();
+  await returnFromCase(()=>dom.window.history.back());
+  checkTab('census');assert.equal(dom.window.document.activeElement,planned);
+  dom.window.document.documentElement.scrollTop=0;
   $('#stats-tab-history').click();
   const returned = new Promise(resolve => dom.window.addEventListener('popstate',resolve,{once:true}));
   $('#stats-back').click();await returned;assert.ok($('#map'));
