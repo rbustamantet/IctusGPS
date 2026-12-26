@@ -117,13 +117,20 @@ header {
   font-size: 14px;
 }
 .headright > span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
-.headright button { flex: none; }
-.outline {
+#logout {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 10px;
   background: #ffffff12;
   border: 1px solid #ffffff55;
   color: white;
 }
-.outline:hover {
+#logout:focus-visible { outline-color: white; }
+#logout:hover {
   background: #ffffff26;
 }
 .chip {
@@ -278,7 +285,6 @@ header {
   .map-date svg, #help svg { width: 22px; height: 22px; }
 }
 @media (max-width: 359px) {
-  header .headright button { font-size: 11px; padding-inline: 5px; }
   .map-overview { --census-gap: 4px; }
   .metric small { font-size: .625rem; }
 }
@@ -978,16 +984,22 @@ pre {
 @media (max-width: 850px) {
   header {
     --brand-height: min(8.25vw, 48px);
-    padding: 10px 2vw;
+    padding: 7px 2vw;
   }
   .brand { gap: 1.4vw; }
+  /* The shield is at the left edge of the hospital wordmark. */
+  .brand .hospital-logo {
+    width: calc(var(--brand-height) * .61);
+    object-fit: cover;
+    object-position: left center;
+  }
   .brand-title {
-    font-size: calc(var(--brand-height) * .57);
-    line-height: calc(var(--brand-height) * .5);
-    letter-spacing: -.025em;
+    font-family: Arial, sans-serif;
+    font-size: min(6.65vw, 40px);
+    line-height: 1.1;
+    letter-spacing: -.03em;
     text-box: normal;
   }
-  .brand-title span { display: block; }
   .headright > span:not(.chip) {
     display: none;
   }
@@ -1013,10 +1025,6 @@ pre {
   }
 }
 @media (max-width: 520px) {
-  .headright button {
-    font-size: 12px;
-    padding: 7px 5px;
-  }
   .chip {
     display: none;
   }

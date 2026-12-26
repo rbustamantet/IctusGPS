@@ -64,6 +64,7 @@ const navigationIcons = {
   demo: '<circle cx="12" cy="12" r="9"/><path d="m10 7 7 5-7 5Z"/>',
   options: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8m-10 4h6"/>',
+  logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15.5 7l5 5-5 5M8.5 12h12"/>',
 };
 const navigationIcon = name => '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + navigationIcons[name] + '</svg>';
 const navigationButton = (attributes, name, label) =>
@@ -254,7 +255,7 @@ function header() {
   return (
     '<header><div class="brand"><img src="./resources/cama-512.png" alt="">' +
     '<img class="hospital-logo" src="./resources/HRU_Malaga_blanco.png" width="2068" height="512" alt="Hospital Universitario Regional de Málaga"></div>' +
-    '<strong class="brand-title">Pase de <span>Planta</span></strong>' +
+    '<strong class="brand-title">Pase de Planta</strong>' +
     '<div class="headright">' +
     (demo
       ? '<span class="chip">Demostración ficticia</span>'
@@ -262,9 +263,7 @@ function header() {
         ? '<span>' + e(user.name || 'Profesional') + '</span>'
         : '') +
     (demo || user
-      ? '<button id="logout" class="outline">' +
-        (demo ? 'Salir de prueba' : 'Cerrar sesión') +
-        '</button>'
+      ? navigationButton('id="logout"', 'logout', demo ? 'Salir de prueba' : 'Cerrar sesión')
       : '') +
     '</div></header>'
   );

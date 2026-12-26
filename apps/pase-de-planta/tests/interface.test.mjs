@@ -56,13 +56,14 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
     assert.ok(title.nextElementSibling.matches('.headright'));
   }
   checkHeader();
+  assert.equal($('#logout'),null);
   $('#demo').click();await turn();
   assert.equal($('.privacy-banner'),null);
   assert.equal($('.registry-notice'),null);
   assert.ok(!$('#app').textContent.includes('No introducir datos identificativos'));
   assert.ok($('#map').textContent.includes('B4UI1'));
   checkHeader();
-  assert.equal($('.headright #logout').textContent,'Salir de prueba');
+  assert.equal($('.headright #logout').title,'Salir de prueba');
   assert.equal($('.map-page .page-head, .map-page .overline, .map-page .subtitle'),null);
   assert.equal($('.map-page h1').textContent,'Mapa de camas');
   assert.equal($('#map-day').dateTime,model.date());
@@ -717,7 +718,7 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.deepEqual([...$('.nav-selection').querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
       ['Todos', 'Mis pacientes', 'Seleccionar', 'Limpiar']);
     const checkIconControls = () => {
-      for (const control of dom.window.document.querySelectorAll('.nav-row > button, .secondary-menu > summary')) {
+      for (const control of dom.window.document.querySelectorAll('#logout, .nav-row > button, .secondary-menu > summary')) {
         assert.ok(control.title);
         assert.equal(control.getAttribute('aria-label'), control.title);
         assert.equal(control.querySelector('svg').getAttribute('aria-hidden'), 'true');
@@ -737,6 +738,7 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.equal($('#clearSelection').hidden, false);
     const selectRole = value => vm.runInContext("demo=false;privacyAccepted=true;privacySession='10000000-0000-4000-8000-000000000001';user={userId:'test-member'};role=" + JSON.stringify(value) + ';draw()', ctx);
     selectRole('staff');
+    assert.equal($('#logout').title, 'Cerrar sesión');
     checkIconControls();
     assert.equal($('#team'), null); assert.equal($('#resetRegistry'), null);
     assert.equal($('#secondary-menu'), null);
@@ -770,5 +772,13 @@ test('secondary menu preserves role visibility and opens archive, team and admin
     assert.match($('#modal h2').textContent, /Administrar registro/);
     $('#cancelReset').click(); assert.equal($('#modal').open, false);
     assert.deepEqual(writes, []);
+    let signedOut = false;
+    ctx.auth.signOut = async () => { signedOut = true; };
+    ctx.api.post = async path => { writes.push(path); };
+    $('#logout').click(); await turn();
+    assert.deepEqual(writes, ['/api/privacy/end']);
+    assert.equal(signedOut, true);
+    assert.equal($('#logout'), null);
+    assert.ok($('#demo'));
   } finally { dom.window.close(); }
 });

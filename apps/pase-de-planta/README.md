@@ -185,6 +185,6 @@ En Estadísticas → Documento se puede elegir Estadísticas o Informe diario an
 
 El listado de traslados incluye las tres fases pendientes y excluye denegaciones. Se ordena de mayor a menor demora desde la solicitud vigente, en días naturales. Las solicitudes sin fecha válida quedan al final, diferenciadas de las de hoy. Solo se detallan cama, destino actual, estado, fecha de solicitud y demora. No incluye diagnósticos ni evoluciones.
 
-## Cabecera del hospital (0.3.22)
+## Cabecera del hospital (0.3.23)
 
-El icono de la aplicación y el logotipo blanco del Hospital Universitario Regional de Málaga se agrupan a la izquierda. El logotipo mide el 80 % de la altura del icono. El título Pase de Planta queda centrado en la pantalla, a la altura del icono, y se distribuye en dos líneas hasta los 850 px de ancho. Los controles de sesión permanecen a la derecha.
+El título Pase de Planta queda centrado en una línea. Junto al icono de la aplicación aparece el escudo del Hospital Universitario Regional de Málaga en pantallas de hasta 850 px y el logotipo completo en pantallas más anchas. El logotipo mide el 80 % de la altura del icono. El botón de salida muestra la etiqueta «Cerrar sesión» o «Salir de prueba» al pasar el cursor. Los lectores de pantalla anuncian la misma etiqueta.
