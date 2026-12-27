@@ -55,6 +55,10 @@
   flex-direction: row; align-items: center; gap: 8px; min-height: 44px;
   white-space: nowrap; cursor: pointer; color: #193750; font-weight: 500;
 }
+.map-switches .hide-switch { min-height: 34px; }
+@media (pointer: coarse) {
+  .map-switches .hide-switch { min-height: 44px; }
+}
 .hide-switch input {
   appearance: none; margin: 0; padding: 3px; border: none; cursor: pointer;
   width: 40px; height: 24px; border-radius: 18px; background: #c9d7e5;
@@ -63,6 +67,8 @@
   content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: white;
 }
 .hide-switch input:checked { background: var(--navy); }
+.vigilance-switch input:checked { background: #b8440d; }
+.controls .vigilance-switch:has(:checked) { color: #8c2f08; }
 .hide-switch input:checked::before { transform: translateX(16px); }
 .map-actions { gap: 8px; padding-left: 14px; border-left: 1px solid var(--line); }
 .map-actions button:not(.primary), #open-filters:not(.filtered), #reset-filters { background: #f6f9fc; }
@@ -96,7 +102,7 @@
 @media (max-width: 820px) {
   .controls { padding: 12px 12px 2px; }
   .map-tools { grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
-  .map-tools .location-field, .map-tools .cargo-field, .map-tools > .hide-switch, #area-panel { display: none; }
+  .map-tools .location-field, .map-tools .cargo-field, .map-tools > .map-switches, #area-panel { display: none; }
   .controls #open-filters { display: inline-flex; min-width: 108px; }
   .bed-search > label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .controls .bed-search input { font-size: 1rem; }
@@ -195,6 +201,10 @@ html:has(#filter-sheet[open]) { overflow: hidden; }
   text-decoration: underline; text-underline-offset: 3px;
 }
 #active-filters button:hover { background: #deedff; border-color: #9abde2; }
+#active-filters button[data-remove-filter="vigilance"] {
+  background: #fff1e6; border-color: #e98943; color: #8c2f08;
+}
+#active-filters button[data-remove-filter="vigilance"]:hover { background: #ffd1ad; }
 #active-filters:not([hidden]) ~ .sync { margin-top: 8px; }
 @media (max-width: 820px), (pointer: coarse) {
   #active-filters button { min-height: 40px; border-radius: 22px; }

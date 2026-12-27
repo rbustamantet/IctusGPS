@@ -79,6 +79,7 @@ let s = base(),
   cargo = 'all',
   area = [],
   hide = false,
+  vigilanceOnly = false,
   user = null,
   role = null,
   demo = false,
@@ -575,7 +576,7 @@ async function finishLogout(reason = '') {
   archive = [];
   statsArchive = [];
   compareOpen = false; compareFrom = '';
-  selected = []; mode = 'all'; cargo = 'all'; area = []; hide = false; bedSearch=''; lastSync = null; syncProblem = '';
+  selected = []; mode = 'all'; cargo = 'all'; area = []; hide = false; vigilanceOnly = false; bedSearch=''; lastSync = null; syncProblem = '';
   if (returnToRegistry) return boot(); // Revalidate identity and consent before displaying anything.
   loginScreen(reason);
   if (!wasDemo) {
@@ -594,7 +595,7 @@ function startDemo() {
   privacyAccepted = false;
   clearInterval(timer);
   demo = true;
-  mode = 'all'; cargo = 'all'; area = []; hide = false; bedSearch = '';
+  mode = 'all'; cargo = 'all'; area = []; hide = false; vigilanceOnly = false; bedSearch = '';
   try {
     const d =
       JSON.parse(sessionStorage.getItem(demoKey) || 'null') || demoData();
@@ -806,7 +807,7 @@ function draw() {
   renderMap();
 }
 function applyMapFilters(patch) {
-  ({area, cargo, hide, mode, search:bedSearch} = {area, cargo, hide, mode, search:bedSearch, ...patch});
+  ({area, cargo, hide, vigilanceOnly, mode, search:bedSearch} = {area, cargo, hide, vigilanceOnly, mode, search:bedSearch, ...patch});
   renderMap();
 }
 function visibleBeds() {
@@ -816,6 +817,7 @@ function visibleBeds() {
       (mode !== 'mine' || selected.includes(s.cases[b]?.id)) &&
       (!area.length || area.includes(zone(b))) &&
       (!hide || s.cases[b]) &&
+      (!vigilanceOnly || s.cases[b]?.vigilance === true) &&
       (cargo === 'all' ||
         (s.cases[b]
           ? s.cases[b].cargo === cargo
@@ -857,12 +859,12 @@ function renderMap() {
       b.setAttribute('aria-pressed', String(active));
     });
   const beds = visibleBeds();
-  renderMapFilters($('.controls'), {area, cargo, hide, mode, search:bedSearch}, applyMapFilters);
+  renderMapFilters($('.controls'), {area, cargo, hide, vigilanceOnly, mode, search:bedSearch}, applyMapFilters);
   $('#bed-search-count').textContent = bedSearch.trim()
     ? beds.length + (beds.length === 1 ? ' cama coincidente' : ' camas coincidentes') : '';
   const renderZone = ([z, label, description], grouped = false) => {
     const bs = beds.filter(b => zone(b) === z);
-    if (!bs.length && !area.length) return '';
+    if (!bs.length && (!area.length || vigilanceOnly)) return '';
     const heading = grouped ? 'h3' : 'h2';
     const title = grouped ? z.toUpperCase() : label;
     return (
@@ -890,13 +892,15 @@ function renderMap() {
     ? '<section class="empty"><p>No tienes pacientes seleccionados.</p>' +
       (cases.some(c => cargo === 'all' || c.cargo === cargo) ? '<button id="choose-empty" class="primary">Seleccionar pacientes</button> ' : '') +
       '<button id="show-all-empty">Ver todas las camas</button></section>'
+    : vigilanceOnly && !beds.length
+    ? '<section class="empty" role="status">No hay pacientes en vigilancia especial con los filtros actuales.</section>'
     : visibleZones.map(entry => {
       if (!intermediateZones.includes(entry[0])) return renderZone(entry);
       return entry[0] === midZones[0]?.[0] ? intermediatePanel : '';
     }).join('') ||
     '<section class="empty">No hay camas visibles. Cambia los filtros o selecciona pacientes para tu pase.</section>';
   $('#choose-empty')?.addEventListener('click', choose);
-  $('#show-all-empty')?.addEventListener('click', () => applyMapFilters({mode:'all',area:[],cargo:'all',hide:false,search:''}));
+  $('#show-all-empty')?.addEventListener('click', () => applyMapFilters({mode:'all',area:[],cargo:'all',hide:false,vigilanceOnly:false,search:''}));
   document
     .querySelectorAll('[data-open]')
     .forEach(b => (b.onclick = () => openCase(b.dataset.open)));
@@ -2840,6 +2844,7 @@ function help() {
       '<p>En el móvil, mantén pulsado un icono para leer su nombre. En el ordenador, pasa el cursor por encima.</p>', 'first-reference') +
     section(navigationIcon('mine'), 'Mapa y Mis pacientes',
       '<p>Busca por cama o diagnóstico. En el móvil, abre <b>Filtros</b> y pulsa <b>Aplicar filtros</b>. Los contadores superiores muestran todo el servicio.</p>' +
+      '<p>Activa <b>Vigilancia especial</b> para ver solo a los pacientes con ese aviso. Puedes combinarlo con <b>Mis pacientes</b>, la ubicación, el cargo y la búsqueda.</p>' +
       '<p>En <b>Mis pacientes</b>, cada paciente sigue en tu lista aunque cambie de cama y sale al recibir el alta. Pulsa <b>Todos</b> para salir de esa vista.</p>' +
       '<p><b>Quitar filtros</b> conserva tu selección. <b>Limpiar</b> vacía tu lista personal.</p>') +
     section(bedIcon, 'Ficha, evolución y pendientes',
