@@ -18,7 +18,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 test('standalone UI: synthetic map, notes, reports, statistics, manual and logout', async () => {
   const dom = new JSDOM('<div id="app"></div>', { url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only', pretendToBeVisual: true });
   const ctx=dom.getInternalVMContext(), outputs=[], reportSelections=[];
-  dom.window.confirm=()=>true;
+  dom.window.confirm=()=>assert.fail('Use the in-app confirmation dialog');
   Object.defineProperty(dom.window,'crypto',{value:globalThis.crypto});
   Object.defineProperty(dom.window.navigator,'clipboard',{value:{writeText:async text=>outputs.push(['copy',text])}});
   dom.window.HTMLElement.prototype.scrollIntoView=function(){};
@@ -134,6 +134,29 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#caseform [name="observations"]').value='Comprobar el aviso';
   $('#save').click();await turn();ctx.change=savedChange;
   assert.equal($('#modal-error').textContent,'Prueba de error');
+  assert.equal($('#modal-error').dataset.feedback,'error');
+  assert.equal($('#modal-error').getAttribute('role'),'alert');
+  assert.equal($('#modal-error').closest('.modalbody'),null);
+  // Simulate rejected and unconfirmed writes without accessing the registry.
+  await vm.runInContext(`(async () => {
+    const post=registryApi.post, accepted=privacyAccepted;
+    try {
+      demo=false;privacyAccepted=true;
+      registryApi.post=async()=>{throw {response:{status:409}};};
+      await mutate({action:'edit'});
+    } finally {registryApi.post=post;demo=true;privacyAccepted=accepted;}
+  })()`,ctx);
+  assert.match($('#modal-error').textContent,/registro ha cambiado.*Actualizar/);
+  await vm.runInContext(`(async () => {
+    const post=registryApi.post, accepted=privacyAccepted;
+    try {
+      demo=false;privacyAccepted=true;
+      registryApi.post=async()=>{throw new TypeError('Failed to fetch');};
+      await mutate({action:'edit'});
+    } finally {registryApi.post=post;demo=true;privacyAccepted=accepted;}
+  })()`,ctx);
+  assert.match($('#modal-error').textContent,/No se pudo confirmar.*conexión.*antes de repetir/);
+  assert.equal($('#caseform [name="observations"]').value,'Comprobar el aviso');
   $('#close').click();assert.ok($('#unsaved').open);$('#leave-editor').click();
   assert.ok(!$('#modal').open && !unloadBlocked());
   openFirst();$('#task-panel').open=true;$('#task-text').value='Tarea pendiente de añadir';
@@ -470,7 +493,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#clearSelection').click();await turn();
   assert.deepEqual(preferenceWrites,[['/api/preferences',{caseIds:[]}]]);
   assert.equal(vm.runInContext('selected.length',ctx),0);assert.equal($('#clearSelection').disabled,true);
-  assert.equal($('#status').textContent,'Selección borrada.');
+  assert.equal($('#save-notice').textContent,'Selección borrada.');
   assert.ok($('[data-mode="all"]').classList.contains('active'));
   vm.runInContext('demo=true;privacyAccepted=false;',ctx);
   $('#allSummary').click();await turn();await turn();
@@ -746,6 +769,7 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   };
   docButton.click();$('#stats-download').click();await turn();
   assert.equal($('#stats-status button').textContent,'Descarga directa');
+  assert.equal($('#stats-status').dataset.feedback,'error');
   assert.notEqual(outputs.at(-1)[0],'direct');
   $('#stats-status button').click();await turn();
   assert.deepEqual(outputs.at(-1),['direct','statistics.pdf']);
@@ -954,6 +978,21 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal($('#task-open-list '+taskSelector).checked,false);
   assert.equal($('#completed-tasks '+taskSelector),null);
   ctx.change=originalChange;
+  const removeTask='[data-remove-task="'+taskId+'"]';
+  $(removeTask).click();
+  assert.equal($('#unsaved-title').textContent,'Quitar pendiente');
+  assert.equal($('#keep-editing').textContent,'Cancelar');
+  $('#keep-editing').click();
+  assert.ok($(removeTask));
+  $(removeTask).click();$('#leave-editor').click();await turn();
+  assert.equal($(removeTask),null);
+  assert.equal($('#modal-error').dataset.feedback,'success');
+  assert.equal($('#modal-error').getAttribute('role'),'status');
+  assert.match($('#modal-error').textContent,/Pendiente eliminado/);
+  vm.runInContext("feedback($('#modal-error'),'success','Aviso breve',1);merror('Error posterior')",ctx);
+  await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal($('#modal-error').textContent,'Error posterior');
+  assert.equal($('#modal-error').getAttribute('aria-live'),'assertive');
   $('#evolve').click();
   $('#eform [name="text"]').value='Borrador antes de cerrar';
   $('#eform [name="text"]').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
@@ -976,8 +1015,16 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   vm.runInContext('openCase('+JSON.stringify(currentBed)+')',ctx);$('#evolve').click();
   assert.equal($('#eform [name="text"]').value,'Borrador antes de cerrar');
   assert.match($('#draft-status').textContent,/recuperado/);
+  $('#draft-discard').click();
+  assert.equal($('#unsaved-title').textContent,'Descartar borrador');
+  $('#unsaved').dispatchEvent(new dom.window.Event('cancel',{cancelable:true}));
+  assert.equal($('#eform textarea').value,'Borrador antes de cerrar');
+  $('#draft-discard').click();$('#leave-editor').click();
+  assert.equal($('#eform textarea').value,'');
+  assert.equal($('#draft-status'),null);
   $('#eform [name="text"]').value='Nota de prueba de interfaz.';
   $('#esave').click();await turn();
+  assert.match($('#save-notice').textContent,/Evolución guardada/);
   assert.equal(vm.runInContext("Object.values(s.cases).some(c => c.evolutions?.at(-1)?.text === 'Nota de prueba de interfaz.')",ctx),true);
   assert.equal($('#modal').open,false);
   vm.runInContext('discharge('+JSON.stringify(currentBed)+')',ctx);$('#confirm').click();await turn();
@@ -1023,7 +1070,7 @@ test('only the owner gets the secondary menu and its three labelled icons', asyn
       get: async path => {
         reads.push(path);
         if (path === '/api/archive') return { data: { items: [], nextToken: null } };
-        if (path === '/api/team') return { data: { members: [] } };
+        if (path === '/api/team') return { data: { members: [{userId:'demo-staff',role:'staff'}] } };
         throw new Error('Unexpected read: ' + path);
       },
       post: async path => { writes.push(path); throw new Error('Unexpected write'); },
@@ -1114,7 +1161,13 @@ test('only the owner gets the secondary menu and its three labelled icons', asyn
     $('.modalhead .stats-info').click();
     assert.match($('#modal-help').textContent,/confirmar su cuenta/);
     assert.equal($('#modal-help').hidden,false);
-    assert.ok(reads.includes('/api/team')); $('#close').click();
+    assert.ok(reads.includes('/api/team'));
+    $('[data-revoke]').click();
+    assert.equal($('#unsaved-title').textContent,'Retirar acceso');
+    $('#keep-editing').click();
+    assert.ok($('[data-revoke]'));
+    assert.ok(!writes.includes('/api/team/remove'));
+    $('#close').click();
     assert.deepEqual([...$('#secondary-menu').querySelectorAll('button')].map(b => b.textContent),
       ['Archivo', 'Equipo', 'Registro']);
     $('#secondary-menu > summary').click(); $('#resetRegistry').click();

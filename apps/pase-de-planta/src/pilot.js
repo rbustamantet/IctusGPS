@@ -135,35 +135,44 @@ function criteriaChanged() {
     field => field.validity.badInput || field.value !== field.defaultValue
   );
 }
+// Keep the underlying form mounted while a decision is pending.
+function confirmAction({title, message, accept, cancel = 'Cancelar', destructive = true}, onAccept, onCancel = () => {}) {
+  const dialog = $('#unsaved');
+  if (dialog.open) return;
+  const previous = document.activeElement;
+  const body = $('#modal[open] .modalbody');
+  const back = $('#keep-editing'), proceed = $('#leave-editor');
+  $('#unsaved-title').textContent = title;
+  $('#unsaved-message').textContent = message;
+  back.textContent = cancel;
+  proceed.textContent = accept;
+  proceed.className = destructive ? 'danger' : '';
+  const finish = approved => {
+    dialog.oncancel = back.onclick = proceed.onclick = null;
+    dialog.close();
+    if (approved && (!body || (body.isConnected && $('#modal').open))) return onAccept();
+    onCancel();
+    if (previous?.isConnected) previous.focus({preventScroll:true});
+  };
+  back.onclick = () => finish(false);
+  dialog.oncancel = event => { event.preventDefault(); finish(false); };
+  proceed.onclick = () => finish(true);
+  dialog.showModal();
+}
 function askBeforeLeaving(leave, stay = () => {}, criteria = false) {
   if (criteria ? !criteriaChanged() : !modalChanged()) return leave();
-  const warning = $('#unsaved');
-  if (warning.open) return;
   const draft = !criteria && !!evolutionDraftContext;
-  const field = document.activeElement;
-  const body = $('#modal .modalbody');
-  warning.querySelector('p').textContent = draft
-    ? 'La evolución no se ha guardado en el registro. Si cierras, se conservará como borrador en esta pestaña durante la sesión.'
-    : criteria ? 'Si sales, se perderán los cambios que no hayas aplicado a los criterios.'
-    : 'Si sales ahora, se perderán los cambios que has hecho.';
-  const exit = $('#leave-editor');
-  exit.textContent = draft ? 'Cerrar con borrador' : 'Descartar cambios';
-  exit.className = draft ? '' : 'danger';
-  const finish = approved => {
-    warning.close();
-    warning.oncancel = exit.onclick = $('#keep-editing').onclick = null;
-    if (approved && (!body || body.isConnected)) {
-      if (!criteria) modalChanged = () => false;
-      leave();
-    } else {
-      stay();
-      if (field?.isConnected) field.focus({preventScroll:true});
-    }
-  };
-  $('#keep-editing').onclick = () => finish(false);
-  warning.oncancel = event => { event.preventDefault(); finish(false); };
-  exit.onclick = () => finish(true);
-  warning.showModal();
+  confirmAction({
+    title: 'Cambios sin guardar', cancel: 'Seguir editando',
+    accept: draft ? 'Cerrar con borrador' : 'Descartar cambios', destructive: !draft,
+    message: draft
+      ? 'La evolución no se ha guardado en el registro. Si cierras, se conservará como borrador en esta pestaña durante la sesión.'
+      : criteria ? 'Si sales, se perderán los cambios que no hayas aplicado a los criterios.'
+      : 'Si sales ahora, se perderán los cambios que has hecho.',
+  }, () => {
+    if (!criteria) modalChanged = () => false;
+    leave();
+  }, stay);
 }
 window.addEventListener('beforeunload',event=>{
   captureEvolutionDraft();
@@ -235,7 +244,7 @@ function privacyScreen(message = '') {
     '<p>No introduzcas datos identificativos de pacientes. Revisa los textos antes de pegarlos y evita detalles o combinaciones que permitan reconocer a la persona.</p>' +
     '<label class="check privacy-check"><input type="checkbox" id="privacy-check">' +
     '<span>He leído la advertencia y me comprometo a no introducir datos identificativos de pacientes.</span></label>' +
-    '<p class="error" id="privacy-error" role="alert">' + e(message) + '</p>' +
+    '<p data-feedback="error" id="privacy-error" role="alert">' + e(message) + '</p>' +
     '<div class="privacy-actions"><button id="privacy-exit">No aceptar y salir</button>' +
     '<button id="privacy-accept" class="primary" disabled>Aceptar y acceder</button></div>' +
     '<p class="hint">Esta aceptación se solicita una vez por sesión.</p></section></main>');
@@ -295,18 +304,47 @@ function refreshOnFocus() {
   if (!demo && privacyAccepted && !pending && !documentOperations && !$('#modal')?.open) refresh(false);
 }
 
-const fmtErr = err =>
-  err?.response?.data?.error ||
-  err?.response?.data?.message ||
-  err?.message ||
-  'No se pudo completar la operación.';
-function status(t, err = false) {
+function fmtErr(err) {
+  const message = typeof err === 'string' ? err : err?.response?.data?.error || err?.response?.data?.message || err?.message;
+  if (err?.name === 'TimeoutError') return 'El servidor ha tardado demasiado en responder.';
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message))
+    return 'No se pudo conectar con el servidor. Comprueba la conexión.';
+  return typeof message === 'string' && message.trim() ? message : 'No se pudo completar la operación.';
+}
+const feedbackTimers = new WeakMap();
+function feedback(el, kind, message, duration = 0) {
+  if (!el) return;
+  clearTimeout(feedbackTimers.get(el));
+  delete el.dataset.source;
+  el.dataset.feedback = kind;
+  el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  el.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
+  el.textContent = message;
+  if (duration) feedbackTimers.set(el, setTimeout(() => {
+    if (el.textContent === message) el.textContent = '';
+    feedbackTimers.delete(el);
+  }, duration));
+}
+function status(text, error = false) {
   const el = $('#status');
-  if (el) {
-    el.textContent = t;
-    el.classList.toggle('error', err);
-    el.classList.toggle('synced', !err && t.startsWith('Sincronizado'));
-  }
+  if (!el) return;
+  if (error && $('#save-notice')) $('#save-notice').textContent = '';
+  feedback(el, error ? 'error' : 'plain', text);
+  el.classList.toggle('synced', !error && text.startsWith('Sincronizado'));
+}
+function notifySuccess(text) {
+  const notice = $('#modal[open] #modal-error') || $('#save-notice');
+  if (notice) feedback(notice, 'success', text, 4000);
+}
+function savedMessage(change) {
+  const tasks = {add:'Pendiente añadido.', remove:'Pendiente eliminado.',
+    toggle:change.done ? 'Pendiente completado.' : 'Pendiente reabierto.'};
+  const messages = {admit:'Ingreso registrado.', edit:'Ficha guardada.', evolve:'Evolución guardada.',
+    move:'Cambio de cama registrado.', discharge:'Alta registrada.', restore:'Ingreso recuperado.',
+    addBed:'Cama añadida.', removeBed:'Cama eliminada.', task:tasks[change.taskAction],
+    transfer:change.stage === 'declined' ? 'Denegación registrada.' : 'Traslado actualizado.'};
+  const text = messages[change.action] || 'Cambios guardados.';
+  return demo ? 'Demostración · ' + text : text;
 }
 function footer() {
   return `<footer>
@@ -342,6 +380,7 @@ function shell(html) {
     header() +
     html +
     footer() +
+    '<div id="save-notice" role="status" aria-atomic="true"></div>' +
     '<dialog id="modal"><div id="modal-content"></div></dialog>' +
     '<dialog id="unsaved" role="alertdialog" aria-labelledby="unsaved-title" aria-describedby="unsaved-message">' +
     '<div class="modalhead"><h2 id="unsaved-title">Cambios sin guardar</h2></div>' +
@@ -351,13 +390,13 @@ function shell(html) {
   $('#logout')?.addEventListener('click', () => askBeforeLeaving(logout, undefined, true));
 }
 function alertPanel(text) {
-  return '<div class="alert">' + e(text) + '</div>';
+  return '<div role="alert" data-feedback="error">' + e(text) + '</div>';
 }
-function loginScreen(msg = '', creating = false) {
+function loginScreen(msg = '', creating = false, kind = 'error') {
   const title = creating ? 'Crear mi cuenta' : 'Acceso del equipo';
   shell('<main class="welcome"><div class="intro"><div class="intro-heading"><img src="./resources/cama-512.png" alt=""><h1>Pase de Planta</h1></div><p class="intro-tagline">El mapa compartido para el pase de visita de Neurología.</p><div class="features"><span>Mapa de camas</span><span>Evolución y archivo</span><span>Informes A4</span></div></div><section class="login">' +
     (configured ? infoHeading('access-help', title, 'Utiliza un correo autorizado por el responsable del equipo. No es necesario que sea de Gmail.', 'h2') : '<h2>' + title + '</h2>') +
-    (!configured ? '<p class="alert">La conexión del registro compartido está pendiente. Ya puedes probar todas las funciones con los casos ficticios de la demostración local.</p>' :
+    (!configured ? '<p role="status" data-feedback="info">La conexión del registro compartido está pendiente. Ya puedes probar todas las funciones con los casos ficticios de la demostración local.</p>' :
       '<form id="access-form">' +
       (creating ? '<label>Nombre profesional<input id="access-name" autocomplete="name" maxlength="120" required></label>' : '') +
       '<label>Correo electrónico<input id="access-email" type="email" autocomplete="username" maxlength="254" required></label><label>Contraseña<input id="access-password" type="password" autocomplete="' +
@@ -366,7 +405,8 @@ function loginScreen(msg = '', creating = false) {
       (creating ? 'Ya tengo cuenta' : 'Crear mi cuenta') + '</button>' +
       (!creating ? '<button id="recover" class="wide">He olvidado la contraseña</button>' : '<p class="tiny">Crear una cuenta no concede acceso: el correo debe estar autorizado y confirmado. Utiliza al menos 12 caracteres.</p>') +
       (config.googleEnabled ? '<button id="google" class="wide">Continuar con Google</button>' : '')) +
-    '<p id="access-message" role="status">' + e(msg) + '</p><button id="demo" class="wide">Probar con casos ficticios</button></section></main>');
+    '<p id="access-message" role="status"></p><button id="demo" class="wide">Probar con casos ficticios</button></section></main>');
+  if (msg) feedback($('#access-message'), kind, msg);
   $('#demo').onclick = startDemo;
   $('#toggle-account')?.addEventListener('click', () => loginScreen('', !creating));
   $('#access-form')?.addEventListener('submit', async event => {
@@ -377,31 +417,35 @@ function loginScreen(msg = '', creating = false) {
       clearPrivacySession();
       if (creating) {
         const active = await auth.signUp($('#access-email').value.trim(), $('#access-password').value, $('#access-name').value.trim());
-        if (!active) { loginScreen('Revisa tu correo para confirmar la cuenta. Después podrás entrar con tu contraseña.'); return; }
+        if (!active) { loginScreen('Revisa tu correo para confirmar la cuenta. Después podrás entrar con tu contraseña.', false, 'info'); return; }
       } else await auth.signIn($('#access-email').value.trim(), $('#access-password').value);
       await boot();
-    } catch (error) { $('#access-message').textContent = fmtErr(error); }
+    } catch (error) { feedback($('#access-message'), 'error', fmtErr(error)); }
     finally { if (button.isConnected) button.disabled = false; }
   });
   $('#recover')?.addEventListener('click', async () => {
     const email = $('#access-email');
     if (!email.value || !email.reportValidity()) { email.focus(); return; }
-    try { await auth.reset(email.value.trim()); $('#access-message').textContent = 'Si existe una cuenta con ese correo, recibirás instrucciones para recuperar la contraseña.'; }
-    catch (error) { $('#access-message').textContent = fmtErr(error); }
+    try { await auth.reset(email.value.trim()); feedback($('#access-message'), 'info', 'Si existe una cuenta con ese correo, recibirás instrucciones para recuperar la contraseña.'); }
+    catch (error) { feedback($('#access-message'), 'error', fmtErr(error)); }
   });
-  $('#google')?.addEventListener('click', async () => { try { await auth.google(); } catch (error) { $('#access-message').textContent = fmtErr(error); } });
+  $('#google')?.addEventListener('click', async () => { try { await auth.google(); } catch (error) { feedback($('#access-message'), 'error', fmtErr(error)); } });
 }
 function recoveryScreen() {
   shell('<main class="welcome"><section class="login"><h1>Nueva contraseña</h1><form id="recovery-form"><label>Contraseña de al menos 12 caracteres<input type="password" id="new-password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="primary" type="submit">Guardar contraseña</button></form><p id="recovery-status" role="status"></p></section></main>');
   $('#recovery-form').onsubmit = async event => {
     event.preventDefault(); const button = event.target.querySelector('button'); button.disabled = true;
     try { await auth.updatePassword($('#new-password').value); history.replaceState(null, '', location.pathname); clearPrivacySession(); await boot(); }
-    catch (error) { $('#recovery-status').textContent = fmtErr(error); button.disabled = false; }
+    catch (error) { feedback($('#recovery-status'), 'error', fmtErr(error)); button.disabled = false; }
   };
 }
-async function logout() {
+function logout() {
   captureEvolutionDraft();
-  if(evolutionDrafts.has(draftScope()) && !confirm('Al cerrar sesión se eliminarán los borradores de evolución no guardados. ¿Cerrar sesión?')) return;
+  if (!evolutionDrafts.has(draftScope())) return finishLogout();
+  confirmAction({title:'Cerrar sesión', message:'Se eliminarán los borradores de evolución que no hayas guardado.',
+    accept:'Cerrar sesión'}, finishLogout);
+}
+async function finishLogout() {
   disposePdfResources();
   clearInterval(timer);
   window.removeEventListener('focus', refreshOnFocus);
@@ -428,7 +472,7 @@ async function logout() {
       catch { /* Local access is already closed; still clear the authentication session. */ }
     }
     try { await auth.signOut(); }
-    catch (err) { loginScreen('No se pudo completar el cierre de sesión: ' + fmtErr(err)); }
+    catch (err) { loginScreen('No se pudo completar el cierre de sesión. ' + fmtErr(err)); }
   }
 }
 function startDemo() {
@@ -495,7 +539,7 @@ async function boot() {
       await loadRegistry();
     } else privacyScreen();
   } catch (err) {
-    loginScreen('No se pudo comprobar el acceso: ' + fmtErr(err));
+    loginScreen('No se pudo comprobar el acceso. ' + fmtErr(err));
   }
 }
 async function refresh(force = true) {
@@ -505,7 +549,7 @@ async function refresh(force = true) {
   try {
     const previous = s, previousSelection = selected;
     const { census: x, caseIds } = (await registryApi.get('/api/my-census')).data;
-    if (pending || previous !== s || previousSelection !== selected) return;
+    if (pending || previous !== s || previousSelection !== selected || $('#unsaved')?.open) return;
     if (!privacyAccepted || privacySession !== refreshingSession || !user || demo) return;
     if ($('#modal')?.open || criteriaChanged()) return;
     lastSync = Date.now();
@@ -744,6 +788,7 @@ function modal(title, body, actions = '', explanation = '') {
   captureEvolutionDraft(); evolutionDraftContext=null;
   disposePdfResources();
   const d = $('#modal');
+  $('#save-notice').textContent = '';
   d.onclose = () => {if(!d.open){captureEvolutionDraft();evolutionDraftContext=null;}disposePdfResources();};
   d.oncancel = event => {
     event.preventDefault();
@@ -759,19 +804,22 @@ function modal(title, body, actions = '', explanation = '') {
   $('#modal-content').innerHTML =
     '<div class="modalhead">' +
     (explanation ? infoTitle('modal-help', title, 'h2') : '<h2>' + e(title) + '</h2>') +
-    '<button id="close" aria-label="Cerrar">×</button></div><div class="modalbody">' +
-    (explanation ? infoPanel('modal-help', explanation) : '') +
-    body +
-    '<p class="error" id="modal-error" role="alert"></p></div>' +
+    '<button id="close" aria-label="Cerrar">×</button></div>' +
+    '<div id="modal-error" role="alert" aria-atomic="true"></div>' +
+    '<div class="modalbody">' + (explanation ? infoPanel('modal-help', explanation) : '') + body + '</div>' +
     (actions ? '<div class="modalfoot">' + actions + '</div>' : '');
   $('#close').onclick = close;
+  d.classList.toggle('confirm-step', !!d.querySelector('#confirm.danger, #resetCommit, #restore-confirm'));
+  const cancel = d.classList.contains('confirm-step') && d.querySelector('#cancel, #resetBack, #restore-cancel');
+  if (cancel) cancel.setAttribute('autofocus','');
   watchModal(d);
   if (!d.open) d.showModal();
+  else if (cancel) cancel.focus({preventScroll:true});
 }
 function merror(err) {
-  const el = $('#modal-error');
-  if (el) el.textContent = typeof err === 'string' ? err : fmtErr(err);
-  else status(typeof err === 'string' ? err : fmtErr(err), true);
+  const el = $('#modal[open] #modal-error');
+  if (el) feedback(el, 'error', fmtErr(err));
+  else status(fmtErr(err), true);
 }
 function close() {
   askBeforeLeaving(() => {
@@ -791,6 +839,8 @@ async function mutate(m, afterSave) {
   if (pending) return;
   pending = true;
   const editing = $('#modal[open] #modal-content');
+  if ($('#save-notice')) $('#save-notice').textContent = '';
+  if (editing) $('#modal-error').textContent = '';
   if (editing) editing.inert = true;
   const mutationSession = privacySession, mutationUser = user?.userId;
   const statisticsDialog = statsPage ? $('#modal') : null;
@@ -814,6 +864,7 @@ async function mutate(m, afterSave) {
       if (!privacyAccepted || user?.userId !== mutationUser || privacySession !== mutationSession || demo) return;
       setCensus(result);
     }
+    if (editing) editing.inert = false;
     pruneEvolutionDrafts();
     const sameDialog = statisticsDialog && statisticsDialog === $('#modal') && statisticsDialog.open && statisticsBody?.isConnected;
     if (!statisticsDialog || sameDialog) dismissModal();
@@ -824,24 +875,21 @@ async function mutate(m, afterSave) {
       if (list) list.refreshAfterSave();
       else loadStatsArchive();
     }
-    status(
-      demo
-        ? 'Cambio guardado en la prueba'
-        : 'Cambio guardado · Todos los profesionales verán la actualización'
-    );
     if (afterSave && (!statisticsDialog || sameDialog)) afterSave();
     // Tasks and transfer actions reopen the dialog. Only leave when the workflow ends.
     if (sameDialog && !statisticsDialog.open) pageNavigation.closeStatisticsCase();
+    notifySuccess(savedMessage(m));
     return true;
   } catch (err) {
-    merror(err);
-    status('Cambio no confirmado. Revisa antes de repetir. ' + fmtErr(err), true);
+    if (editing) editing.inert = false;
+    if (user?.userId !== mutationUser || privacySession !== mutationSession) return false;
+    const conflict = !demo && err?.response?.status === 409;
+    const uncertain = !demo && (!err?.response || err.response.status >= 500);
+    merror(conflict
+      ? 'El registro ha cambiado. Revisa lo que has escrito antes de cerrar la ficha. Pulsa Actualizar y comprueba el caso antes de repetir la operación.'
+      : uncertain ? 'No se pudo confirmar el cambio. ' + fmtErr(err) + ' Comprueba el registro antes de repetir la operación.'
+      : fmtErr(err));
     if (!statsPage && !$('#modal')?.open) renderMap();
-    if (!demo && err?.response?.status === 409) {
-      merror(
-        'Otro profesional modificó el registro. Cierra esta ficha, pulsa Actualizar y revisa el caso antes de repetir.'
-      );
-    }
     return false;
   } finally {
     if (editing) editing.inert = false;
@@ -995,13 +1043,16 @@ function bindTasks(b,c) {
     if(input.isConnected) {input.disabled=false;if(!ok) input.checked=original.done;}
   };});
   $('#modal').querySelectorAll('[data-remove-task]').forEach(button=>{button.onclick=()=>{
-    if(confirm('¿Quitar este pendiente de la lista?')) mutate({action:'task',taskAction:'remove',taskId:button.dataset.removeTask,bed:b,caseId:c.id},reopen());
+    confirmAction({title:'Quitar pendiente', message:'El pendiente se eliminará de la lista del paciente.', accept:'Quitar pendiente'},
+      () => mutate({action:'task',taskAction:'remove',taskId:button.dataset.removeTask,bed:b,caseId:c.id},reopen()));
   };});
 }
 const copyResetTimers = new WeakMap();
 async function copyEvolution(button, text) {
   try {
     await navigator.clipboard.writeText(text);
+    if (!button.isConnected) return;
+    if ($('#modal-error').dataset.source === 'clipboard') $('#modal-error').textContent = '';
     clearTimeout(copyResetTimers.get(button));
     button.classList.add('copied');
     button.setAttribute('aria-label', 'Texto de evolución copiado');
@@ -1016,7 +1067,9 @@ async function copyEvolution(button, text) {
       copyResetTimers.delete(button);
     }, 5000));
   } catch {
+    if (!button.isConnected) return;
     merror('No se pudo copiar. Selecciona el texto de la evolución y utiliza Copiar.');
+    $('#modal-error').dataset.source = 'clipboard';
   }
 }
 function editCase(b, c) {
@@ -1166,8 +1219,7 @@ function transferForm(b) {
   syncOther();
   const save = stage => {
     if (!$('#transfer-form').reportValidity()) return;
-    if (stage === 'declined' && !confirm('¿Registrar que el servicio o centro de destino ha denegado el traslado?')) return;
-    mutate({
+    const record = () => mutate({
       action: 'transfer',
       bed: b,
       caseId: c.id,
@@ -1175,6 +1227,9 @@ function transferForm(b) {
       destinationCode: sel.value,
       destinationOther: other.value,
     }, () => transferForm(b));
+    if (stage === 'declined') confirmAction({title:'Registrar denegación',
+      message:'Se registrará que el servicio o centro de destino ha denegado el traslado.', accept:'Registrar denegación'}, record);
+    else record();
   };
   $('#modal').querySelectorAll('[data-stage]').forEach(button => {
     button.onclick = () => save(button.dataset.stage);
@@ -1201,7 +1256,7 @@ function evolve(b, c) {
     if(draft.baseUpdatedAt===(c.updatedAt || null)) for(const key of ['vigilance','dischargeForecast','unitExit']) if(form.elements[key]) form.elements[key].checked=draft[key]===true;
   }
   if (draft) {
-    const feedback=document.createElement('p');feedback.id='draft-status';feedback.className='hint';feedback.setAttribute('role','status');form.prepend(feedback);
+    const feedback=document.createElement('p');feedback.id='draft-status';feedback.dataset.feedback='info';feedback.setAttribute('role','status');form.prepend(feedback);
     feedback.textContent='Borrador recuperado. Revisa el texto y las marcas antes de guardar.';
   }
   const fields=()=>({date:form.elements.date.value,text:form.elements.text.value,vigilance:form.elements.vigilance.checked,...planningValues(form,c),baseUpdatedAt:c.updatedAt || null});
@@ -1213,10 +1268,13 @@ function evolve(b, c) {
   };
   evolutionDraftContext={capture, changed: () => JSON.stringify(fields()) !== JSON.stringify(initial)};
   form.addEventListener('input',capture);form.addEventListener('change',capture);
-  $('#draft-discard').onclick=()=>{
-    if(!confirm('¿Descartar el borrador de evolución y sus cambios no guardados?')) return;
+  $('#draft-discard').onclick = () => confirmAction({
+    title:'Descartar borrador', message:'Se perderán el texto de la evolución y las marcas que no hayas guardado.',
+    accept:'Descartar borrador'
+  }, () => {
     evolutionDraftContext=null;evolutionDrafts.remove(scope,c.id);evolve(b,s.cases[b]);
-  };
+    notifySuccess('Borrador descartado.');
+  });
   $('#esave').onclick = () => {
     const f = $('#eform');
     if (f.reportValidity())
@@ -1331,7 +1389,10 @@ function choose() {
       selected = next;
       if (demo) keepDemo();
       mode = next.length ? 'mine' : 'all';
-      if (save.isConnected) dismissModal();
+      if (save.isConnected) {
+        dismissModal();
+        notifySuccess('Selección guardada.');
+      }
       if (!statsPage) renderMap();
     } catch (err) {
       save.disabled = false;
@@ -1353,9 +1414,10 @@ async function clearSelectedPatients() {
     mode = 'all';
     if (demo) keepDemo();
     renderMap();
-    $('#status').textContent = 'Selección borrada.';
+    status(demo ? 'Demostración local' : lastSync ? 'Sincronizado · ' + clockTime(lastSync) : '');
+    notifySuccess('Selección borrada.');
   } catch (err) {
-    if (button.isConnected) $('#status').textContent = 'No se pudo borrar la selección. ' + fmtErr(err);
+    if (button.isConnected) status('No se pudo borrar la selección. ' + fmtErr(err), true);
   } finally {
     if (button.isConnected) button.disabled = selected.length === 0;
     if (chooser.isConnected) chooser.disabled = false;
@@ -1417,7 +1479,8 @@ async function continueReset() {
     }
     cursor = null;
     draw();
-    status(s.resetJob ? 'Limpieza pendiente. Pulsa Continuar limpieza.' : 'Registro limpiado correctamente.');
+    if (s.resetJob) status('Limpieza pendiente. Pulsa Continuar limpieza.', true);
+    else notifySuccess('Registro limpiado.');
   } catch (err) {
     status('Limpieza pendiente. Actualiza el estado antes de continuar. ' + fmtErr(err), true);
     if ($('#resumeReset')) $('#resumeReset').disabled = false;
@@ -1488,8 +1551,7 @@ function bindReportActions(selection, options = {}) {
     const current = () => reportStatus.isConnected && active() && available() && context() === requestContext &&
       user?.userId === requester && requester === bindingUser && (demo || privacyAccepted) &&
       privacySession === session && session === bindingSession;
-    reportStatus.classList.remove('error');
-    reportStatus.textContent = delivery === 'prepare' ? (prefix === 'stats' ? 'Preparando documento…' : '') : 'Preparando salida…';
+    feedback(reportStatus, 'info', delivery === 'prepare' ? (prefix === 'stats' ? 'Preparando documento…' : '') : 'Preparando salida…');
     printLabel.textContent = readyAtClick || summaryReport ? 'Imprimir' : 'Preparando…';
     if (delivery !== 'prepare') reveal();
     let deadline, job;
@@ -1525,27 +1587,27 @@ function bindReportActions(selection, options = {}) {
         reportStatus.textContent = '';
       } else if (delivery === 'download' || delivery === 'direct') {
         const saved = await downloadPdfFile(cachedFile.blob, cachedFile.filename, {direct: delivery === 'direct'});
-        if (saved === 'cancelled') { reportStatus.textContent = 'Guardado cancelado.'; return; }
-        reportStatus.textContent = 'Descarga iniciada: ' + cachedFile.filename + '. La aplicación permanece abierta.';
+        if (!current()) return;
+        if (saved === 'cancelled') feedback(reportStatus, 'info', 'Guardado cancelado.', 4000);
+        else feedback(reportStatus, 'success', saved === 'saved' ? 'PDF guardado.' : 'Descarga del PDF iniciada.', 4000);
       } else if (desktopDocuments()) {
         reportStatus.textContent = 'Abriendo el cuadro de impresión…';
         await printPdfFile(cachedFile.blob);
-        if (current()) reportStatus.textContent = 'Se ha solicitado el cuadro de impresión. La aplicación conserva la sesión.';
+        if (current()) feedback(reportStatus, 'success', 'Se ha solicitado la impresión.', 4000);
       } else {
         // No await or network operation precedes this call on a ready-button tap.
         const result = await sharePdfForPrinting(cachedFile.blob, cachedFile.filename);
-        if (current()) reportStatus.textContent = result === 'cancelled'
-          ? 'Selección cancelada. Puedes volver a pulsar Imprimir.'
-          : result === 'unsupported'
-            ? 'Este dispositivo no ofrece el selector para imprimir. Utiliza Descargar PDF y la opción Imprimir de Android.'
-            : 'Documento entregado al sistema. La impresión se completa desde la opción Imprimir de Android.';
+        if (!current()) return;
+        if (result === 'cancelled') feedback(reportStatus, 'info', 'Impresión cancelada.', 4000);
+        else if (result === 'unsupported') feedback(reportStatus, 'error',
+          'No se pudo abrir la impresión. Descarga el PDF y utiliza la opción Imprimir de Android.');
+        else feedback(reportStatus, 'info', 'Documento enviado al sistema. Elige Imprimir en Android.');
       }
       if (current() && cachedPdf.warnings?.length) reportStatus.append(' Revisa el formato antes de utilizarlo.');
       if (delivery !== 'prepare') reveal();
     } catch (failure) {
       if (!current() || job?.signal.aborted) return;
       if (!ready(requestContext)) { cachedPdf = null; cachedFile = null; cachedContext = null; }
-      reportStatus.classList.add('error');
       const wait = Number(failure?.response?.data?.retryAfterSeconds);
       if (delivery === 'download' && failure?.code === 'PICKER_UNAVAILABLE') {
         const direct = document.createElement('button');
@@ -1553,7 +1615,7 @@ function bindReportActions(selection, options = {}) {
         direct.className = 'document-direct';
         direct.innerHTML = downloadIcon + 'Descarga directa';
         direct.onclick = () => { if (current()) void generate('direct'); };
-        reportStatus.textContent = fmtErr(failure) + ' ';
+        feedback(reportStatus, 'error', fmtErr(failure) + ' ');
         reportStatus.append(direct);
         reveal();
         return;
@@ -1563,7 +1625,7 @@ function bindReportActions(selection, options = {}) {
         retryAt = Date.now() + delay;
         setTimeout(() => { if (current() && !busy) buttons.forEach(button => { button.disabled = false; }); }, delay);
       }
-      reportStatus.textContent = fmtErr(failure) + (wait > 0 ? ' Reintenta dentro de ' + Math.ceil(wait) + ' segundos.' : summaryReport ? '' : ' Puedes volver a intentarlo.');
+      feedback(reportStatus, 'error', fmtErr(failure) + (wait > 0 ? ' Vuelve a intentarlo en ' + Math.ceil(wait) + ' segundos.' : ''));
       if (summaryReport && !ready(requestContext) && !(wait > 0)) {
         const retry = document.createElement('button');
         retry.type = 'button';
@@ -1635,12 +1697,17 @@ function showSummary(cs, layout='full', collection=null) {
     scope: collection?.scope,
     caseIds: cs.filter(Boolean).map(c => c.id),
   });
-  $('#copy').onclick = async () => {
+  const copy = $('#copy');
+  copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      $('#copy').textContent = 'Copiado';
+      if (!copy.isConnected) return;
+      copy.textContent = 'Copiado';
+      $('#modal-error').textContent = '';
+      clearTimeout(copyResetTimers.get(copy));
+      copyResetTimers.set(copy, setTimeout(() => { copy.textContent = 'Copiar texto'; }, 5000));
     } catch {
-      merror('Selecciona el texto y utiliza Copiar.');
+      if (copy.isConnected) merror('No se pudo copiar. Selecciona el texto y utiliza Copiar.');
     }
   };
 }
@@ -1978,7 +2045,7 @@ function indicatorCriteriaHtml() {
     statsIndicatorSettings.stayThresholds.map((n,i)=>'<label>Umbral de estancia '+(i+1)+' (días)<input type="number" name="stay'+i+'" min="1" max="3650" step="1" required value="'+n+'"></label>').join('') +
     '<label>Demora destacada (días)<input type="number" name="delay" min="0" max="3650" step="1" required value="'+statsIndicatorSettings.delayThreshold+'"></label>' +
     '<button type="submit">Aplicar criterios</button><button type="button" id="indicator-defaults">Restablecer 7, 14, 30 y 2 días</button>' +
-    '<p id="indicator-error" class="error" role="status"></p></form></details>';
+    '<p id="indicator-error" data-feedback="error" role="alert"></p></form></details>';
 }
 function bindIndicatorSettings() {
   const form=$('#indicator-settings');
@@ -1986,13 +2053,16 @@ function bindIndicatorSettings() {
   const apply = value => {
     statsIndicatorSettings=indicatorSettings(value);
     form.reset();
-    try { localStorage.setItem(indicatorSettingsKey,JSON.stringify(statsIndicatorSettings)); } catch {}
+    let stored = true;
+    try { localStorage.setItem(indicatorSettingsKey,JSON.stringify(statsIndicatorSettings)); } catch { stored = false; }
     drawStatistics();
+    if (stored) notifySuccess('Criterios aplicados.');
+    else feedback($('#indicator-error'), 'error', 'Criterios aplicados solo en esta sesión. El navegador no ha podido guardarlos.');
   };
   form.onsubmit=event=>{
     event.preventDefault();
     try { apply({stayThresholds:[0,1,2].map(i=>Number(form.elements['stay'+i].value)),delayThreshold:Number(form.elements.delay.value)}); }
-    catch (error) { $('#indicator-error').textContent=error.message; }
+    catch (error) { feedback($('#indicator-error'), 'error', fmtErr(error)); }
   };
   $('#indicator-defaults').onclick=()=>apply(defaultIndicatorSettings());
 }
@@ -2091,7 +2161,7 @@ function comparisonHtml(period, comparison, groups) {
           </button>
         </div>
       </div>
-      <p role="alert" id="compare-error" class="error"></p>
+      <p role="alert" id="compare-error" data-feedback="error"></p>
       ${comparison.notice ? '<p class="comparison-note">' + e(comparison.notice) + '</p>' : ''}
       <table aria-label="Comparación de periodos">
         <thead><tr><th scope="col">Indicador</th><th scope="col">Selección</th><th scope="col">Anterior</th><th scope="col">Cambio</th></tr></thead>
@@ -2249,7 +2319,7 @@ async function loadStatsArchive(append = false) {
     drawStatistics(true);
   } catch (err) {
     if (token !== statsLoadId || !statsPage) return;
-    stateEl.innerHTML = '<span class="error">' + e(fmtErr(err)) + '</span><button id="stats-retry">Actualizar estadísticas</button>';
+    stateEl.innerHTML = '<span role="alert" data-feedback="error">' + e(fmtErr(err)) + '</span><button id="stats-retry">Actualizar estadísticas</button>';
     $('#stats-retry').onclick = () => $('#stats-refresh').click();
   }
 }
@@ -2310,7 +2380,7 @@ function statisticsPageHtml() {
       <button id="stats-refresh">${refreshIcon}Actualizar</button>
     </div>
   </div>
-  <p id="stats-period-error" class="report-status error" role="alert"></p>
+  <p id="stats-period-error" class="report-status" data-feedback="error" role="alert"></p>
   <div id="stats-load" class="stats-load" role="status"></div>
   <p id="stats-status" class="report-status" role="status" aria-live="polite"></p>
   <div id="stats-content">
@@ -2466,7 +2536,7 @@ async function showTeam() {
     const { members } = (await registryApi.get('/api/team')).data;
     modal(
       'Equipo del servicio',
-      '<p>Autoriza solo a profesionales del equipo. Esta acción no envía mensajes.</p><label>Correo profesional<input id="email" type="email" placeholder="Correo del compañero"></label><button class="primary" id="invite">Autorizar correo</button><p id="invite-feedback"></p><h3>Miembros autorizados</h3>' +
+      '<p>Autoriza solo a profesionales del equipo. Esta acción no envía mensajes.</p><label>Correo profesional<input id="email" type="email" placeholder="Correo del compañero"></label><button class="primary" id="invite">Autorizar correo</button><p id="invite-feedback" role="status"></p><h3>Miembros autorizados</h3>' +
         members
           .map(
             m =>
@@ -2489,29 +2559,36 @@ async function showTeam() {
       const el = $('#email');
       if (!el.reportValidity() || !el.value) return;
       const email = el.value;
+      $('#invite-feedback').textContent = '';
       try {
         const r = (await registryApi.post('/api/team/invite', { email }))
           .data;
         if (!el.isConnected || el.value !== email) return;
         el.value = '';
-        $('#invite-feedback').textContent = 'Correo autorizado. Comparte con el destinatario el enlace: ' + r.joinUrl;
+        $('#modal-error').textContent = '';
+        feedback($('#invite-feedback'), 'success', 'Correo autorizado. Comparte este enlace con el destinatario. ' + r.joinUrl);
       } catch (err) {
-        merror(err);
+        if (el.isConnected) merror(err);
       }
     };
     $('#modal')
       .querySelectorAll('[data-revoke]')
       .forEach(
         b =>
-          (b.onclick = async () => {
-            if (!confirm('¿Retirar el acceso de este profesional?')) return;
+          (b.onclick = () => confirmAction({title:'Retirar acceso',
+            message:'Este profesional dejará de tener acceso al registro compartido.', accept:'Retirar acceso'}, async () => {
+            b.disabled = true;
             try {
               await registryApi.post('/api/team/remove', { userId: b.dataset.revoke });
-              if (b.isConnected) b.closest('.archiverow').remove();
+              if (!b.isConnected) return;
+              b.closest('.archiverow').remove();
+              $('#modal-error').textContent = '';
+              notifySuccess('Acceso retirado.');
             } catch (err) {
-              merror(err);
+              b.disabled = false;
+              if (b.isConnected) merror(err);
             }
-          })
+          }))
       );
   } catch (err) {
     modal('Equipo', alertPanel(fmtErr(err)));

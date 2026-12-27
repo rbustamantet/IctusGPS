@@ -1849,3 +1849,54 @@ button.stat-kpi::after {
   #unsaved .modalfoot { flex-direction: column; }
   #unsaved .modalfoot button { min-height: 44px; }
 }
+
+/* Shared visual language for feedback in forms, documents and the map. */
+[data-feedback="success"] {
+  --notice-bg: #edf9f3; --notice-line: #b7e0cc; --notice-ink: #12583f; --notice-icon: #197450;
+}
+[data-feedback="error"] {
+  --notice-bg: #fff3f3; --notice-line: #efc8cb; --notice-ink: #902f3a; --notice-icon: #ad3745;
+}
+[data-feedback="info"] {
+  --notice-bg: #eef5ff; --notice-line: #c9ddf6; --notice-ink: #163f78; --notice-icon: #255a99;
+}
+#app [data-feedback]:not([data-feedback="plain"]):not(:empty) {
+  display: block; position: relative; min-width: 0; max-width: 100%;
+  padding: 10px 12px 10px 40px; border: 1px solid var(--notice-line);
+  border-radius: 10px; color: var(--notice-ink); background: var(--notice-bg);
+  font-size: .875rem; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere;
+}
+#app [data-feedback]:not([data-feedback="plain"]):not(:empty)::before,
+#unsaved-title::before, .confirm-step .modalhead h2::before {
+  content: '!'; display: inline-grid; place-items: center; flex: none;
+  border-radius: 50%; width: 18px; height: 18px; color: white;
+  font: 700 14px/1 'Segoe UI', sans-serif; background: var(--notice-icon, #a65a0e);
+}
+#app [data-feedback]:not([data-feedback="plain"]):not(:empty)::before {
+  position: absolute; top: 11px; left: 12px;
+}
+#app [data-feedback="success"]:not([data-feedback="plain"]):not(:empty)::before { content: '✓'; }
+#app [data-feedback="info"]:not([data-feedback="plain"]):not(:empty)::before { content: 'i'; }
+#app #save-notice[data-feedback="success"]:not(:empty) {
+  position: fixed; z-index: 100; bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
+  pointer-events: none; box-shadow: 0 4px 18px #122f4b24;
+}
+#modal-error:not(:empty) {
+  flex: none; margin: 10px 14px 0; max-height: 24dvh; overflow-y: auto;
+}
+#modal-error:empty, #save-notice:empty, #access-message:empty, #recovery-status:empty,
+#privacy-error:empty, #indicator-error:empty, #invite-feedback:empty, #report-status:empty { display: none; }
+#unsaved-title, .confirm-step .modalhead h2 { display: flex; align-items: center; gap: 10px; }
+#unsaved .modalfoot button { white-space: normal; }
+#unsaved .modalhead, .confirm-step .modalhead { background: #fff8ec; border-color: #efdfc3; }
+#unsaved .modalhead h2, .confirm-step .modalhead h2 { color: #72400a; }
+#unsaved .modalbody { line-height: 1.5; }
+#unsaved .modalfoot button, .confirm-step .modalfoot button { min-height: 44px; }
+#app .report-status[data-feedback] button { margin: 4px 0 0 6px; max-width: 100%; }
+@media (max-width: 600px) {
+  #modal-error:not(:empty) { margin: 8px 10px 0; }
+  .stats-load:has([data-feedback="error"]) { align-items: stretch; flex-direction: column; }
+  .sync:has([data-feedback="error"]), .stats-sync:has([data-feedback="error"]) { flex-wrap: wrap; }
+  .sync:has([data-feedback="error"]) #refresh, .stats-sync:has([data-feedback="error"]) #stats-refresh { margin-left:auto; }
+}
