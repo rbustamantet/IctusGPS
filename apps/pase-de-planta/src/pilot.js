@@ -255,6 +255,7 @@ function privacyScreen(message = '') {
     if (!check.checked || button.disabled) return;
     button.disabled = true;
     check.disabled = true;
+    button.textContent = 'Comprobando acceso…';
     const acceptingUser = user.userId, acceptingSession = privacySession;
     $('#privacy-error').textContent = '';
     try {
@@ -265,6 +266,7 @@ function privacyScreen(message = '') {
       if (result.accepted !== true || result.version !== PRIVACY_NOTICE_VERSION)
         throw new Error('No se pudo confirmar la aceptación. Vuelve a intentarlo.');
       privacyAccepted = true;
+      button.textContent = 'Cargando mapa…';
       await loadRegistry();
     } catch (err) {
       if (user?.userId !== acceptingUser || privacySession !== acceptingSession || demo) return;
@@ -274,6 +276,7 @@ function privacyScreen(message = '') {
         preparePrivacySession();
       }
       $('#privacy-error').textContent = fmtErr(err);
+      button.textContent = 'Aceptar y acceder';
       check.disabled = false;
       button.disabled = !check.checked;
     }
@@ -392,44 +395,80 @@ function shell(html) {
 function alertPanel(text) {
   return '<div role="alert" data-feedback="error">' + e(text) + '</div>';
 }
-function loginScreen(msg = '', creating = false, kind = 'error') {
+function loginScreen(msg = '', creating = false, kind = 'error', email = '') {
   const title = creating ? 'Crear mi cuenta' : 'Acceso del equipo';
-  shell('<main class="welcome"><div class="intro"><div class="intro-heading"><img src="./resources/cama-512.png" alt=""><h1>Pase de Planta</h1></div><p class="intro-tagline">El mapa compartido para el pase de visita de Neurología.</p><div class="features"><span>Mapa de camas</span><span>Evolución y archivo</span><span>Informes A4</span></div></div><section class="login">' +
-    (configured ? infoHeading('access-help', title, 'Utiliza un correo autorizado por el responsable del equipo. No es necesario que sea de Gmail.', 'h2') : '<h2>' + title + '</h2>') +
+  shell('<main class="welcome access-page"><div class="intro"><div class="intro-heading"><img src="./resources/cama-512.png" alt=""><h1>Pase de Planta</h1></div><p class="intro-tagline">El mapa compartido para el pase de visita de Neurología.</p><div class="features"><span>Mapa de camas</span><span>Evolución y archivo</span><span>Informes A4</span></div></div><section class="login">' +
+    (configured ? infoHeading('access-help', title, 'Utiliza el correo autorizado por el responsable del equipo. No es necesario que sea de Gmail. Si ya tienes cuenta, entra con tu contraseña.', 'h2') : '<h2>' + title + '</h2>') +
+    '<p id="access-message" role="status"></p>' +
     (!configured ? '<p role="status" data-feedback="info">La conexión del registro compartido está pendiente. Ya puedes probar todas las funciones con los casos ficticios de la demostración local.</p>' :
+      '<div class="access-switch">' + (creating ? '¿Ya tienes cuenta?' : '¿Es tu primera vez?') +
+      '<button type="button" id="toggle-account">' + (creating ? 'Entrar' : 'Crear mi cuenta') + '</button></div>' +
+      (creating ? '<p class="account-hint">Usa el correo que ha autorizado el responsable del equipo. Después, abre el enlace de confirmación que recibirás por correo.</p>' : '') +
       '<form id="access-form">' +
       (creating ? '<label>Nombre profesional<input id="access-name" autocomplete="name" maxlength="120" required></label>' : '') +
-      '<label>Correo electrónico<input id="access-email" type="email" autocomplete="username" maxlength="254" required></label><label>Contraseña<input id="access-password" type="password" autocomplete="' +
-      (creating ? 'new-password' : 'current-password') + '" minlength="12" maxlength="128" required></label><button id="signin" class="primary wide" type="submit">' +
-      (creating ? 'Crear cuenta' : 'Entrar') + '</button></form><button id="toggle-account" class="wide">' +
-      (creating ? 'Ya tengo cuenta' : 'Crear mi cuenta') + '</button>' +
-      (!creating ? '<button id="recover" class="wide">He olvidado la contraseña</button>' : '<p class="tiny">Crear una cuenta no concede acceso: el correo debe estar autorizado y confirmado. Utiliza al menos 12 caracteres.</p>') +
+      '<label>Correo electrónico<input id="access-email" type="email" autocomplete="username" autocapitalize="none" required></label><label>Contraseña<input id="access-password" type="password" ' +
+      (creating ? 'autocomplete="new-password" aria-describedby="password-rule"' : 'autocomplete="current-password"') + ' minlength="12" maxlength="128" required>' +
+      (creating ? '<span id="password-rule" class="tiny">Utiliza al menos 12 caracteres.</span>' : '') +
+      '</label><button id="signin" class="primary wide" type="submit">' + (creating ? 'Crear mi cuenta' : 'Entrar') + '</button></form>' +
+      (!creating ? '<button id="recover" class="wide">He olvidado la contraseña</button>' : '') +
       (config.googleEnabled ? '<button id="google" class="wide">Continuar con Google</button>' : '')) +
-    '<p id="access-message" role="status"></p><button id="demo" class="wide">Probar con casos ficticios</button></section></main>');
-  if (msg) feedback($('#access-message'), kind, msg);
+    '<button id="demo" class="wide">' + navigationIcon('demo') + 'Probar con casos ficticios</button></section></main>');
+  const notice = $('#access-message'), address = $('#access-email');
+  if (msg) feedback(notice, kind, msg);
   $('#demo').onclick = startDemo;
-  $('#toggle-account')?.addEventListener('click', () => loginScreen('', !creating));
-  $('#access-form')?.addEventListener('submit', async event => {
+  if (!configured) return;
+  address.value = email;
+  $('#toggle-account').onclick = () => {
+    loginScreen('', !creating, 'error', address.value);
+    $('#toggle-account').focus();
+  };
+  const submit = $('#signin'), buttons = $('.login').querySelectorAll('button:not(.stats-info)');
+  const busy = (button, text) => {
+    const original = button.textContent;
+    buttons.forEach(b => b.disabled = true);
+    notice.textContent = '';
+    button.textContent = text;
+    return () => {
+      button.textContent = original;
+      buttons.forEach(b => b.disabled = false);
+    };
+  };
+  $('#access-form').onsubmit = async event => {
     event.preventDefault();
-    if (!$('#access-form').reportValidity()) return;
-    const button = $('#signin'); button.disabled = true;
+    if (submit.disabled || !event.currentTarget.reportValidity()) return;
+    const name = $('#access-name')?.value.trim();
+    if (creating && !name) {
+      feedback(notice, 'error', 'Escribe tu nombre profesional.');
+      $('#access-name').focus();
+      return;
+    }
+    const account = address.value.trim(), password = $('#access-password').value;
+    const ready = busy(submit, creating ? 'Creando cuenta…' : 'Entrando…');
     try {
       clearPrivacySession();
       if (creating) {
-        const active = await auth.signUp($('#access-email').value.trim(), $('#access-password').value, $('#access-name').value.trim());
-        if (!active) { loginScreen('Revisa tu correo para confirmar la cuenta. Después podrás entrar con tu contraseña.', false, 'info'); return; }
-      } else await auth.signIn($('#access-email').value.trim(), $('#access-password').value);
+        const active = await auth.signUp(account, password, name);
+        if (!active) {
+          loginScreen('Revisa tu correo y abre el enlace de confirmación. Si no lo encuentras, mira en correo no deseado. Después entra con tu contraseña.', false, 'info', account);
+          return;
+        }
+      } else await auth.signIn(account, password);
       await boot();
-    } catch (error) { feedback($('#access-message'), 'error', fmtErr(error)); }
-    finally { if (button.isConnected) button.disabled = false; }
+    } catch (error) { feedback(notice, 'error', fmtErr(error)); }
+    finally { ready(); }
+  };
+  $('#recover')?.addEventListener('click', async event => {
+    if (!address.value.trim() || !address.checkValidity()) {
+      feedback(notice, 'info', 'Escribe el correo de tu cuenta y vuelve a pulsar «He olvidado la contraseña».');
+      address.focus();
+      return;
+    }
+    const ready = busy(event.currentTarget, 'Solicitando enlace…');
+    try { await auth.reset(address.value.trim()); feedback(notice, 'info', 'Si existe una cuenta con ese correo, recibirás instrucciones para recuperar la contraseña.'); }
+    catch (error) { feedback(notice, 'error', fmtErr(error)); }
+    finally { ready(); }
   });
-  $('#recover')?.addEventListener('click', async () => {
-    const email = $('#access-email');
-    if (!email.value || !email.reportValidity()) { email.focus(); return; }
-    try { await auth.reset(email.value.trim()); feedback($('#access-message'), 'info', 'Si existe una cuenta con ese correo, recibirás instrucciones para recuperar la contraseña.'); }
-    catch (error) { feedback($('#access-message'), 'error', fmtErr(error)); }
-  });
-  $('#google')?.addEventListener('click', async () => { try { await auth.google(); } catch (error) { feedback($('#access-message'), 'error', fmtErr(error)); } });
+  $('#google')?.addEventListener('click', async () => { try { await auth.google(); } catch (error) { feedback(notice, 'error', fmtErr(error)); } });
 }
 function recoveryScreen() {
   shell('<main class="welcome"><section class="login"><h1>Nueva contraseña</h1><form id="recovery-form"><label>Contraseña de al menos 12 caracteres<input type="password" id="new-password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="primary" type="submit">Guardar contraseña</button></form><p id="recovery-status" role="status"></p></section></main>');
@@ -464,7 +503,7 @@ async function finishLogout() {
   archive = [];
   statsArchive = [];
   compareOpen = false; compareFrom = '';
-  selected = []; mode = 'all'; bedSearch=''; lastSync = null;
+  selected = []; mode = 'all'; cargo = 'all'; area = []; hide = false; bedSearch=''; lastSync = null;
   loginScreen();
   if (!wasDemo) {
     if (validPrivacySession(endingPrivacySession)) {
@@ -478,7 +517,7 @@ async function finishLogout() {
 function startDemo() {
   clearInterval(timer);
   demo = true;
-  mode = 'all'; cargo = 'all'; area = []; hide = false;
+  mode = 'all'; cargo = 'all'; area = []; hide = false; bedSearch = '';
   try {
     const d =
       JSON.parse(sessionStorage.getItem(demoKey) || 'null') || demoData();
@@ -525,8 +564,9 @@ async function boot() {
     if (!['staff', 'admin', 'owner'].includes(role)) {
       clearPrivacySession();
       shell(
-        '<main class="welcome"><section class="login"><h2>Cuenta sin autorización</h2><p>Solicita que la persona responsable autorice tu correo electrónico. No tienes acceso a los datos del registro.</p><button id="demo">Ver demostración ficticia</button></section></main>'
+        '<main class="welcome"><section class="login"><h2>Cuenta sin autorización</h2><p>Comprueba que has usado el correo autorizado por el responsable del equipo. Si es correcto, pídele que revise el acceso. No tienes acceso a los datos del registro.</p><button class="primary wide" id="change-account">Entrar con otra cuenta</button><button class="wide" id="demo">Ver demostración ficticia</button></section></main>'
       );
+      $('#change-account').onclick = logout;
       $('#demo').onclick = startDemo;
       return;
     }
@@ -600,6 +640,34 @@ document.addEventListener('keydown', event => {
     menu.querySelector('summary').focus();
   }
 });
+// The guide is optional and its preference contains no account or clinical information.
+const hiddenGuides = new Set();
+const guideKey = () => demo ? 'pase_first_demo_v1' : 'pase_first_map_v1';
+function showFirstSteps() {
+  if (selected.length || hiddenGuides.has(guideKey())) return false;
+  try { return localStorage.getItem(guideKey()) !== 'closed'; }
+  catch { return true; }
+}
+function firstSteps() {
+  return '<ol class="first-steps">' +
+    '<li>' + navigationIcon('choose') + '<div>En <b>Seleccionar</b>, marca los pacientes y guarda tu lista personal.</div></li>' +
+    '<li>' + bedIcon + '<div>Toca una cama y pulsa <b>＋&nbsp;Evolución</b> para escribir una nota.</div></li>' +
+    '<li>' + reportIcon + '<div>En <b>Resumen</b>, elige los pacientes y el formato del pase.</div></li></ol>';
+}
+function firstPassPanel() {
+  if (!showFirstSteps()) return '';
+  return '<aside class="first-pass" aria-labelledby="first-title"><div class="first-heading">' +
+    '<h2 id="first-title">Tu primer pase</h2><button type="button" id="hide-first" aria-label="Cerrar guía del primer pase">×</button></div>' +
+    firstSteps() + '<p>Para registrar un ingreso, pulsa <b>Añadir paciente</b> en una cama vacía. Usa <b>Añadir cama</b> solo si la cama no existe en el mapa.</p></aside>';
+}
+function hideFirstPass() {
+  const panel = $('.first-pass');
+  if (!panel) return;
+  const key = guideKey();
+  hiddenGuides.add(key);
+  try { localStorage.setItem(key, 'closed'); } catch { /* The in-memory preference still applies. */ }
+  panel.remove();
+}
 function draw() {
   if (!demo && !privacyAccepted) { privacyScreen(); return; }
   pageNavigation.rendered('map');
@@ -618,6 +686,7 @@ function draw() {
     '<main class="dashboard map-page"><h1 class="sr-only">Mapa de camas</h1>' +
       mapOverview() +
       (demo ? '<div class="pilot">Demostración local · Los cambios no llegan al servidor.</div>' : '') +
+      firstPassPanel() +
       '<div class="nav">' +
       '<div class="nav-row nav-selection" role="group" aria-label="Selección de pacientes">' +
       navigationButton('data-mode="all"', 'all', 'Todos') + navigationButton('data-mode="mine"', 'mine', 'Mis pacientes') +
@@ -632,6 +701,10 @@ function draw() {
   bindMapControls($('.controls'), applyMapFilters);
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.onclick = () => applyMapFilters({mode:button.dataset.mode});
+  });
+  $('#hide-first')?.addEventListener('click', () => {
+    hideFirstPass();
+    $('#selectBeds').focus({preventScroll:true});
   });
   $('#selectBeds').onclick = choose;
   $('#clearSelection').onclick = clearSelectedPatients;
@@ -675,6 +748,12 @@ function renderMap() {
   $('#map-day').textContent = displayDate(lastMapDay);
   // Service totals are independent of map filters. Location and clinical responsibility can overlap.
   const cases = Object.values(s.cases);
+  const guide = $('.first-pass');
+  if (guide && selected.length) hideFirstPass();
+  else if (guide) {
+    guide.querySelector('ol').hidden = !cases.length;
+    guide.querySelector('p').hidden = !!cases.length;
+  }
   $('#count-unit').textContent = cases.filter(c => zone(c.bed) === 'ui').length;
   $('#count-ward').textContent = cases.filter(c => c.cargo === 'ictus' && zone(c.bed) !== 'ui').length;
   $('#count-general').textContent = cases.filter(c => c.cargo === 'general').length;
@@ -717,12 +796,16 @@ function renderMap() {
       intermediatePanels + '</section>'
     : '';
   $('#map').innerHTML = mode === 'mine' && !selected.length
-    ? '<section class="empty">No tienes pacientes seleccionados. Pulsa Seleccionar para añadir pacientes a tu pase.</section>'
+    ? '<section class="empty"><p>No tienes pacientes seleccionados.</p>' +
+      (cases.some(c => cargo === 'all' || c.cargo === cargo) ? '<button id="choose-empty" class="primary">Seleccionar pacientes</button> ' : '') +
+      '<button id="show-all-empty">Ver todas las camas</button></section>'
     : visibleZones.map(entry => {
       if (!intermediateZones.includes(entry[0])) return renderZone(entry);
       return entry[0] === midZones[0]?.[0] ? intermediatePanel : '';
     }).join('') ||
     '<section class="empty">No hay camas visibles. Cambia los filtros o selecciona pacientes para tu pase.</section>';
+  $('#choose-empty')?.addEventListener('click', choose);
+  $('#show-all-empty')?.addEventListener('click', () => applyMapFilters({mode:'all',area:[],cargo:'all',hide:false,search:''}));
   document
     .querySelectorAll('[data-open]')
     .forEach(b => (b.onclick = () => openCase(b.dataset.open)));
@@ -2566,7 +2649,7 @@ async function showTeam() {
         if (!el.isConnected || el.value !== email) return;
         el.value = '';
         $('#modal-error').textContent = '';
-        feedback($('#invite-feedback'), 'success', 'Correo autorizado. Comparte este enlace con el destinatario. ' + r.joinUrl);
+        feedback($('#invite-feedback'), 'success', 'Correo autorizado. Comparte el enlace ' + r.joinUrl + ' e indica al profesional que pulse «Crear mi cuenta» con el correo autorizado y lo confirme desde su bandeja de entrada.');
       } catch (err) {
         if (el.isConnected) merror(err);
       }
@@ -2597,6 +2680,8 @@ async function showTeam() {
 function help() {
   modal(
     'Manual de uso · Versión ' + appVersion,
+    '<details class="first-reference"><summary>Tu primer pase</summary>' + firstSteps() +
+    '<p>En el móvil, mantén pulsado un icono para leer su nombre. Si la cama está vacía, pulsa <b>Añadir paciente</b> para registrar un ingreso.</p></details>' +
     '<p class="manual-pdf"><a href="./resources/Manual_Pase_de_Planta.pdf" target="_blank" rel="noopener">Abrir manual completo en PDF</a><span>Índice navegable, instrucciones de acceso y guía de incidencias. Se abre en otra pestaña.</span></p><p id="manual-status" role="status"></p>' +
     '<section class="release-note"><h3>Versión ' + e(appVersion) + ' · 27/12/2026</h3>' +
     '<p>En el móvil, mantén pulsado un icono para ver su nombre sin activar la acción. Para usarlo, dale un toque breve.</p>' +

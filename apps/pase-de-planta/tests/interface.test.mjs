@@ -1185,3 +1185,99 @@ test('only the owner gets the secondary menu and its three labelled icons', asyn
     assert.ok($('#demo'));
   } finally { dom.window.close(); }
 });
+
+test('first access: sign-up, authorization, privacy gate and first patient list', async () => {
+  const dom = new JSDOM('<div id="app"></div>', {
+    url:'https://www.ictusgps.com/www/pase-de-planta/', runScripts:'outside-only', pretendToBeVisual:true
+  });
+  const ctx=dom.getInternalVMContext(), $=selector=>dom.window.document.querySelector(selector);
+  dom.window.HTMLDialogElement.prototype.showModal=function(){ this.open=true; };
+  dom.window.HTMLDialogElement.prototype.close=function(){ this.open=false; };
+  Object.defineProperty(dom.window,'crypto',{value:globalThis.crypto});
+  const email='staff@example.invalid', calls=[], saves=[], census=model.demoData().s;
+  let active=false, allowed=false, accepted=false, failOnce=true;
+  const auth={
+    getUser:async()=>active ? {userId:'example-staff',name:'Profesional de prueba'} : null,
+    signUp:async(address,password,name)=>{
+      assert.equal(address,email);assert.equal(name,'Persona de prueba');
+      calls.push('signUp');return false;
+    },
+    signIn:async()=>{active=true;},
+    signOut:async()=>{active=false;},
+    reset:async()=>{calls.push('reset');}
+  };
+  const api={
+    get:async path=>{
+      calls.push(path);
+      if(path==='/api/me') return {data:{role:allowed?'staff':null}};
+      if(path==='/api/privacy/status') return {data:{accepted,version:privacy.PRIVACY_NOTICE_VERSION}};
+      if(path==='/api/my-census' && accepted) return {data:{census,caseIds:[]}};
+      throw new Error('Unexpected read '+path);
+    },
+    post:async (path,body)=>{
+      calls.push(path);
+      if(path!=='/api/privacy/accept' || body.accepted!==true) throw new Error('Unexpected write '+path);
+      if(failOnce){failOnce=false;throw new Error('Fallo simulado');}
+      accepted=true;
+      return {data:{accepted,version:privacy.PRIVACY_NOTICE_VERSION}};
+    },
+    put:async (path,body)=>{saves.push([path,body.caseIds.length]);}
+  };
+  Object.assign(ctx,mapControls,model,statistics,reportModel,privacy,pieCharts,operationalStatistics,paseTools,{
+    bindIconHints,createPageNavigation,appVersion:'test',configured:true,config:{},TextEncoder,structuredClone,
+    auth,api,disposePdfResources:()=>{},
+  });
+  try {
+    const source=(await readFile('src/pilot.js','utf8')).replace(/^import[\s\S]*?;\n/gm,'');
+    vm.runInContext(source,ctx);await turn();
+    $('#recover').click();
+    assert.equal(dom.window.document.activeElement,$('#access-email'));
+    assert.equal(calls.length,0);
+    $('#access-email').value=email;$('#access-password').value='example-input';
+    $('#toggle-account').click();
+    assert.equal($('#access-email').value,email);
+    assert.equal($('#access-password').value,'');
+    assert.equal($('#access-password').getAttribute('aria-describedby'),'password-rule');
+    assert.match($('.account-hint').textContent,/correo.*autorizado/);
+    $('#access-name').value='Persona de prueba';$('#access-password').value='example-input';
+    $('#signin').click();assert.ok($('#signin').disabled);await turn();
+    assert.deepEqual(calls,['signUp']);
+    assert.equal($('#access-email').value,email);
+    assert.match($('#access-message').textContent,/confirmación/);
+    assert.equal($('#access-password').value,'');
+    $('#access-password').value='example-input';$('#signin').click();await turn();
+    assert.ok($('#change-account'));assert.equal($('#map'),null);
+    $('#change-account').click();await turn();assert.equal(active,false);
+    allowed=true;$('#access-email').value=email;$('#access-password').value='example-input';
+    $('#signin').click();await turn();
+    assert.ok($('#privacy-accept').disabled);
+    assert.equal($('#map'),null);assert.equal($('.first-pass'),null);
+    $('#privacy-check').click();$('#privacy-accept').click();await turn();
+    assert.match($('#privacy-error').textContent,/simulado/);
+    assert.equal($('#privacy-accept').textContent,'Aceptar y acceder');
+    assert.equal(calls.includes('/api/my-census'),false);
+    $('#privacy-accept').click();await turn();
+    assert.equal(calls.at(-1),'/api/my-census');
+    assert.equal($('.first-pass ol').hidden,false);
+    assert.equal($('.first-pass p').hidden,true);
+    assert.equal($('#team'),null);
+    vm.runInContext('setCensus(base(),[]);renderMap()',ctx);
+    assert.equal($('.first-pass ol').hidden,true);
+    assert.match($('.first-pass p').textContent,/Añadir paciente/);
+    $('[data-mode="mine"]').click();assert.equal($('#choose-empty'),null);
+    $('#show-all-empty').click();assert.equal($('[data-mode="all"]').getAttribute('aria-pressed'),'true');
+    ctx.testCensus=census;vm.runInContext('setCensus(testCensus,[]);renderMap()',ctx);
+    assert.equal($('.first-pass ol').hidden,false);
+    $('[data-mode="mine"]').click();
+    $('#choose-empty').click();$('.checkboxgrid input').click();$('#save').click();await turn();
+    assert.deepEqual(saves,[['/api/preferences',1]]);
+    assert.equal($('.first-pass'),null);
+    assert.equal($('#map').querySelectorAll('[data-open]').length,1);
+    assert.equal(dom.window.localStorage.getItem('pase_first_map_v1'),'closed');
+    assert.equal(dom.window.localStorage.getItem('pase_first_demo_v1'),null);
+    $('#openDemo').click();assert.ok($('.first-pass'));
+    $('#hide-first').click();assert.equal($('.first-pass'),null);
+    vm.runInContext('draw()',ctx);assert.equal($('.first-pass'),null);
+    $('#help').click();assert.equal($('.first-reference').querySelectorAll('li').length,3);
+  } finally {dom.window.close();}
+});
