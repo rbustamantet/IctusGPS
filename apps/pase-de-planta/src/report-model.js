@@ -1,6 +1,6 @@
 import {
   activityGroups, recentActivity, displayDate, diagnosisTitle, cargoName,
-  transferLabel, transferHistoryText, zone, evolutionTime, zones, date, transferDelays,
+  transferLabel, transferHistoryText, zone, evolutionTime, orderedEvolutions, zones, date, transferDelays,
 } from './model.js';
 import { calculateStatistics, transferMetrics, elapsedDays } from './statistics.js';
 import { censusDistributions } from './pie-charts.js';
@@ -36,7 +36,7 @@ export function makeSummaryReport(cases, generatedAt = new Date().toISOString())
       transfer: c.transfer && c.transfer !== 'none'
         ? transferLabel(c.transfer) + ' · ' + (c.destination || 'Destino no indicado') +
           (transferHistoryText(c) ? '\n' + transferHistoryText(c) : '') : 'Sin traslado registrado',
-      evolutions: [...(c.evolutions || [])].map(n => ({
+      evolutions: orderedEvolutions(c).map(n => ({
         date: displayDate(n.date), time: evolutionTime(n) || 'Hora no registrada',
         actor: n.actor || 'Profesional', text: n.text || '',
       })),

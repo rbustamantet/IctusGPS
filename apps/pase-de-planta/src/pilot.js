@@ -28,6 +28,7 @@ import {
   transferDestinations,
   destinationSelection,
   eventDates,
+  transferCycle,
   diagnosisTitle,
   sevenDays,
   demoData,
@@ -35,7 +36,7 @@ import {
   transferDelays,
   recentActivity,
   activityGroups,
-  evolutionTime,
+  evolutionTime, orderedEvolutions,
   clockTime,
 } from './model.js';
 import { calculateStatistics, statsArchiveRow, transferPending, madridDay } from './statistics.js';
@@ -176,7 +177,7 @@ function askBeforeLeaving(leave, stay = () => {}, criteria = false) {
 }
 window.addEventListener('beforeunload',event=>{
   captureEvolutionDraft();
-  if(modalChanged() || criteriaChanged() || evolutionDrafts.has(draftScope())) {event.preventDefault();event.returnValue='';}
+  if(modalChanged() || criteriaChanged() || evolutionDrafts.has(draftScope()) || (demo && privacySession && evolutionDrafts.has(user?.userId + ':' + privacySession))) {event.preventDefault();event.returnValue='';}
 });
 const pageNavigation = createPageNavigation({
   history: window.history, events: window, url: () => location.href,
@@ -193,6 +194,7 @@ const pageNavigation = createPageNavigation({
   },
 });
 function clearPrivacySession() {
+  invalidateRegistry();
   evolutionDraftContext=null; evolutionDrafts.clear();
   privacySession = null;
   privacyAccepted = false;
@@ -220,15 +222,42 @@ function checkedPrivacySession() {
     throw new Error('Acepta primero la advertencia de confidencialidad al entrar.');
   return privacySession;
 }
+let accessEpoch = 0;
+const sessionValid = epoch => epoch === accessEpoch && !demo && !!user && privacyAccepted;
+const readRequests = new Set();
+function invalidateRegistry() {
+  accessEpoch++;
+  for (const controller of readRequests) controller.abort();
+  readRequests.clear();
+}
+async function protectedRequest(send) {
+  const epoch = accessEpoch;
+  try {
+    const result = await send();
+    if (!sessionValid(epoch)) throw new Error('La sesión ha cambiado.');
+    return result;
+  } catch (error) {
+    if (sessionValid(epoch) && [401,403].includes(error?.response?.status)) {
+      // Clear protected UI synchronously, before any network sign-out work.
+      void finishLogout('El acceso ha caducado o se ha retirado. Vuelve a identificarte.');
+    }
+    throw error;
+  }
+}
 const registryApi = {
-  get(path, config = {}) {
-    return api.get(path, { ...config, params: { ...config.params, privacySession: checkedPrivacySession() } });
+  async get(path, config = {}) {
+    const controller = new AbortController();
+    readRequests.add(controller);
+    try {
+      return await protectedRequest(() => api.get(path, { ...config, signal:controller.signal,
+        params: { ...config.params, privacySession: checkedPrivacySession() } }));
+    } finally { readRequests.delete(controller); }
   },
   post(path, body = {}) {
-    return api.post(path, { ...body, privacySession: checkedPrivacySession() });
+    return protectedRequest(() => api.post(path, { ...body, privacySession: checkedPrivacySession() }));
   },
   put(path, body = {}) {
-    return api.put(path, { ...body, privacySession: checkedPrivacySession() });
+    return protectedRequest(() => api.put(path, { ...body, privacySession: checkedPrivacySession() }));
   },
 };
 function privacyScreen(message = '') {
@@ -283,17 +312,35 @@ function privacyScreen(message = '') {
   };
 }
 // Keep only active admissions, even if a bed has already been reused.
+let activeBytes = 0;
+function validateCensus(next,ids) {
+  const validList = a => Array.isArray(a) && a.every(x => typeof x === 'string');
+  const object = x => x && typeof x === 'object' && !Array.isArray(x);
+  const items = (xs,field) => xs == null || (Array.isArray(xs) &&
+    xs.every(x => object(x) && typeof x[field] === 'string'));
+  if (!object(next) || !Number.isSafeInteger(next.revision) || next.revision < 0 ||
+      !object(next.cases) || !validList(next.extra) || !validList(ids) ||
+      !items(next.recentEvents,'at') || Object.entries(next.cases).some(([bed,c]) =>
+        !object(c) || c.bed !== bed || typeof c.id !== 'string' || !c.id ||
+        typeof c.diagnosis !== 'string' || typeof c.admission !== 'string' ||
+        !items(c.evolutions,'text') || !items(c.tasks,'text') || !items(c.transferEvents,'stage')))
+    throw new Error('El mapa recibido está incompleto. Actualiza el registro antes de continuar.');
+}
 function setCensus(next, ids = selected) {
+  validateCensus(next,ids);
+  const active = new Set(Object.values(next.cases).map(c => c.id));
+  if (active.size !== Object.keys(next.cases).length) throw new Error('El mapa recibido contiene ingresos duplicados. Vuelve a actualizar.');
+  const nextSelection = ids.filter(id => active.has(id));
+  activeBytes = new TextEncoder().encode(JSON.stringify(next)).length;
   s = next;
-  const active = new Set(Object.values(s.cases).map(c => c.id));
-  selected = ids.filter(id => active.has(id));
+  selected = nextSelection;
 }
 async function loadRegistry() {
   const loadingUser = user?.userId, loadingSession = privacySession;
   const { census, caseIds } = (await registryApi.get('/api/my-census')).data;
   if (!privacyAccepted || user?.userId !== loadingUser || privacySession !== loadingSession || demo) return;
-  setCensus(census, caseIds);
-  lastSync = Date.now();
+  setCensus(census, caseIds ?? null);
+  synced();
   pruneEvolutionDrafts();
   pageNavigation.restore();
   clearInterval(timer);
@@ -327,6 +374,18 @@ function feedback(el, kind, message, duration = 0) {
     if (el.textContent === message) el.textContent = '';
     feedbackTimers.delete(el);
   }, duration));
+}
+let syncProblem = '';
+function showSync() {
+  if (demo) return status('Demostración local');
+  const stamp = lastSync ? clockTime(lastSync) : '';
+  if (syncProblem) return status(syncProblem + (stamp ? ' Última sincronización correcta · ' + stamp : ''),true);
+  status(stamp ? 'Sincronizado · ' + stamp : 'Pendiente de sincronización');
+}
+function synced() {
+  lastSync = Date.now();
+  syncProblem = '';
+  showSync();
 }
 function status(text, error = false) {
   const el = $('#status');
@@ -375,7 +434,10 @@ function header() {
     '</div></header>'
   );
 }
+// Both the view and the editor must still be the ones that requested a dialog.
+let dialogSequence = 0;
 function shell(html) {
+  dialogSequence++;
   summaryJob?.abort();
   captureEvolutionDraft(); evolutionDraftContext=null;
   modalChanged = () => false;
@@ -484,7 +546,8 @@ function logout() {
   confirmAction({title:'Cerrar sesión', message:'Se eliminarán los borradores de evolución que no hayas guardado.',
     accept:'Cerrar sesión'}, finishLogout);
 }
-async function finishLogout() {
+async function finishLogout(reason = '') {
+  if (typeof reason !== 'string') reason = '';
   disposePdfResources();
   clearInterval(timer);
   window.removeEventListener('focus', refreshOnFocus);
@@ -492,9 +555,18 @@ async function finishLogout() {
   pageNavigation.rendered('map');
   statsLoadId++;
   const endingPrivacySession = privacySession;
-  clearPrivacySession();
   const wasDemo = demo;
-  if (wasDemo) sessionStorage.removeItem(demoKey);
+  const returnToRegistry = wasDemo && !!sessionStorage.getItem('pase_demo_return_v1');
+  if (wasDemo) {
+    sessionStorage.removeItem(demoKey);
+    sessionStorage.removeItem('pase_demo_return_v1');
+  }
+  if (returnToRegistry) {
+    invalidateRegistry();
+    privacyAccepted = false;
+    evolutionDraftContext = null;
+    evolutionDrafts.prune('demo', []);
+  } else clearPrivacySession();
   reportArchiveCases.clear();
   demo = false;
   user = null;
@@ -503,8 +575,9 @@ async function finishLogout() {
   archive = [];
   statsArchive = [];
   compareOpen = false; compareFrom = '';
-  selected = []; mode = 'all'; cargo = 'all'; area = []; hide = false; bedSearch=''; lastSync = null;
-  loginScreen();
+  selected = []; mode = 'all'; cargo = 'all'; area = []; hide = false; bedSearch=''; lastSync = null; syncProblem = '';
+  if (returnToRegistry) return boot(); // Revalidate identity and consent before displaying anything.
+  loginScreen(reason);
   if (!wasDemo) {
     if (validPrivacySession(endingPrivacySession)) {
       try { await api.post('/api/privacy/end', { privacySession: endingPrivacySession }); }
@@ -515,6 +588,10 @@ async function finishLogout() {
   }
 }
 function startDemo() {
+  if (!demo && privacyAccepted && user) sessionStorage.setItem('pase_demo_return_v1', '1');
+  invalidateRegistry();
+  reportArchiveCases.clear();
+  privacyAccepted = false;
   clearInterval(timer);
   demo = true;
   mode = 'all'; cargo = 'all'; area = []; hide = false; bedSearch = '';
@@ -532,6 +609,11 @@ function startDemo() {
   }
   keepDemo();
   pageNavigation.restore();
+  timer = setInterval(() => {
+    if (!demo || document.hidden || pending || documentOperations || $('#modal')?.open || criteriaChanged()) return;
+    if (statsPage && lastStatisticsDay !== date()) showStats();
+    else if (!statsPage && lastMapDay !== date()) renderMap();
+  },30000);
 }
 let demoCounts = {};
 function keepDemo() {
@@ -579,22 +661,24 @@ async function boot() {
       await loadRegistry();
     } else privacyScreen();
   } catch (err) {
-    loginScreen('No se pudo comprobar el acceso. ' + fmtErr(err));
+    if (user || !$('#access-message')) loginScreen('No se pudo comprobar el acceso. ' + fmtErr(err));
   }
 }
+let lastStatisticsDay = null;
+let refreshSequence = 0;
 async function refresh(force = true) {
   if (demo || !privacyAccepted || !user) return;
   if (pending) return;
-  const refreshingSession = privacySession;
+  const refreshingSession = privacySession, epoch = accessEpoch, requestNo = ++refreshSequence;
   try {
     const previous = s, previousSelection = selected;
     const { census: x, caseIds } = (await registryApi.get('/api/my-census')).data;
-    if (pending || previous !== s || previousSelection !== selected || $('#unsaved')?.open) return;
+    if (requestNo !== refreshSequence || pending || previous !== s || previousSelection !== selected || $('#unsaved')?.open) return;
     if (!privacyAccepted || privacySession !== refreshingSession || !user || demo) return;
     if ($('#modal')?.open || criteriaChanged()) return;
-    lastSync = Date.now();
+    validateCensus(x,caseIds);
     const changed = selected.length !== caseIds.length || caseIds.some((id,i) => selected[i] !== id);
-    if (x.revision !== s.revision || changed || force) {
+    if (x.revision !== s.revision || changed || force || (statsPage && lastStatisticsDay !== date())) {
       const wasResetting = !!s.resetJob;
       setCensus(x, caseIds);
       pruneEvolutionDrafts();
@@ -604,13 +688,11 @@ async function refresh(force = true) {
     } else if (!statsPage && lastMapDay !== date()) {
       renderMap();
     }
-    status('Sincronizado · ' + clockTime(lastSync));
+    synced();
   } catch (err) {
-    status(
-      'Sin conexión o acceso no disponible. No se guardarán cambios. ' +
-        fmtErr(err),
-      true
-    );
+    if (!sessionValid(epoch) || requestNo !== refreshSequence) return;
+    syncProblem = 'No se ha podido actualizar el mapa. ' + fmtErr(err);
+    showSync();
   }
 }
 function secondaryMenu() {
@@ -696,8 +778,10 @@ function draw() {
       (!demo ? navigationButton('id="openDemo"', 'demo', 'Demo') : '') +
       secondaryMenu() +
       '</div></div>' +
+      '<p id="census-size" class="activity-notice" hidden></p>' +
       mapControls(demo) + '<div id="map"></div></main>'
   );
+  showSync();
   bindMapControls($('.controls'), applyMapFilters);
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.onclick = () => applyMapFilters({mode:button.dataset.mode});
@@ -743,6 +827,13 @@ function visibleBeds() {
 function renderMap() {
   if (!demo && !privacyAccepted) return;
   $('#clearSelection').disabled = selected.length === 0;
+  const warning = $('#census-size');
+  if (warning && !demo && role === 'owner') {
+    warning.hidden = activeBytes < 1024*1024;
+    warning.textContent = warning.hidden ? '' : 'El censo con evoluciones ocupa ' +
+      (activeBytes/1048576).toLocaleString('es-ES',{maximumFractionDigits:1}) +
+      ' MB por consulta. Revisa los tiempos de sincronización y la capacidad del servicio.';
+  }
   lastMapDay = date();
   $('#map-day').dateTime = lastMapDay;
   $('#map-day').textContent = displayDate(lastMapDay);
@@ -867,6 +958,7 @@ function card(b) {
   );
 }
 function modal(title, body, actions = '', explanation = '') {
+  dialogSequence++;
   summaryJob?.abort();
   captureEvolutionDraft(); evolutionDraftContext=null;
   disposePdfResources();
@@ -911,6 +1003,7 @@ function close() {
   });
 }
 function dismissModal() {
+  dialogSequence++;
   modalChanged = () => false;
   summaryJob?.abort();
   captureEvolutionDraft(); evolutionDraftContext=null;
@@ -945,7 +1038,10 @@ async function mutate(m, afterSave) {
     } else {
       const result = (await registryApi.post(m.action==='restore' ? '/api/restore' : '/api/change', request)).data;
       if (!privacyAccepted || user?.userId !== mutationUser || privacySession !== mutationSession || demo) return;
+      if (!result || result.revision <= request.revision) throw new Error('No se ha confirmado la revisión del registro.');
       setCensus(result);
+      refreshSequence++;
+      synced();
     }
     if (editing) editing.inert = false;
     pruneEvolutionDrafts();
@@ -968,6 +1064,10 @@ async function mutate(m, afterSave) {
     if (user?.userId !== mutationUser || privacySession !== mutationSession) return false;
     const conflict = !demo && err?.response?.status === 409;
     const uncertain = !demo && (!err?.response || err.response.status >= 500);
+    if (uncertain || conflict) {
+      syncProblem = 'Actualiza el mapa antes de repetir la operación.';
+      showSync();
+    }
     merror(conflict
       ? 'El registro ha cambiado. Revisa lo que has escrito antes de cerrar la ficha. Pulsa Actualizar y comprueba el caso antes de repetir la operación.'
       : uncertain ? 'No se pudo confirmar el cambio. ' + fmtErr(err) + ' Comprueba el registro antes de repetir la operación.'
@@ -1047,6 +1147,7 @@ function openCase(b) {
     editCase(b, null);
     return;
   }
+  const notes = orderedEvolutions(c);
   modal(
     b + ' · ' + diagnosisTitle(c.diagnosis),
     '<div class="sectioninfo">' +
@@ -1066,8 +1167,8 @@ function openCase(b) {
       '<h3>Observaciones</h3><div>' +
       e(c.observations || 'No consta') +
       '</div><h3>Evoluciones</h3>' +
-      ((c.evolutions || []).length
-        ? c.evolutions.map((n, index) =>
+      (notes.length
+        ? notes.map((n, index) =>
             '<section class="timeline evolution-note"><div class="evolution-heading"><strong>' +
             displayDate(n.date) + ' · <span title="Hora de registro (Madrid)">' +
             e(evolutionTime(n) || 'Hora no registrada') + '</span> · ' + e(n.actor) + '</strong>' +
@@ -1086,7 +1187,7 @@ function openCase(b) {
   $('#evolve').onclick = () => askBeforeLeaving(() => evolve(b, c));
   bindTasks(b,c);
   $('#modal').querySelectorAll('[data-copy-evolution]').forEach(button => {
-    button.onclick = () => copyEvolution(button, c.evolutions[Number(button.dataset.copyEvolution)].text);
+    button.onclick = () => copyEvolution(button, notes[Number(button.dataset.copyEvolution)].text);
   });
 }
 function taskPanel(c) {
@@ -1232,7 +1333,7 @@ function transferDelayPanel(c) {
     '</div></div>';
 }
 function latestTransferDate(c) {
-  const events = c.transferEvents || [];
+  const events = transferCycle(c);
   const event = [...events].reverse().find(item => item.stage === c.transfer);
   return event ? displayDate(event.date) : 'Fecha no registrada';
 }
@@ -1333,19 +1434,45 @@ function evolve(b, c) {
     'El borrador se conserva en esta pestaña durante la sesión. Al guardar la evolución, se publica en el registro con la hora de Madrid en formato de 24 horas (HH:MM).'
   );
   const scope=draftScope(),draft=evolutionDrafts.get(scope,c.id),form=$('#eform');
+  let confirmTeam = null;
   const initial={date:date(),text:'',vigilance:c.vigilance===true,dischargeForecast:c.dischargeForecast===true,unitExit:c.unitExit===true,baseUpdatedAt:c.updatedAt || null};
   if(!form.elements.unitExit) delete initial.unitExit;
-  if(draft){form.elements.date.value=draft.date;form.elements.text.value=draft.text;
-    if(draft.baseUpdatedAt===(c.updatedAt || null)) for(const key of ['vigilance','dischargeForecast','unitExit']) if(form.elements[key]) form.elements[key].checked=draft[key]===true;
-  }
+  const keys = ['vigilance','dischargeForecast','unitExit'].filter(key => form.elements[key]);
+  initial.baseFlags = Object.fromEntries(keys.map(key => [key,initial[key]]));
   if (draft) {
+    form.elements.date.value=draft.date;
+    form.elements.text.value=draft.text;
+    // Three-way merge for independent boolean flags. A newer task isn't a planning change.
+    const teamChanges = [];
+    for (const key of keys) {
+      if (typeof draft[key] !== 'boolean') continue;
+      const unchanged = draft.baseFlags ? draft.baseFlags[key] === initial[key]
+        : draft.baseUpdatedAt === initial.baseUpdatedAt;
+      if (unchanged) form.elements[key].checked=draft[key];
+      else if (draft[key] !== initial[key]) teamChanges.push({
+        vigilance:'Vigilancia especial', dischargeForecast:'Previsión de alta', unitExit:'Posible salida de la unidad'
+      }[key]);
+    }
     const feedback=document.createElement('p');feedback.id='draft-status';feedback.dataset.feedback='info';feedback.setAttribute('role','status');form.prepend(feedback);
     feedback.textContent='Borrador recuperado. Revisa el texto y las marcas antes de guardar.';
+    if (teamChanges.length) {
+      feedback.textContent+=' Se mantienen las marcas actuales del registro en ' + teamChanges.join(', ') + '.';
+      const review = document.createElement('label');
+      review.className = 'plan-check';
+      review.innerHTML = '<input type="checkbox" required><span>He comprobado las marcas del equipo.</span>';
+      feedback.after(review);
+      confirmTeam = review.querySelector('input');
+    }
   }
-  const fields=()=>({date:form.elements.date.value,text:form.elements.text.value,vigilance:form.elements.vigilance.checked,...planningValues(form,c),baseUpdatedAt:c.updatedAt || null});
+  const fields=()=>({date:form.elements.date.value,text:form.elements.text.value,vigilance:form.elements.vigilance.checked,...planningValues(form,c),baseUpdatedAt:c.updatedAt || null,baseFlags:initial.baseFlags});
   const capture=()=>{
     if(!form.isConnected) return;
     const value=fields();
+    // Closing before reviewing must not accidentally acknowledge a conflict.
+    if (confirmTeam && !confirmTeam.checked) {
+      evolutionDrafts.set(scope,c.id,{...draft,text:value.text,date:value.date});
+      return;
+    }
     if(JSON.stringify(value)===JSON.stringify(initial)) evolutionDrafts.remove(scope,c.id);
     else evolutionDrafts.set(scope,c.id,value);
   };
@@ -1497,7 +1624,7 @@ async function clearSelectedPatients() {
     mode = 'all';
     if (demo) keepDemo();
     renderMap();
-    status(demo ? 'Demostración local' : lastSync ? 'Sincronizado · ' + clockTime(lastSync) : '');
+    showSync();
     notifySuccess('Selección borrada.');
   } catch (err) {
     if (button.isConnected) status('No se pudo borrar la selección. ' + fmtErr(err), true);
@@ -1542,7 +1669,7 @@ function confirmReset(mode) {
       draw();
     } catch (err) {
       merror(fmtErr(err) + ' Actualiza el mapa antes de volver a intentarlo.');
-      $('#resetCommit').disabled = false;
+      if ($('#resetCommit')) $('#resetCommit').disabled = false;
       return;
     } finally { pending = false; }
     await continueReset();
@@ -1754,7 +1881,8 @@ function showAllSummary(layout='full', scope=selected.length || mode === 'mine' 
 }
 function showSummary(cs, layout='full', collection=null) {
   for (const c of cs.filter(Boolean)) reportArchiveCases.set(c.id, c);
-  const emptyVisible = collection?.scope === 'visible' && !cs.length;
+  const empty = !cs.some(Boolean);
+  const emptyVisible = collection?.scope === 'visible' && empty;
   const text = cs
     .filter(Boolean)
     .map(layout==='brief' ? briefSummary : summary)
@@ -1770,11 +1898,11 @@ function showSummary(cs, layout='full', collection=null) {
     reportStatusPanel() + '<pre id="summary">' + e(emptyVisible
       ? 'No hay pacientes visibles. Revisa los filtros o la búsqueda del mapa.'
       : text || 'No hay pacientes en este resumen.') + '</pre>',
-    emptyVisible ? '' : '<button id="copy">Copiar texto</button>' + documentMenu()
+    empty ? '' : '<button id="copy">Copiar texto</button>' + documentMenu()
   );
   $('#summary-layout')?.addEventListener('change',event=>collection ? showAllSummary(event.target.value,collection.scope) : showSummary(cs,event.target.value));
   $('#summary-scope')?.addEventListener('change',event=>showAllSummary(layout,event.target.value));
-  if (emptyVisible) return;
+  if (empty) return;
   bindReportActions({
     kind: layout==='brief' ? 'brief' : 'summary',
     scope: collection?.scope,
@@ -1795,6 +1923,8 @@ function showSummary(cs, layout='full', collection=null) {
   };
 }
 async function openArchive(next = false) {
+  const epoch = accessEpoch, local = demo, ticket = ++dialogSequence;
+  const valid = () => ticket === dialogSequence && epoch === accessEpoch && (local ? demo : sessionValid(epoch));
   try {
     let rows;
     if (demo) rows = archive;
@@ -1804,6 +1934,7 @@ async function openArchive(next = false) {
           params: next && cursor ? { cursor } : {},
         })
       ).data;
+      if (!valid()) return;
       rows = r.items;
       cursor = r.nextToken || null;
     }
@@ -1818,7 +1949,7 @@ async function openArchive(next = false) {
                   ' · ' +
                   e(diagnosisTitle(r.diagnosis)) +
                   '</strong><small>Alta ' +
-                  displayDate(r.dischargedAt) +
+                  displayDate(madridDay(r.dischargedAt)) +
                   '</small></div><button data-archive="' +
                   i +
                   '">Resumen</button><button data-restore="' + i + '">Recuperar alta</button></div>'
@@ -1838,7 +1969,7 @@ async function openArchive(next = false) {
       );
     $('#modal').querySelectorAll('[data-restore]').forEach(button=>{button.onclick=()=>restoreArchivedCase(rows[Number(button.dataset.restore)]);});
   } catch (err) {
-    modal('Archivo', alertPanel(fmtErr(err)));
+    if (valid()) modal('Archivo', alertPanel(fmtErr(err)));
   }
 }
 function restoreArchivedCase(c) {
@@ -2487,6 +2618,7 @@ function statisticsPageHtml() {
   </div>`;
 }
 function showStats() {
+  lastStatisticsDay = date();
   const previousTab = statsPage ? $('.stats-tabs [aria-selected="true"]')?.id : null;
   const wasDaily = statsPage && $('.stats-document-types input[value="daily"]')?.checked;
   pageNavigation.rendered('statistics');
@@ -2504,8 +2636,7 @@ function showStats() {
     $('#indicator-settings')?.reset();
     if (demo) showStats(); else refresh();
   }, undefined, true);
-  if (demo) status('Demostración local');
-  else if (lastSync) status('Sincronizado · ' + clockTime(lastSync));
+  showSync();
   const range = $('#stats-range'), start = $('#stats-start'), end = $('#stats-end');
   const periodError = $('#stats-period-error');
   function applyRange() {
@@ -2614,9 +2745,12 @@ function transfers() {
     .querySelectorAll('[data-trans]')
     .forEach(b => (b.onclick = () => openCase(b.dataset.trans)));
 }
-async function showTeam() {
+async function showTeam(confirmation = '') {
+  const epoch = accessEpoch, ticket = ++dialogSequence;
+  const valid = () => sessionValid(epoch) && ticket === dialogSequence;
   try {
     const { members } = (await registryApi.get('/api/team')).data;
+    if (!valid()) return;
     modal(
       'Equipo del servicio',
       '<p>Autoriza solo a profesionales del equipo. Esta acción no envía mensajes.</p><label>Correo profesional<input id="email" type="email" placeholder="Correo del compañero"></label><button class="primary" id="invite">Autorizar correo</button><p id="invite-feedback" role="status"></p><h3>Miembros autorizados</h3>' +
@@ -2638,20 +2772,29 @@ async function showTeam() {
           .join(''),
       '', 'Cada profesional debe crear y confirmar su cuenta con el mismo correo que hayas autorizado.'
     );
+    if (typeof confirmation === 'string' && confirmation)
+      feedback($('#invite-feedback'), 'success', confirmation);
     $('#invite').onclick = async () => {
       const el = $('#email');
       if (!el.reportValidity() || !el.value) return;
       const email = el.value;
+      const submit = $('#invite');
+      submit.disabled = true;
+      el.readOnly = true;
       $('#invite-feedback').textContent = '';
       try {
         const r = (await registryApi.post('/api/team/invite', { email }))
           .data;
-        if (!el.isConnected || el.value !== email) return;
+        if (!el.isConnected || !$('#modal')?.open || el.value !== email) return;
+        if (r.authorized !== true && !r.joinUrl) throw new Error('No se pudo confirmar la autorización.');
         el.value = '';
         $('#modal-error').textContent = '';
-        feedback($('#invite-feedback'), 'success', 'Correo autorizado. Comparte el enlace ' + r.joinUrl + ' e indica al profesional que pulse «Crear mi cuenta» con el correo autorizado y lo confirme desde su bandeja de entrada.');
+        await showTeam('Correo autorizado. Comparte el enlace ' + r.joinUrl + ' e indica al profesional que pulse «Crear mi cuenta» con el correo autorizado y lo confirme desde su bandeja de entrada.');
       } catch (err) {
         if (el.isConnected) merror(err);
+      } finally {
+        submit.disabled = false;
+        el.readOnly = false;
       }
     };
     $('#modal')
@@ -2674,7 +2817,11 @@ async function showTeam() {
           }))
       );
   } catch (err) {
-    modal('Equipo', alertPanel(fmtErr(err)));
+    if (!valid()) return;
+    if (typeof confirmation === 'string' && confirmation && $('#invite-feedback')) {
+      feedback($('#invite-feedback'),'success',confirmation);
+      merror('La lista no se pudo actualizar. Vuelve a abrir Equipo.');
+    } else modal('Equipo', alertPanel(fmtErr(err)));
   }
 }
 function help() {

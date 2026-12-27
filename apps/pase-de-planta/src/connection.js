@@ -57,19 +57,21 @@ export const auth = {
 async function request(method, path, body, options = {}) {
   if (!client) throw new Error('El registro compartido todavía no está conectado. Puedes usar la demostración ficticia.');
   const { data: { session } } = await client.auth.getSession();
-  if (!session) throw new Error('La sesión ha caducado. Vuelve a identificarte.');
+  if (!session) throw Object.assign(new Error('La sesión ha caducado. Vuelve a identificarte.'), {response:{status:401}});
   const result = await fetch(config.supabaseUrl + '/functions/v1/pase-de-planta', {
     method: 'POST', headers: { 'Content-Type': 'application/json', apikey: config.publishableKey,
       Authorization: 'Bearer ' + session.access_token },
     body: JSON.stringify({ method, path, query: options.params || {}, body: body || {} }),
-    signal: AbortSignal.timeout(30000), cache: 'no-store',
+    signal: options.signal && typeof AbortSignal.any === 'function' ? AbortSignal.any([options.signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000), cache: 'no-store',
   });
-  const data = await result.json().catch(() => ({ error: 'Respuesta del servidor no válida.' }));
+  const data = await result.json().catch(() => null);
   if (!result.ok) {
-    const error = new Error(data.error || 'No se pudo completar la operación.');
+    const error = new Error(data?.error || 'No se pudo completar la operación.');
     error.response = { status: result.status, data };
     throw error;
   }
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.error)
+    throw new Error('Respuesta del servidor incompleta. Actualiza el registro para comprobar el resultado.');
   return { data };
 }
 export const api = {

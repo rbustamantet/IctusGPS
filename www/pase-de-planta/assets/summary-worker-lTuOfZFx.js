@@ -1,0 +1,1 @@
+self.onmessage=async({data:{selection:e,cases:t,demo:n}})=>{try{let{generateReportPdf:r}=await import(`./pdf-generator-1QKnT_zn.js`);self.postMessage(await r(e,null,t,n))}catch{self.postMessage({failed:!0})}},self.onunhandledrejection=e=>{e.preventDefault(),self.postMessage({failed:!0})};

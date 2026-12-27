@@ -1,4 +1,4 @@
-import { allBeds, bedCode, change, clockTime, date, diagnosisTitle, riskText, validBed, zone, destinationSelection, transferDestinations, caseTasks } from './model.js';
+import { orderedEvolutions, resolveBed, allBeds, change, clockTime, date, diagnosisTitle, riskText, validBed, zone, destinationSelection, transferDestinations, caseTasks } from './model.js';
 
 export const APP_URL = 'https://www.ictusgps.com/www/pase-de-planta/';
 export const TOOLS = new Set(['listar_camas', 'obtener_casos_para_resumen', 'registrar_ingreso', 'registrar_evolucion']);
@@ -41,8 +41,8 @@ export function civilInstant(day, time) {
   }
   throw new InputError('La hora indicada no existe en esa fecha. Comprueba el cambio horario.');
 }
-function checkedBed(raw) {
-  const bed = bedCode(raw).replace(/^B4UI[.\-]?0*(\d+)$/, 'B4UI$1');
+function checkedBed(raw,current) {
+  const bed = resolveBed(current,raw);
   requireValue(validBed(bed), 'Código de cama no válido o retirado del mapa.');
   return bed;
 }
@@ -96,14 +96,14 @@ export function readOperation(name, args, current) {
   }) };
   requireValue(args.anonimizado === true, 'Confirma que los datos son anónimos o ficticios.');
   if (name !== 'obtener_casos_para_resumen') return null;
-  const bed = args.cama === undefined ? null : checkedBed(args.cama);
+  const bed = args.cama === undefined ? null : checkedBed(args.cama,current);
   requireValue(!bed || current.cases[bed], 'No hay paciente en esa cama.');
   const chosen = bed ? [current.cases[bed]] : Object.values(current.cases);
   return { ...meta, casos: chosen.map(c => {
     safeCase(c);
     return { cama: c.bed, caso_id: c.id, sexo: c.sex, edad: c.age, diagnostico: diagnosisTitle(c.diagnosis),
       fecha_ingreso: c.admission, cargo: c.cargo, historia: c.history, ...checklistResult(c), ...planningResult(c),
-      evoluciones: (c.evolutions || []).map(e => ({ fecha: e.date, hora: clockTime(e.at) || '', ...(specialties.has(e.actor) ? {especialidad:e.actor} : {}), texto: e.text })) };
+      evoluciones: orderedEvolutions(c).map(e => ({ fecha: e.date, hora: clockTime(e.at) || '', ...(specialties.has(e.actor) ? {especialidad:e.actor} : {}), texto: e.text })) };
   }) };
 }
 // Transfer milestones follow the shared application's stage and destination model.
@@ -159,8 +159,6 @@ function applyTransfers(result, args, bed, actor, initialRevision) {
     }
   }
   next.revision = initialRevision + 1;
-  requireValue(new TextEncoder().encode(JSON.stringify(next)).length <= 220000,
-    'Límite de almacenamiento activo alcanzado.');
   return {...result, next};
 }
 
@@ -169,7 +167,7 @@ export function writeOperation(name, args, current, actor) {
   requireValue(args.anonimizado === true && args.confirmado === true, 'Falta confirmar la ficha o evolución y su anonimización.');
   requireValue(Number.isSafeInteger(args.revision_esperada) && args.revision_esperada === current.revision,
     'El mapa ha cambiado. Consulta las camas y verifica el paciente antes de volver a guardar.');
-  const bed = checkedBed(args.cama), existing = current.cases[bed];
+  const bed = checkedBed(args.cama,current), existing = current.cases[bed];
   const planning = planningFields(args, bed);
   requireValue(!args.caso_id || existing?.id === args.caso_id, 'El paciente de esa cama ha cambiado.');
   if (name === 'registrar_ingreso') {

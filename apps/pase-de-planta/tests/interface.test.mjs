@@ -17,6 +17,8 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 
 test('standalone UI: synthetic map, notes, reports, statistics, manual and logout', async () => {
   const dom = new JSDOM('<div id="app"></div>', { url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only', pretendToBeVisual: true });
+  // The VM script declares its own close(). Keep the original jsdom cleanup.
+  const disposeWindow = dom.window.close.bind(dom.window);
   const ctx=dom.getInternalVMContext(), outputs=[], reportSelections=[];
   dom.window.confirm=()=>assert.fail('Use the in-app confirmation dialog');
   Object.defineProperty(dom.window,'crypto',{value:globalThis.crypto});
@@ -466,9 +468,12 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('[data-discharge="'+emptyBed+'"]').click();$('#confirm').click();await turn();
   assert.equal($('#clearSelection').disabled,true);
   assert.equal($('#map .bed'),null);
+  const beforeEmpty = reportSelections.length;
   $('#allSummary').click();await turn();await turn();
   assert.match($('#summary').textContent,/No hay pacientes/);assert.match($('#summary-scope-notice').textContent,/Mis pacientes.*0 pacientes/);
-  assert.deepEqual(reportSelections.at(-1).caseIds,[]);
+  assert.equal(reportSelections.length,beforeEmpty);
+  assert.equal($('#copy'),null);assert.equal($('#report-document'),null);
+  assert.ok($('#summary-scope'));
   $('#close').click();
   ctx.remote={census:original,caseIds:[selectedIds[0]]};
   vm.runInContext("demo=false;privacyAccepted=true;user={userId:'example'};registryApi.get=async()=>({data:remote})",ctx);
@@ -1082,13 +1087,15 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.match($('.privacy-check').textContent,/no introducir datos identificativos/);
   assert.ok(!$('.privacy-check').textContent.includes('ficticios'));
   assert.equal($('#privacy-accept').disabled,true);$('#privacy-check').click();assert.equal($('#privacy-accept').disabled,false);
-  dom.window.close();
+  disposeWindow();
 });
 
 test('only the owner gets the secondary menu and its three labelled icons', async () => {
   const dom = new JSDOM('<div id="app"></div>', {
     url: 'https://www.ictusgps.com/www/pase-de-planta/', runScripts: 'outside-only',
   });
+  // The VM script declares its own close(). Keep the original jsdom cleanup.
+  const disposeWindow = dom.window.close.bind(dom.window);
   const ctx = dom.getInternalVMContext(), reads = [], writes = [];
   dom.window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
   dom.window.HTMLDialogElement.prototype.close = function() { this.open = false; };
@@ -1216,13 +1223,15 @@ test('only the owner gets the secondary menu and its three labelled icons', asyn
     assert.equal(signedOut, true);
     assert.equal($('#logout'), null);
     assert.ok($('#demo'));
-  } finally { dom.window.close(); }
+  } finally { disposeWindow(); }
 });
 
 test('first access: sign-up, authorization, privacy gate and first patient list', async () => {
   const dom = new JSDOM('<div id="app"></div>', {
     url:'https://www.ictusgps.com/www/pase-de-planta/', runScripts:'outside-only', pretendToBeVisual:true
   });
+  // The VM script declares its own close(). Keep the original jsdom cleanup.
+  const disposeWindow = dom.window.close.bind(dom.window);
   const ctx=dom.getInternalVMContext(), $=selector=>dom.window.document.querySelector(selector);
   dom.window.HTMLDialogElement.prototype.showModal=function(){ this.open=true; };
   dom.window.HTMLDialogElement.prototype.close=function(){ this.open=false; };
@@ -1312,5 +1321,5 @@ test('first access: sign-up, authorization, privacy gate and first patient list'
     $('#hide-first').click();assert.equal($('.first-pass'),null);
     vm.runInContext('draw()',ctx);assert.equal($('.first-pass'),null);
     $('#help').click();assert.equal($('.first-reference').querySelectorAll('li').length,3);
-  } finally {dom.window.close();}
+  } finally {disposeWindow();}
 });

@@ -1,4 +1,4 @@
-import { date, diagnosisTitle, displayDate, evolutionTime, transferLabel, zone, caseTasks } from './model.js';
+import { orderedEvolutions, date, diagnosisTitle, displayDate, evolutionTime, transferLabel, zone, caseTasks } from './model.js';
 
 const normalized = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export function matchesBedSearch(bed, patient, query) {
@@ -10,9 +10,7 @@ export function matchesBedSearch(bed, patient, query) {
   return q.split(/\s+/).every(word=>hay.includes(word));
 }
 export function latestEvolution(patient) {
-  return (patient.evolutions || []).map((note,index)=>({note,index})).sort((a,b)=>
-    String(b.note.date || '').localeCompare(String(a.note.date || '')) ||
-    (Date.parse(b.note.at) || 0)-(Date.parse(a.note.at) || 0) || b.index-a.index)[0]?.note || null;
+  return orderedEvolutions(patient).at(-1) || null;
 }
 export function pendingText(patient, includeResolved=false) {
   const tasks=caseTasks(patient).filter(t=>includeResolved || !t.done)
