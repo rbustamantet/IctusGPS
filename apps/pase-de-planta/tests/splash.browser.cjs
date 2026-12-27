@@ -45,13 +45,18 @@ async function run() {
         const r = el.querySelector('.pdp-mark').getBoundingClientRect();
         return [
           getComputedStyle(el).animationDuration,
+          getComputedStyle(el.querySelector('.pdp-mark')).animationDuration,
           el.querySelector('img').naturalWidth,
           r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight,
           document.documentElement.scrollWidth <= innerWidth,
         ];
       });
-      assert.deepEqual(info, ['1s', 192, true, true]);
-      await p.locator('#pdp-splash').waitFor({ state: 'detached', timeout: 1450 });
+      assert.deepEqual(info, ['2s', '2s', 192, true, true]);
+      await p.waitForFunction(() => {
+        const mark = document.querySelector('#pdp-splash .pdp-mark');
+        return mark?.getAnimations()[0]?.currentTime >= 1300 && getComputedStyle(mark).opacity === '1';
+      }, null, { timeout: 2000 });
+      await p.locator('#pdp-splash').waitFor({ state: 'detached', timeout: 1300 });
       assert.equal(await p.locator('#access-email').isVisible(), true);
       await p.reload();
       assert.equal(await p.locator('#pdp-splash').count(), 0);
@@ -75,7 +80,7 @@ async function run() {
         390,
         844,
         type === 'reduce' ? 'reduce' : 'no-preference',
-        type === 'delay' ? 1500 : 0,
+        type === 'delay' ? 2500 : 0,
       );
       await p.goto(url + ending, { waitUntil: 'domcontentloaded' });
       if (type === 'delay') {
