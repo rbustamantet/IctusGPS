@@ -1,3 +1,5 @@
+import { createRound } from './round.js';
+import './round.css';
 import { bindIconHints } from './icon-hints.js';
 import { mapControls, bindMapControls, renderMapFilters, mapOverview, transferIcon, icon, reportIcon, refreshIcon, calendarIcon } from './map-controls.js';
 import { createPageNavigation } from './navigation.js';
@@ -111,7 +113,8 @@ const privacySessionKey = 'pase_privacy_session_v1';
 let privacySession = null, privacyAccepted = false;
 let draftStorage;
 try { draftStorage=sessionStorage; } catch {}
-const evolutionDrafts=createEvolutionDrafts(draftStorage);
+let evolutionDrafts=createEvolutionDrafts(draftStorage);
+let round=null;
 let evolutionDraftContext=null, bedSearch='';
 const draftScope=()=>demo ? 'demo' : (user?.userId || '')+':'+(privacySession || '');
 function captureEvolutionDraft() { evolutionDraftContext?.capture(); }
@@ -168,7 +171,7 @@ function askBeforeLeaving(leave, stay = () => {}, criteria = false) {
     title: 'Cambios sin guardar', cancel: 'Seguir editando',
     accept: draft ? 'Cerrar con borrador' : 'Descartar cambios', destructive: !draft,
     message: draft
-      ? 'La evolución no se ha guardado en el registro. Si cierras, se conservará como borrador en esta pestaña durante la sesión.'
+      ? round?.active()?'El borrador queda en este dispositivo. Para enviarlo, vuelve a abrir la evolución y guárdala.':'La evolución no se ha guardado en el registro. Si cierras, se conservará como borrador en esta pestaña durante la sesión.'
       : criteria ? 'Si sales, se perderán los cambios que no hayas aplicado a los criterios.'
       : 'Si sales ahora, se perderán los cambios que has hecho.',
   }, () => {
@@ -177,13 +180,14 @@ function askBeforeLeaving(leave, stay = () => {}, criteria = false) {
   }, stay);
 }
 window.addEventListener('beforeunload',event=>{
+  if(round?.leaving())return;
   captureEvolutionDraft();
   if(modalChanged() || criteriaChanged() || evolutionDrafts.has(draftScope()) || (demo && privacySession && evolutionDrafts.has(user?.userId + ':' + privacySession))) {event.preventDefault();event.returnValue='';}
 });
 const pageNavigation = createPageNavigation({
   history: window.history, events: window, url: () => location.href,
   canNavigate: () => demo || !!(user && privacyAccepted),
-  renderMap: () => draw(), renderStatistics: () => showStats(),
+  renderMap: () => draw(), renderStatistics: () => round?.active()?draw():showStats(),
   beforeTraverse: (proceed, undo) => {
     // A statistics case has its own history entry. Returning to the list
     // keeps the underlying criteria form intact.
@@ -337,6 +341,7 @@ function setCensus(next, ids = selected) {
   selected = nextSelection;
 }
 async function loadRegistry() {
+  if(round?.active())return;
   const loadingUser = user?.userId, loadingSession = privacySession;
   const { census, caseIds } = (await registryApi.get('/api/my-census')).data;
   if (!privacyAccepted || user?.userId !== loadingUser || privacySession !== loadingSession || demo) return;
@@ -378,6 +383,7 @@ function feedback(el, kind, message, duration = 0) {
 }
 let syncProblem = '';
 function showSync() {
+  if(round?.active())return round.paint();
   if (demo) return status('Demostración local');
   const stamp = lastSync ? clockTime(lastSync) : '';
   if (syncProblem) return status(syncProblem + (stamp ? ' Última sincronización correcta · ' + stamp : ''),true);
@@ -542,6 +548,7 @@ function recoveryScreen() {
   };
 }
 function logout() {
+  if(round?.active())return round.end(true);
   captureEvolutionDraft();
   if (!evolutionDrafts.has(draftScope())) return finishLogout();
   confirmAction({title:'Cerrar sesión', message:'Se eliminarán los borradores de evolución que no hayas guardado.',
@@ -668,6 +675,7 @@ async function boot() {
 let lastStatisticsDay = null;
 let refreshSequence = 0;
 async function refresh(force = true) {
+  if(round?.active())return round.sync();
   if (demo || !privacyAccepted || !user) return;
   if (pending) return;
   const refreshingSession = privacySession, epoch = accessEpoch, requestNo = ++refreshSequence;
@@ -784,6 +792,7 @@ function draw() {
   );
   showSync();
   bindMapControls($('.controls'), applyMapFilters);
+  if(!demo)round?.bind();
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.onclick = () => applyMapFilters({mode:button.dataset.mode});
   });
@@ -915,6 +924,7 @@ function renderMap() {
   document
     .querySelectorAll('[data-remove]')
     .forEach(b => (b.onclick = () => removeBed(b.dataset.remove)));
+  round?.restrict();
 
 }
 function card(b) {
@@ -985,13 +995,14 @@ function modal(title, body, actions = '', explanation = '') {
     (explanation ? infoTitle('modal-help', title, 'h2') : '<h2>' + e(title) + '</h2>') +
     '<button id="close" aria-label="Cerrar">×</button></div>' +
     '<div id="modal-error" role="alert" aria-atomic="true"></div>' +
-    '<div class="modalbody">' + (explanation ? infoPanel('modal-help', explanation) : '') + body + '</div>' +
+    '<div class="modalbody">' + (round?.active()?'<div class="round-modal-status" role="status"></div>':'') + (explanation ? infoPanel('modal-help', explanation) : '') + body + '</div>' +
     (actions ? '<div class="modalfoot">' + actions + '</div>' : '');
   $('#close').onclick = close;
   d.classList.toggle('confirm-step', !!d.querySelector('#confirm.danger, #resetCommit, #restore-confirm'));
   const cancel = d.classList.contains('confirm-step') && d.querySelector('#cancel, #resetBack, #restore-cancel');
   if (cancel) cancel.setAttribute('autofocus','');
   watchModal(d);
+  round?.restrict();
   if (!d.open) d.showModal();
   else if (cancel) cancel.focus({preventScroll:true});
 }
@@ -1001,6 +1012,7 @@ function merror(err) {
   else status(fmtErr(err), true);
 }
 function close() {
+  if($('#round-unlock')?.disabled || $('#round-confirm')?.disabled)return;
   askBeforeLeaving(() => {
     if (statsPage && pageNavigation.closeStatisticsCase()) return;
     dismissModal();
@@ -1013,6 +1025,7 @@ function dismissModal() {
   captureEvolutionDraft(); evolutionDraftContext=null;
   $('#modal').querySelector('.document-menu[open]')?.removeAttribute('open');
   if ($('#modal').open) $('#modal').close();
+  if(round?.active()){round.restrict();round.schedule();}
 }
 async function mutate(m, afterSave) {
   if (!demo && !privacyAccepted) { privacyScreen(); return; }
@@ -1031,7 +1044,11 @@ async function mutate(m, afterSave) {
     requestId: crypto.randomUUID(),
   };
   try {
-    if (demo) {
+    if(round?.active()){
+      const local=await round.save(m);
+      if(m.action==='evolve')evolutionDraftContext=null;
+      setCensus(local.census,local.caseIds);
+    } else if (demo) {
       const r = request.action==='restore' ? restoreCase(s,archive.find(c=>c.id===request.archiveId),request.bed,'Demostración') : change(s, request, 'Demostración');
       setCensus(r.next);
       if (r.archive) archive.push(r.archive);
@@ -1061,11 +1078,12 @@ async function mutate(m, afterSave) {
     if (afterSave && (!statisticsDialog || sameDialog)) afterSave();
     // Tasks and transfer actions reopen the dialog. Only leave when the workflow ends.
     if (sameDialog && !statisticsDialog.open) pageNavigation.closeStatisticsCase();
-    notifySuccess(savedMessage(m));
+    notifySuccess(round?.active()?'Guardado en este dispositivo. Pendiente de sincronización.':savedMessage(m));
     return true;
   } catch (err) {
     if (editing) editing.inert = false;
     if (user?.userId !== mutationUser || privacySession !== mutationSession) return false;
+    if(round?.active()){merror(err.message);return false;}
     const conflict = !demo && err?.response?.status === 409;
     const uncertain = !demo && (!err?.response || err.response.status >= 500);
     if (uncertain || conflict) {
@@ -1174,8 +1192,8 @@ function openCase(b) {
       (notes.length
         ? notes.map((n, index) =>
             '<section class="timeline evolution-note"><div class="evolution-heading"><strong>' +
-            displayDate(n.date) + ' · <span title="Hora de registro (Madrid)">' +
-            e(evolutionTime(n) || 'Hora no registrada') + '</span> · ' + e(n.actor) + '</strong>' +
+            displayDate(n.date) + ' · <span title="' + (n.localOnly || n.registeredAt ? 'Hora de redacción' : 'Hora de registro') + ' (Madrid)">' +
+            e(evolutionTime(n) || 'Hora no registrada') + '</span>' + (n.localOnly ? '<small> · Pendiente de envío</small>' : n.registeredAt ? '<small> · Redacción local · Registro '+e(displayDate(madridDay(n.registeredAt)))+' '+e(clockTime(n.registeredAt))+'</small>' : '') + ' · ' + e(n.actor) + '</strong>' +
             '<button type="button" class="copy-evolution" data-copy-evolution="' + index +
             '" aria-label="Copiar texto de esta evolución" title="Copiar texto de esta evolución">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>' +
@@ -1435,6 +1453,7 @@ function evolve(b, c) {
       vigilanceField(c) + planningFields(c) +
       '</form>',
     '<button id="draft-discard">Descartar borrador</button><button class="primary" id="esave">Guardar evolución</button>',
+    round?.active()?'El borrador se guarda cifrado en el dispositivo. Guarda la evolución para enviarla al recuperar la conexión.':
     'El borrador se conserva en esta pestaña durante la sesión. Al guardar la evolución, se publica en el registro con la hora de Madrid en formato de 24 horas (HH:MM).'
   );
   const scope=draftScope(),draft=evolutionDrafts.get(scope,c.id),form=$('#eform');
@@ -1598,14 +1617,15 @@ function choose() {
     const editor = $('#modal-content');
     editor.inert = true;
     try {
-      if (!demo) await registryApi.put('/api/preferences', { caseIds: next });
+      if(round?.active())await round.select(next);
+      else if (!demo) await registryApi.put('/api/preferences', { caseIds: next });
       if (privacySession !== session || user?.userId !== actor || local !== demo) return;
       selected = next;
       if (demo) keepDemo();
       mode = next.length ? 'mine' : 'all';
       if (save.isConnected) {
         dismissModal();
-        notifySuccess('Selección guardada.');
+        notifySuccess(round?.active()?'Selección guardada en el dispositivo.':'Selección guardada.');
       }
       if (!statsPage) renderMap();
     } catch (err) {
@@ -1622,14 +1642,15 @@ async function clearSelectedPatients() {
   chooser.disabled = true;
   const clearingUser = user?.userId, clearingSession = privacySession, clearingDemo = demo;
   try {
-    if (!demo) await registryApi.put('/api/preferences', { caseIds: [] });
+    if(round?.active())await round.select([]);
+    else if (!demo) await registryApi.put('/api/preferences', { caseIds: [] });
     if (user?.userId !== clearingUser || privacySession !== clearingSession || demo !== clearingDemo) return;
     selected = [];
     mode = 'all';
     if (demo) keepDemo();
     renderMap();
     showSync();
-    notifySuccess('Selección borrada.');
+    notifySuccess(round?.active()?'Selección vaciada en el dispositivo.':'Selección borrada.');
   } catch (err) {
     if (button.isConnected) status('No se pudo borrar la selección. ' + fmtErr(err), true);
   } finally {
@@ -2843,6 +2864,7 @@ function help() {
     section(navigationIcon('choose'), 'Tu primer pase', firstSteps() +
       '<p>En el móvil, mantén pulsado un icono para leer su nombre. En el ordenador, pasa el cursor por encima.</p>', 'first-reference') +
     section(navigationIcon('mine'), 'Mapa y Mis pacientes',
+      '<p>Con conexión, pulsa <b>Pase sin conexión</b> en tu dispositivo personal autorizado. Prepara la copia con una frase propia. Si pierdes cobertura, guarda cada cambio y vuelve al mapa para sincronizar. Revisa los avisos antes de finalizar.</p>' +
       '<p>Busca por cama o diagnóstico. En el móvil, abre <b>Filtros</b> y pulsa <b>Aplicar filtros</b>. Los contadores superiores muestran todo el servicio.</p>' +
       '<p>Activa <b>Vigilancia especial</b> para ver solo a los pacientes con ese aviso. Puedes combinarlo con <b>Mis pacientes</b>, la ubicación, el cargo y la búsqueda.</p>' +
       '<p>En <b>Mis pacientes</b>, cada paciente sigue en tu lista aunque cambie de cama y sale al recibir el alta. Pulsa <b>Todos</b> para salir de esa vista.</p>' +
@@ -2880,7 +2902,34 @@ function help() {
   bindReportActions({kind:'manual'}, {prefix:'manual'});
 }
 bindIconHints(document);
-boot();
+if(typeof createRound==='function'){
+  round=createRound({
+    api,validate:validateCensus,normal:()=>loginScreen('Identifícate con la cuenta del pase. Después pulsa «Retomar pase».',false,'plain'),modal,close:dismissModal,escape:e,
+    identity:()=>({id:privacyAccepted && !demo?user?.userId:null,session:privacySession}),
+    identityChanged:(id,lock)=>auth.watchIdentity(id,lock),
+    hasDrafts:()=>evolutionDrafts.has(draftScope()),
+    dirty:()=>pending || document.querySelector('dialog[open]') || !!statsPage,
+    notice:text=>{if($('#modal[open]'))merror(text);else notifySuccess(text);},
+    enter:d=>{
+      clearInterval(timer);window.removeEventListener('focus',refreshOnFocus);
+      invalidateRegistry();reportArchiveCases.clear();
+      demo=false;user={userId:d.userId,name:d.name};role='staff';
+      privacySession=d.session;privacyAccepted=true;
+      evolutionDraftContext=null;evolutionDrafts=round.drafts;
+      setCensus(d.census,d.caseIds);draw();
+    },
+    redraw:d=>{setCensus(d.census,d.caseIds);if(!$('#modal')?.open)renderMap();},
+    clear:async(logout,session)=>{
+      if(logout) {
+        try{await api.post('/api/privacy/end',{privacySession:session});}catch{}
+        try{await auth.signOut();}catch{}
+        sessionStorage.removeItem(privacySessionKey);
+      }
+      location.replace(new URL('./',location.href).href);
+    }
+  });
+  round.gate().then(shown=>{if(!shown)boot();});
+}else boot();
 
 
 

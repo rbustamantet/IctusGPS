@@ -1,3 +1,4 @@
+import { applyOperation } from './offline-operations.js';
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { base, change, restoreCase, date, sevenDays } from './model.js';
 import { statsArchiveRow } from './statistics.js';
@@ -73,6 +74,41 @@ export async function handle(request: Request) {
       return response({ ok: true });
     }
     if (!await acceptance(user.id, session)) throw new Failure(403, 'Acepta el aviso de confidencialidad al entrar.', 'privacy_required');
+    if (route === 'GET /api/offline' || route === 'POST /api/offline') {
+      if (Deno.env.get('PDP_OFFLINE_ENABLED') !== 'true')
+        throw new Failure(403,'El pase sin conexión no está habilitado en este entorno.');
+      if (method === 'GET') {
+        const accepted = await acceptance(user.id,session);
+        if (!accepted) throw new Failure(403,'Renueva la sesión.');
+        const snapshot = checked(await admin.rpc('pdp_my_census',{p_actor:user.id}));
+        return response({...snapshot, userId:user.id, name, acceptedAt:accepted.accepted_at});
+      }
+      const op = body.operation;
+      if (body.userId !== user.id || !uuid(op?.id)) throw new Failure(403,'Comprueba la cuenta del pase.');
+      // The privacy session can be renewed without changing the identity of a queued operation.
+      const hash = await fingerprint({offline:1,operation:op});
+      const receipt = checked(await admin.from('pdp_receipts').select('user_id,fingerprint').eq('id',op.id).maybeSingle());
+      if (receipt) {
+        if (receipt.user_id !== user.id || receipt.fingerprint !== hash)
+          throw new Failure(409,'La operación no coincide con la original.','review');
+        return response({confirmed:op.id});
+      }
+      if (op.action==='selection') {
+        if (![op.add,op.remove].every(ids=>Array.isArray(ids) && ids.length<=150 && ids.every(uuid)))
+          throw new Failure(400,'Selección no válida.','review');
+        checked(await admin.rpc('pdp_offline_selection',{p_actor:user.id,p_session:session,
+          p_request:op.id,p_fingerprint:hash,p_add:op.add,p_remove:op.remove}));
+      } else {
+        const current=await state();
+        let result;
+        try { result=applyOperation(current,op,name); }
+        catch (error) { throw new Failure(409,(error as Error).message,'review'); }
+        checked(await admin.rpc('pdp_commit',{p_actor:user.id,p_session:session,
+          p_expected:current.revision,p_request:op.id,p_fingerprint:hash,p_next:result.next,
+          p_archive:null,p_admission:null,p_action:op.action,p_bed:result.bed,p_case:op.caseId}));
+      }
+      return response({confirmed:op.id});
+    }
     if (route === 'GET /api/census') return response(await state());
     if (route === 'GET /api/my-census')
       return response(checked(await admin.rpc('pdp_my_census', { p_actor: user.id })));

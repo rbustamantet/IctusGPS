@@ -16,6 +16,11 @@ export const client = configured ? createClient(config.supabaseUrl, config.publi
 }) : null;
 
 export const auth = {
+  watchIdentity(id,lock) {
+    client?.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT' || (session?.user?.id && session.user.id!==id)) lock();
+    });
+  },
   async getUser() {
     if (!client) return null;
     const { data: sessionData } = await client.auth.getSession();
