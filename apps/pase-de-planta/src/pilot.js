@@ -65,6 +65,7 @@ const navigationIcons = {
   stats: '<path d="M3 3v18h19"/><rect x="7" y="12" width="3" height="6" rx=".4"/><rect x="13" y="7" width="3" height="11" rx=".4"/><rect x="19" y="3" width="3" height="15" rx=".4"/>',
   demo: '<circle cx="12" cy="12" r="9"/><path d="m10 7 7 5-7 5Z"/>',
   options: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>',
   archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8m-10 4h6"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 5a3.5 3.5 0 0 1 0 6.7M18 14a5 5 0 0 1 4 5v1"/>',
   registry: '<path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6m-6 5h6"/>',
@@ -401,7 +402,7 @@ function notifySuccess(text) {
 function savedMessage(change) {
   const tasks = {add:'Pendiente añadido.', remove:'Pendiente eliminado.',
     toggle:change.done ? 'Pendiente completado.' : 'Pendiente reabierto.'};
-  const messages = {admit:'Ingreso registrado.', edit:'Ficha guardada.', evolve:'Evolución guardada.',
+  const messages = {trashEvolution:'Evolución enviada a la papelera.', restoreEvolution:'Evolución recuperada.', admit:'Ingreso registrado.', edit:'Ficha guardada.', evolve:'Evolución guardada.',
     move:'Cambio de cama registrado.', discharge:'Alta registrada.', restore:'Ingreso recuperado.',
     addBed:'Cama añadida.', removeBed:'Cama eliminada.', task:tasks[change.taskAction],
     transfer:change.stage === 'declined' ? 'Denegación registrada.' : 'Traslado actualizado.'};
@@ -643,6 +644,7 @@ async function boot() {
     if (new URLSearchParams(location.search).get('recovery') === '1') { recoveryScreen(); return; }
     const me = (await api.get('/api/me')).data;
     role = me.role;
+    user.noteCustodian = me.noteCustodian === true && me.userId === user.userId;
     if (!['staff', 'admin', 'owner'].includes(role)) {
       clearPrivacySession();
       shell(
@@ -701,6 +703,7 @@ function secondaryMenu() {
   return '<details id="secondary-menu" class="secondary-menu">' +
     '<summary class="nav-icon-button" title="Opciones" aria-label="Opciones">' + navigationIcon('options') + '</summary><div class="secondary-menu-panel" role="group" aria-label="Opciones del registro">' +
     '<button type="button" id="archive">' + navigationIcon('archive') + 'Archivo</button>' +
+    (canManageNotes() ? '<button type="button" id="note-bin">' + navigationIcon('trash') + 'Papelera de evoluciones</button>' : '') +
     '<button type="button" id="team">' + navigationIcon('team') + 'Equipo</button>' +
     '<button type="button" id="resetRegistry" class="danger">' + navigationIcon('registry') + 'Registro</button>' +
     '</div></details>';
@@ -793,6 +796,7 @@ function draw() {
   $('#selectBeds').onclick = choose;
   $('#clearSelection').onclick = clearSelectedPatients;
   $('#activity24').onclick = showActivity;
+  $('#note-bin')?.addEventListener('click',()=>openNoteBin());
   $('#archive').onclick = () => openArchive();
   $('#stats').onclick = showStats;
   $('#team')?.addEventListener('click', showTeam);
@@ -1036,7 +1040,9 @@ async function mutate(m, afterSave) {
         demoCounts[r.admission] = (demoCounts[r.admission] || 0) + 1;
       keepDemo();
     } else {
-      const result = (await registryApi.post(m.action==='restore' ? '/api/restore' : '/api/change', request)).data;
+      const route = ['trashEvolution','restoreEvolution'].includes(m.action) ? '/api/evolution-trash' :
+        m.action==='restore' ? '/api/restore' : '/api/change';
+      const result = (await registryApi.post(route, request)).data;
       if (!privacyAccepted || user?.userId !== mutationUser || privacySession !== mutationSession || demo) return;
       if (!result || result.revision <= request.revision) throw new Error('No se ha confirmado la revisión del registro.');
       setCensus(result);
@@ -1141,6 +1147,90 @@ function vigilanceField(c) {
     '<input type="checkbox" name="vigilance" ' + (c.vigilance ? 'checked' : '') + '>' +
     '<span>Vigilancia especial</span></label>';
 }
+const canManageNotes = () => !demo && role === 'owner' && user?.noteCustodian === true;
+function noteLabel(n) {
+  return e(displayDate(n.date)) + ' · ' + e(evolutionTime(n) || 'Hora no registrada') + ' · ' + e(n.actor || 'Profesional');
+}
+function noteCards(notes) {
+  return notes.map((n,index) =>
+    '<section class="timeline evolution-note"><div class="evolution-heading"><strong>' + noteLabel(n) +
+    '</strong><div class="note-actions"><button type="button" class="copy-evolution" data-copy-evolution="' + index +
+    '" aria-label="Copiar texto de esta evolución" title="Copiar texto de esta evolución">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button>' +
+    (canManageNotes() && n.id ? '<button type="button" class="copy-evolution trash-note" data-trash-note="' + index +
+      '" aria-label="Mover esta evolución a la papelera" title="Mover esta evolución a la papelera">' + navigationIcon('trash') + '</button>' : '') +
+    '</div></div><p>' + e(n.text) + '</p><span class="copy-note-status sr-only" role="status"></span></section>'
+  ).join('');
+}
+function bindNotes(c,notes,back) {
+  $('#modal').querySelectorAll('[data-copy-evolution]').forEach(button => {
+    button.onclick = () => copyEvolution(button, notes[Number(button.dataset.copyEvolution)].text);
+  });
+  if (!canManageNotes()) return;
+  $('#modal').querySelectorAll('[data-trash-note]').forEach(button => {
+    const note = notes[Number(button.dataset.trashNote)];
+    button.onclick = () => askBeforeLeaving(() => confirmNoteChange({
+      caseId:c.id,bed:c.bed,note,archived:!!c.dischargedAt
+    },false,back));
+  });
+}
+function archivedNotes(c) {
+  if (!canManageNotes()) return;
+  const notes = orderedEvolutions(c);
+  modal('Evoluciones · ' + c.bed, '<div class="clinical">' + noteCards(notes) + '</div>',
+    '<button id="back">Volver al resumen</button>');
+  $('#back').onclick = () => showSummary([c]);
+  bindNotes(c,notes,()=>archivedNotes(c));
+}
+function confirmNoteChange(entry,restore,back) {
+  if (!canManageNotes()) return;
+  const {caseId,bed,note,archived,currentBed} = entry;
+  const location = archived ? 'Alta archivada · ' : 'Cama ';
+  modal(restore ? '¿Recuperar esta evolución?' : '¿Mover esta evolución a la papelera?',
+    '<div class="sectioninfo">' + location + e(currentBed || bed) + '</div>' +
+    '<section class="timeline evolution-note"><strong>' + noteLabel(note) + '</strong><p>' + e(note.text) + '</p></section>' +
+    '<p>' + (restore ? 'La nota volverá al ingreso original con su fecha, hora y autoría.' :
+      'Dejará de aparecer en la ficha y en los nuevos resúmenes e informes. Podrás recuperarla desde Opciones → Papelera de evoluciones.') + '</p>',
+    '<button id="cancel">Cancelar</button><button id="confirm" class="' + (restore ? 'primary' : 'danger') +
+    '">' + (restore ? 'Recuperar evolución' : 'Mover a la papelera') + '</button>');
+  $('#cancel').onclick=back;
+  $('#confirm').onclick=()=>{
+    if (!canManageNotes()) return;
+    mutate({action:restore ? 'restoreEvolution' : 'trashEvolution', caseId, noteId:note.id, confirmed:true},()=>{
+      reportArchiveCases.delete(caseId);
+      const active=Object.values(s.cases).find(c=>c.id===caseId);
+      if (active) openCase(active.bed);
+      else openArchive();
+    });
+  };
+}
+async function openNoteBin(offset=0) {
+  if (!canManageNotes()) return;
+  modal('Papelera de evoluciones','<p role="status">Cargando evoluciones…</p>');
+  const ticket=dialogSequence, epoch=accessEpoch;
+  const valid=()=>ticket===dialogSequence && sessionValid(epoch) && canManageNotes();
+  try {
+    const {items,more}=(await registryApi.get('/api/evolution-trash',{params:{offset}})).data;
+    if (!valid()) return;
+    modal('Papelera de evoluciones',items.length ? items.map((item,index)=>
+      '<section class="bin-item"><div class="bin-heading"><strong>' + e(item.bed) +
+      (item.archived ? ' · Alta archivada' : item.currentBed && item.currentBed!==item.bed ? ' → ' + e(item.currentBed) : '') +
+      '</strong><small>Eliminada el ' + e(displayDate(madridDay(item.deletedAt))) + ' · ' + e(clockTime(item.deletedAt)) + '</small></div>' +
+      '<strong>' + noteLabel(item.note) + '</strong><p>' + e(item.note.text) + '</p>' +
+      '<button data-recover-note="' + index + '">Recuperar</button></section>').join('') :
+      '<p class="empty">' + (offset ? 'No hay más evoluciones.' : 'La papelera está vacía.') + '</p>',
+      (offset ? '<button id="bin-prev">Anterior</button>' : '') + (more ? '<button id="bin-next">Siguiente</button>' : '') +
+      '<button id="back">Cerrar</button>');
+    $('#back').onclick=close;
+    $('#bin-prev')?.addEventListener('click',()=>openNoteBin(Math.max(0,offset-20)));
+    $('#bin-next')?.addEventListener('click',()=>openNoteBin(offset+20));
+    $('#modal').querySelectorAll('[data-recover-note]').forEach(button=>{
+      button.onclick=()=>confirmNoteChange(items[Number(button.dataset.recoverNote)],true,()=>openNoteBin(offset));
+    });
+  } catch(err) {
+    if (valid()) modal('Papelera de evoluciones',alertPanel(fmtErr(err)));
+  }
+}
 function openCase(b) {
   const c = s.cases[b];
   if (!c) {
@@ -1168,15 +1258,7 @@ function openCase(b) {
       e(c.observations || 'No consta') +
       '</div><h3>Evoluciones</h3>' +
       (notes.length
-        ? notes.map((n, index) =>
-            '<section class="timeline evolution-note"><div class="evolution-heading"><strong>' +
-            displayDate(n.date) + ' · <span title="Hora de registro (Madrid)">' +
-            e(evolutionTime(n) || 'Hora no registrada') + '</span> · ' + e(n.actor) + '</strong>' +
-            '<button type="button" class="copy-evolution" data-copy-evolution="' + index +
-            '" aria-label="Copiar texto de esta evolución" title="Copiar texto de esta evolución">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>' +
-            '<p>' + e(n.text) + '</p><span class="copy-note-status sr-only" role="status"></span></section>'
-          ).join('')
+        ? noteCards(notes)
         : '<p class="muted">Sin evoluciones registradas</p>') +
       '</div>',
     '<button id="edit">Editar ficha</button><button id="move">Mover de cama</button><button id="transferOpen">↗ Traslado</button><button class="primary" id="evolve">＋ Evolución</button>'
@@ -1186,9 +1268,7 @@ function openCase(b) {
   $('#transferOpen').onclick = () => askBeforeLeaving(() => transferForm(b));
   $('#evolve').onclick = () => askBeforeLeaving(() => evolve(b, c));
   bindTasks(b,c);
-  $('#modal').querySelectorAll('[data-copy-evolution]').forEach(button => {
-    button.onclick = () => copyEvolution(button, notes[Number(button.dataset.copyEvolution)].text);
-  });
+  bindNotes(c,notes,()=>openCase(b));
 }
 function taskPanel(c) {
   const tasks = caseTasks(c);
@@ -1637,7 +1717,7 @@ function resetMenu() {
   if (demo || role !== 'owner') return;
   modal('Administrar registro · Solo propietario',
     '<div class="reset-options">' +
-    '<button id="resetAdmissions" class="reset-option"><strong>Borrar todos los datos de ingresos</strong><small>Elimina casos activos, altas archivadas y estadísticas. Conserva todas las camas.</small></button>' +
+    '<button id="resetAdmissions" class="reset-option"><strong>Borrar todos los datos de ingresos</strong><small>Elimina casos activos, altas archivadas, papelera y estadísticas. Conserva todas las camas.</small></button>' +
     '<button id="resetMap" class="reset-option"><strong>Restablecer mapa completo</strong><small>Elimina los mismos datos y las camas adicionales. Conserva las camas fijas del servicio.</small></button></div>' +
     '<p class="reset-warning">Estas operaciones afectan al registro compartido de todo el equipo.</p>',
     '<button id="cancelReset">Cancelar</button>');
@@ -1649,7 +1729,7 @@ function confirmReset(mode) {
   if (demo || role !== 'owner') return;
   const map = mode === 'map';
   modal(map ? 'Restablecer mapa completo' : 'Borrar datos de ingresos',
-    '<p class="reset-warning">Se eliminarán los casos activos, las altas archivadas y las estadísticas de ingresos.' +
+    '<p class="reset-warning">Se eliminarán los casos activos, las altas archivadas, la papelera de evoluciones y las estadísticas de ingresos.' +
     (map ? ' También desaparecerán las camas adicionales; las camas fijas se conservarán.' : ' Se conservará el mapa de camas.') +
     ' Esta acción no se puede deshacer desde la aplicación.</p>' +
     '<p>Para confirmar, escribe <strong>BORRAR</strong>.</p>' +
@@ -1898,8 +1978,10 @@ function showSummary(cs, layout='full', collection=null) {
     reportStatusPanel() + '<pre id="summary">' + e(emptyVisible
       ? 'No hay pacientes visibles. Revisa los filtros o la búsqueda del mapa.'
       : text || 'No hay pacientes en este resumen.') + '</pre>',
-    empty ? '' : '<button id="copy">Copiar texto</button>' + documentMenu()
+    empty ? '' : (canManageNotes() && cs.length===1 && cs[0]?.dischargedAt && cs[0].evolutions?.length ?
+      '<button id="archived-notes">Evoluciones</button>' : '') + '<button id="copy">Copiar texto</button>' + documentMenu()
   );
+  $('#archived-notes')?.addEventListener('click',()=>archivedNotes(cs[0]));
   $('#summary-layout')?.addEventListener('change',event=>collection ? showAllSummary(event.target.value,collection.scope) : showSummary(cs,event.target.value));
   $('#summary-scope')?.addEventListener('change',event=>showAllSummary(layout,event.target.value));
   if (empty) return;

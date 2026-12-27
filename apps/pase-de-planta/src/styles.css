@@ -1982,3 +1982,13 @@ button.stat-kpi::after {
   .access-switch button { padding: 4px; }
   .first-steps li { gap: 8px; font-size: .835rem; }
 }
+
+#secondary-menu .secondary-menu-panel:has(#note-bin) { width: 15.5rem; }
+.note-actions { display: flex; flex: none; gap: 8px; }
+.copy-evolution.trash-note { color: #a5343e; border-color: #dfb2b8; }
+.copy-evolution.trash-note:hover { background: #fff1f1; }
+.bin-item { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 12px; font-size: .9rem; }
+.bin-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 10px; color: #123b77; }
+.bin-heading small { color: #53687d; }
+.bin-item p, .evolution-note p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bin-item button { color: #123b77; }

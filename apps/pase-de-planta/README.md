@@ -206,3 +206,11 @@ Las fuentes Inter y Manrope se cargan localmente solo para este informe. Las ver
 Los iconos de información de Estadísticas también se usan en el acceso, las unidades intermedias, la selección de pacientes, la creación y el cambio de cama, las evoluciones, los traslados y sus demoras, Últimas 24 horas, Archivo y Equipo. La ayuda se despliega junto al título, sin enviar formularios. Se cierra con otra pulsación o con Escape. Dentro de una ventana, Escape cierra primero la ayuda abierta.
 
 Permanecen visibles los avisos de confidencialidad, errores, datos incompletos, borradores recuperados, alcance del resumen, fecha de los hitos, registro del alta por separado, permisos y confirmaciones de operaciones sobre el registro.
+
+## Papelera de evoluciones (0.3.40)
+
+La migración de la papelera vincula la cuenta del único propietario activo y confirmado. Si no había cuentas durante la instalación inicial, un administrador de base de datos debe insertar explícitamente el UUID verificado en pdp_private.note_custodian(user_id). Un segundo propietario no hereda la función. Cada operación exige que el titular siga siendo propietario y conserve una sesión con aceptación vigente.
+
+Para retirar una evolución, abrir la ficha y pulsar la papelera junto a Copiar. En un alta, elegir Archivo → Resumen → Evoluciones. Para recuperarla, ir a Opciones → Papelera de evoluciones. La nota se guarda íntegra y se recupera en el mismo ingreso, en su posición original, incluso después de un traslado o alta. El registro de actividad conserva los eventos históricos sin el cuerpo de la nota. La auditoría conserva la operación, la cuenta, el ingreso y el identificador de evolución.
+
+La papelera no tiene vencimiento automático. La limpieza integral de ingresos o del mapa también vacía la papelera. No aplicar el antiguo script de reversión de la migración de episodios sobre este esquema.

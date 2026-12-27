@@ -8,7 +8,9 @@ async function run(key,fn,role='staff',width=1366){
 const p=await b.newPage({viewport:{width,height:820},locale:'es-ES',timezoneId:'Europe/Madrid',hasTouch:width<550,isMobile:width<550,permissions:['clipboard-write','clipboard-read']});
 const errors=[]; p.setDefaultTimeout(6000);p.on('pageerror',e=>errors.push(e.message));
 const $=s=>p.locator(s).first(),c=async s=>{await $(s).click();await sleep(50)},f=(s,v)=>$(s).fill(v), sel=(s,v)=>$(s).selectOption(v), txt=s=>$(s).innerText(),bed='[data-open="B4UI1"]',url='http://127.0.0.1:8745/www/pase-de-planta/';
-const d=m.demoData(),st={census:d.s,caseIds:[]},arc=[{...d.s.cases.B4UI1,diagnosis:'ALTA FICTICIA CONTROL',dischargedAt:'2026-07-01T22:40:00Z',id:crypto.randomUUID()}],opt={delay:0,ok:true,revoked:false,invite:false};
+const d=m.demoData();
+if(key.startsWith('bin'))d.s=m.change(d.s,{action:'evolve',caseId:d.s.cases.B4UI1.id,bed:'B4UI1',text:'Ficticia de control'},'Otro servicio').next;
+const st={census:d.s,caseIds:[]},arc=[{...d.s.cases.B4UI1,diagnosis:'ALTA FICTICIA CONTROL',dischargedAt:'2026-07-01T22:40:00Z',id:crypto.randomUUID()}],opt={delay:0,ok:true,revoked:false,invite:false};
 await p.addInitScript(()=>Object.defineProperty(window,'showSaveFilePicker',{value:undefined}));
 await p.route('**/*',async r=>{
 const req=r.request(),l=new URL(req.url()),reply=async(json,status=200)=>r.fulfill({json,status}).catch(()=>{});
@@ -23,7 +25,22 @@ if(l.pathname==='/auth/v1/logout')return reply({});
 if(l.pathname.endsWith('/pase-de-planta')){
 const {path,body}=req.postDataJSON();
 switch(path){
-case '/api/me':return reply({role});
+case '/api/me':return reply({role,userId:u.id,noteCustodian:key.startsWith('bin') && !key.includes('other')});
+case '/api/evolution-trash':{
+ if(req.postDataJSON().method==='GET')return reply({items:opt.bin||[],more:false});
+ const cs=Object.values(st.census.cases).concat(arc);
+ const target=cs.find(x=>x.id===body.caseId);
+ if(body.confirmed!==true||body.revision!==st.census.revision||!target)return reply({},409);
+ if(body.action==='trashEvolution'){
+   const note=target.evolutions.find(x=>x.id===body.noteId);
+   if(!note)return reply({},409);
+   opt.bin=[{note,bed:target.bed,caseId:target.id,deletedAt:new Date().toISOString(),archived:!!target.dischargedAt}];
+   target.evolutions=target.evolutions.filter(x=>x!==note);
+ }else{
+   target.evolutions.push(opt.bin[0].note);opt.bin=[];
+ }
+ st.census.revision++;return reply(st.census);
+}
 case '/api/privacy/status':return reply({accepted:!!opt.accepted,version:reg.PRIVACY_NOTICE_VERSION});
 case '/api/privacy/accept':opt.accepted=true;return reply({accepted:true,version:reg.PRIVACY_NOTICE_VERSION});
 case '/api/privacy/end':return reply({});
@@ -43,6 +60,26 @@ await p.goto(url);await f('#access-email',u.email);await f('#access-password','s
 await fn({p,$,c,f,sel,txt,bed,st,arc,opt});assert.deepEqual(errors,[]);console.log(key,"OK")
 }catch(e){console.error(key,e.message.slice(0,500));process.exitCode=1;}finally{await p.close({runBeforeUnload:false})}}
 const tests=[
+...[390,1366].map(width=>['bin'+width,async({p,c,$,txt,bed,st,opt})=>{
+ await c(bed);await c('[data-trash-note]');assert.match(await txt('#modal'),/Ficticia de control/);
+ assert.equal(await $('#modal').evaluate(d=>d.scrollWidth>d.clientWidth),false);
+ await c('#cancel');assert.ok(!opt.bin);await c('[data-trash-note]');await c('#confirm');
+ await $('[data-copy-evolution]').waitFor({state:'detached'});
+ assert.equal(st.census.cases.B4UI1.evolutions.length,0);
+ await c('#close');await c('#secondary-menu summary');
+ assert.ok(await $('#note-bin').isVisible());
+ const box=await $('#note-bin').boundingBox();assert.ok(box.x>=0 && box.x+box.width<=width);
+ await c('#note-bin');await c('[data-recover-note]');await c('#confirm');
+ await $('[data-trash-note]').waitFor();assert.match(await txt('.evolution-note'),/Ficticia de control/);
+ await c('#close');await c('#secondary-menu summary');await c('#archive');await c('[data-archive]');
+ await c('#archived-notes');await c('[data-trash-note]');await c('#confirm');
+ await $('[data-archive]').waitFor();assert.equal(opt.bin[0].archived,true);
+ await c('#close');await c('#secondary-menu summary');await c('#note-bin');await c('[data-recover-note]');await c('#confirm');
+ await $('[data-archive]').waitFor();await c('[data-archive]');assert.match(await txt('#summary'),/Ficticia de control/);
+},'owner',width]),
+...['admin','owner','staff'].map(role=>['bin-other-'+role,async({c,$,bed})=>{
+ assert.equal(await $('#note-bin').count(),0);await c(bed);assert.equal(await $('[data-trash-note]').count(),0);
+},role]),
 ['01',async({c,opt,$})=>{
  opt.delay=850;await c('#archive');await c('#logout');await sleep(1000);
  assert.ok(await $('#signin').isVisible());assert.equal(await $('[data-archive]').count(),0);

@@ -56,7 +56,11 @@ export async function handle(request: Request) {
     const query = rawQuery && typeof rawQuery === 'object' && !Array.isArray(rawQuery) ? rawQuery : {};
     const route = method + ' ' + path;
     const name = member?.name || String(user.user_metadata?.full_name || email).slice(0, 120);
-    if (route === 'GET /api/me') return response({ userId: user.id, name, role: member?.active ? member.role : null });
+    if (route === 'GET /api/me') {
+      const noteCustodian = member?.active && member.role === 'owner' &&
+        checked(await admin.rpc('pdp_note_bin', {p_actor:user.id, p_op:'access'})) === true;
+      return response({ userId: user.id, name, role: member?.active ? member.role : null, noteCustodian });
+    }
     if (!member?.active) throw new Failure(403, 'Tu correo todavía no está autorizado. Contacta con la persona responsable.');
     const session = query.privacySession || body.privacySession;
     if (route === 'GET /api/privacy/status') return response({ accepted: !!await acceptance(user.id, session), version: PRIVACY_NOTICE_VERSION });
@@ -73,6 +77,21 @@ export async function handle(request: Request) {
       return response({ ok: true });
     }
     if (!await acceptance(user.id, session)) throw new Failure(403, 'Acepta el aviso de confidencialidad al entrar.', 'privacy_required');
+    if (route === 'GET /api/evolution-trash' || route === 'POST /api/evolution-trash') {
+      if (member.role !== 'owner') throw new Failure(403,'Solo el propietario designado puede gestionar evoluciones.');
+      const actor = {p_actor:user.id, p_session:session};
+      if (method === 'GET') {
+        const offset = Number(query.offset ?? 0);
+        if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647)
+          throw new Failure(400,'Página no válida.');
+        return response(checked(await admin.rpc('pdp_note_bin',{...actor,p_op:'list',p_offset:offset})));
+      }
+      if (!['trashEvolution','restoreEvolution'].includes(body.action) || body.confirmed !== true ||
+          !Number.isSafeInteger(body.revision) || body.revision < 0 || !uuid(body.caseId) ||
+          !uuid(body.noteId) || !uuid(body.requestId)) throw new Failure(400,'Confirma una evolución válida.');
+      return response(checked(await admin.rpc('pdp_note_bin',{...actor,p_op:body.action,p_expected:body.revision,
+        p_request:body.requestId,p_fingerprint:await fingerprint(body),p_episode:body.caseId,p_note:body.noteId})));
+    }
     if (route === 'GET /api/census') return response(await state());
     if (route === 'GET /api/my-census')
       return response(checked(await admin.rpc('pdp_my_census', { p_actor: user.id })));
