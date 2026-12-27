@@ -459,7 +459,7 @@ function alertPanel(text) {
 }
 function loginScreen(msg = '', creating = false, kind = 'error', email = '') {
   const title = creating ? 'Crear mi cuenta' : 'Acceso del equipo';
-  shell('<main class="welcome access-page"><div class="intro"><div class="intro-heading"><img src="./resources/cama-512.png" alt=""><h1>Pase de Planta</h1></div><p class="intro-tagline">El mapa compartido para el pase de visita de Neurología.</p><div class="features"><span>Mapa de camas</span><span>Evolución y archivo</span><span>Informes A4</span></div></div><section class="login">' +
+  shell('<main class="welcome access-page"><div class="intro"><div class="intro-heading"><img src="./resources/cama-512.png" alt=""><h1>Lo esencial, <span>a pie de cama.</span></h1></div><p class="intro-tagline">Consulta la información de tus pacientes, registra su evolución y coordina las tareas pendientes con el resto del equipo.</p><div class="features"><span>Mapa de camas</span><span>Evolución clínica</span><span>Tareas y traslados</span></div></div><section class="login">' +
     (configured ? infoHeading('access-help', title, 'Utiliza el correo autorizado por el responsable del equipo. No es necesario que sea de Gmail. Si ya tienes cuenta, entra con tu contraseña.', 'h2') : '<h2>' + title + '</h2>') +
     '<p id="access-message" role="status"></p>' +
     (!configured ? '<p role="status" data-feedback="info">La conexión del registro compartido está pendiente. Ya puedes probar todas las funciones con los casos ficticios de la demostración local.</p>' :

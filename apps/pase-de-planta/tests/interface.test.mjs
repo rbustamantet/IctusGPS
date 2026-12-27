@@ -1081,7 +1081,9 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   assert.equal(dom.window.sessionStorage.getItem('pase-evolution-drafts-v1'),null);
   assert.ok($('#demo'));
   assert.equal($('.privacy-banner'),null);
-  assert.ok($('.intro-heading h1'));
+  assert.equal($('.intro-heading h1').textContent,'Lo esencial, a pie de cama.');
+  assert.equal($('.intro-tagline').textContent,'Consulta la información de tus pacientes, registra su evolución y coordina las tareas pendientes con el resto del equipo.');
+  assert.deepEqual(Array.from($('.features').children, el => el.textContent),['Mapa de camas','Evolución clínica','Tareas y traslados']);
   assert.equal($('.intro-tagline').previousElementSibling.className,'intro-heading');
   vm.runInContext("user={userId:'owner'};role='owner';privacyScreen()",ctx);
   assert.match($('.privacy-check').textContent,/no introducir datos identificativos/);
