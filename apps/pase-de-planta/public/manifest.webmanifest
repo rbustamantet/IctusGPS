@@ -6,7 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#eff4f9",
+  "background_color": "#0f3d83",
   "theme_color": "#123b77",
   "icons": [
     {"src":"./resources/cama-192.png","sizes":"192x192","type":"image/png"},

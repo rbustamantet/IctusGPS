@@ -10,11 +10,83 @@
   <link rel="icon" href="./resources/cama-512.png" type="image/png">
   <link rel="apple-touch-icon" href="./resources/cama-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script type="module" crossorigin src="/www/pase-de-planta/assets/index-BGGqjwvi.js"></script>
-  <link rel="modulepreload" crossorigin href="/www/pase-de-planta/assets/report-model-BH3UV8sv.js">
+  <style>
+    /* The first frame is independent of the app bundle and connection check. */
+    #pdp-splash:not([hidden]) {
+      position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
+      overflow: hidden; background: radial-gradient(ellipse at center, #144d98, #0f3d83 65%);
+      animation: pdp-leave 1s linear both;
+    }
+    #pdp-splash .pdp-mark {
+      display: flex; flex-direction: column; align-items: center;
+      color: white; font: 700 clamp(26px, 9.2vmin, 52px)/1.1 'Segoe UI', Arial, sans-serif;
+      letter-spacing: -.04em; text-shadow: 0 0 .32em #d2f3ff66;
+      animation: pdp-focus 1s both;
+    }
+    #pdp-splash img {
+      width: min(36vmin, 192px); height: auto; margin-bottom: .48em;
+      filter: drop-shadow(0 0 12px #38ebff45);
+    }
+    #pdp-splash small {
+      align-self: flex-end; color: #0f3d83; background: white; text-shadow: none;
+      font-size: .29em; font-weight: 800; letter-spacing: .06em; line-height: 1;
+      margin-top: .5em; padding: .38em .6em; border-radius: .36em;
+    }
+    @keyframes pdp-focus {
+      0% { opacity: 0; transform: scale(1.06, .04); filter: blur(6px); }
+      16%, 74% { opacity: 1; transform: scale(1); filter: blur(0); }
+      88%, 100% { opacity: 0; transform: scale(1.09, .03); filter: blur(2px); }
+    }
+    @keyframes pdp-leave {
+      0%, 81% { opacity: 1; }
+      100% { opacity: 0; visibility: hidden; }
+    }
+    @media print, (prefers-reduced-motion: reduce) {
+      #pdp-splash:not([hidden]) { display: none; }
+    }
+  </style>
+  <script type="module" crossorigin src="/www/pase-de-planta/assets/index-m4Q7Uich.js"></script>
+  <link rel="modulepreload" crossorigin href="/www/pase-de-planta/assets/report-model-BjQK0TuF.js">
   <link rel="stylesheet" crossorigin href="/www/pase-de-planta/assets/index-DaO2eVXU.css">
 </head>
 <body>
+  <div id="pdp-splash" hidden aria-hidden="true">
+    <div class="pdp-mark">
+      <img src="./resources/cama-192.png" width="192" height="192" alt="">
+      Pase de Planta
+      <small>ICTUS GPS</small>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const splash = document.getElementById('pdp-splash');
+      const key = 'pdp-splash-seen';
+      try {
+        const seen = sessionStorage.getItem(key);
+        if (!seen) sessionStorage.setItem(key, '1');
+        const params = new URLSearchParams(location.search);
+        if (seen || params.has('recovery') || params.has('code') || location.hash ||
+            matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          splash.remove();
+          return;
+        }
+      } catch {
+        splash.remove();
+        return;
+      }
+      const close = () => {
+        clearTimeout(timer);
+        document.removeEventListener('focusin', close);
+        window.removeEventListener('pagehide', close);
+        splash.remove();
+      };
+      const timer = setTimeout(close, 1050);
+      splash.addEventListener('click', close);
+      document.addEventListener('focusin', close);
+      window.addEventListener('pagehide', close);
+      splash.hidden = false;
+    })();
+  </script>
   <div id="app"><p>Preparando Pase de Planta…</p></div>
   <noscript>Pase de Planta necesita JavaScript para mostrar el registro.</noscript>
 </body>
