@@ -1038,10 +1038,39 @@ test('standalone UI: synthetic map, notes, reports, statistics, manual and logou
   $('#restore-confirm').click();await turn();assert.ok($('#modal').textContent.includes('Nota de prueba de interfaz.'));
   assert.equal(vm.runInContext('archive.length',ctx),0);
   $('#close').click();$('#help').click();await turn();await turn();
+  assert.equal($('#modal h2').textContent,'Manual rápido');
+  const quick=$('#modal .quick-help');
+  assert.match(quick.querySelector('.help-privacy').textContent,/identificar a pacientes/);
+  assert.equal(quick.querySelector('.help-privacy').closest('details'),null);
+  const topics=[...quick.querySelectorAll('details')];
+  assert.equal(topics.length,6);
+  assert.ok(topics.every(t=>!t.open && t.getAttribute('name')==='quick-help' && t.querySelector('summary svg')));
+  assert.ok(quick.textContent.trim().split(/\s+/).length<500);
+  assert.doesNotMatch(quick.textContent,/Versión|Site antiguo|Opciones/);
+  for (const action of ['Quitar filtros','Cerrar con borrador','Recuperar alta','Pacientes visibles','Informe diario']) {
+    assert.ok(quick.textContent.includes(action));
+  }
+  for (const topic of topics) {
+    const summary=topic.querySelector('summary');
+    summary.click();assert.equal(topic.open,true);
+    summary.click();assert.equal(topic.open,false);
+  }
+  assert.equal($('#modal .modalfoot .manual-pdf').target,'_blank');
   assert.match($('#modal a').getAttribute('href'),/Manual_Pase_de_Planta.pdf/);
   checkDocument('manual');$('#manual-document summary').click();
   $('#manual-download').click();assert.equal($('#manual-document').open,false);await turn();await turn();
   assert.equal(outputs.at(-1)[1],'Manual_Pase_de_Planta.pdf');
+  $('#close').click();
+  const loadManual=ctx.loadManualPdf;
+  ctx.loadManualPdf=async()=>{throw new Error('PDF no disponible');};
+  $('#help').click();await turn();
+  assert.ok($('#manual-download').disabled);
+  assert.equal($('#manual-status button').textContent,'Reintentar');
+  $('.first-reference summary').click();
+  ctx.loadManualPdf=loadManual;
+  $('#manual-status button').click();await turn();
+  assert.ok($('.first-reference').open && !$('#manual-download').disabled);
+  assert.equal($('#manual-status').textContent,'');
   $('#close').click();$('#logout').click();await turn();
   assert.equal(dom.window.sessionStorage.getItem('pase_demo_fictional_v1'),null);
   assert.equal(dom.window.sessionStorage.getItem('pase-evolution-drafts-v1'),null);
@@ -1174,6 +1203,10 @@ test('only the owner gets the secondary menu and its three labelled icons', asyn
     assert.equal($('#secondary-menu').open, false);
     assert.match($('#modal h2').textContent, /Administrar registro/);
     $('#cancelReset').click(); assert.equal($('#modal').open, false);
+    ctx.loadManualPdf=async()=>new Blob(['%PDF-test']);
+    $('#help').click();await turn();
+    assert.match($('.quick-help').textContent,/Opciones.*Archivo/);
+    $('#close').click();
     assert.deepEqual(writes, []);
     let signedOut = false;
     ctx.auth.signOut = async () => { signedOut = true; };
