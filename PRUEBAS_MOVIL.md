@@ -4,10 +4,14 @@ Este paquete sirve únicamente para probar la aplicación en el propio dispositi
 
 ## Inicio
 
-1. Descomprime Pase_de_Planta_0.4.0_PRUEBAS.zip en una carpeta nueva. Comprueba que contenga index.html, config.json, round-sw.js y las carpetas assets y resources.
+1. Descomprime Pase_de_Planta_0.4.0_PRUEBAS_R2.zip en una carpeta nueva. Comprueba que contenga index.html, config.json, round-sw.js y las carpetas assets y resources.
 2. En un servidor local de archivos estáticos, selecciona solo esa carpeta y restringe el acceso al propio dispositivo (127.0.0.1). Selecciona el puerto 4173. No habilites PHP, ejecución de scripts del servidor ni acceso desde la red local. En ordenador con Python 3 también puedes ejecutar desde la carpeta `python -m http.server 4173 --bind 127.0.0.1`.
 3. Abre http://127.0.0.1:4173/ en Chrome. Si se ve el código de la página o no carga, comprueba la carpeta raíz y que el servidor sirva los archivos .js como JavaScript estático. No abras index.html desde el explorador de archivos.
 4. Comprueba que indica PRUEBAS. Usa únicamente la contraseña de la cuenta de ensayo comunicada por separado. Utiliza siempre el mismo navegador, dirección y puerto. Si lo instalas en el móvil, abre el icono Pase PRUEBAS antes de preparar el pase.
+
+## Si el servidor devuelve un error 500 al preparar el pase
+
+La revisión 2 ofrece continuar con el servidor local del teléfono activo. Si eliges esta opción, mantén encendido el servidor para bloquear, recargar o reabrir el pase, incluso en modo avión. Utiliza siempre el mismo navegador y la misma dirección. Si no arranca, comprueba el servidor y su carpeta sin borrar datos del navegador. La copia sigue cifrada. Sincroniza todos los cambios y finaliza el pase antes de cambiar de entorno.
 
 ## Recorrido
 
