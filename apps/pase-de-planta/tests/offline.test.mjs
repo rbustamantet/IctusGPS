@@ -150,7 +150,7 @@ test('Edge handler + PostgreSQL: receipts, active membership, privacy, selection
   t.after(() => db.close());
   await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
  create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
- grant usage on schema auth to service_role;grant select on auth.users to service_role;`);
+ grant usage on schema auth to service_role;`);
   const files = (await readdir('supabase/migrations')).filter((f) => f.endsWith('.sql')).sort();
   for (const f of files) await db.exec(await readFile('supabase/migrations/' + f, 'utf8'));
   const id = crypto.randomUUID(),
@@ -177,6 +177,8 @@ test('Edge handler + PostgreSQL: receipts, active membership, privacy, selection
     /permission denied/,
   );
   await db.exec('set role service_role');
+  // Hosted Supabase does not grant service_role direct reads of the Auth table.
+  await assert.rejects(db.query('select id from auth.users limit 1'), /permission denied/);
   await db.query('select public.pdp_save_selection($1,$2)', [id, JSON.stringify([b])]);
   let enabled = false;
   const admin = {

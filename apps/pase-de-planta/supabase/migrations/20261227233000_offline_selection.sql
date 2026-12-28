@@ -4,8 +4,7 @@ create function public.pdp_offline_selection(p_actor uuid,p_session uuid,p_reque
 language plpgsql security invoker set search_path = '' as $$
 declare active_cases jsonb; prior public.pdp_receipts%rowtype; merged jsonb;
 begin
-  if not exists (select 1 from public.pdp_members m join auth.users u on lower(u.email)=m.email
-      where u.id=p_actor and u.email_confirmed_at is not null and m.active)
+  if pdp_private.member_identity(p_actor,null) is null
     or not exists (select 1 from public.pdp_privacy where user_id=p_actor and session_id=p_session
       and version='pase-privacidad-2026-12-25-v2' and ended_at is null and accepted_at>now()-interval '24 hours')
     then raise exception 'not_authorized' using errcode='42501'; end if;
