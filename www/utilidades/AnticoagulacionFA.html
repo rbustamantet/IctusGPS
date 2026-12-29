@@ -1375,7 +1375,7 @@ body {
           </div>
           <div> <label for="weight">Peso</label>
             <div class="inlineSelect"> <input class="val" id="weight"
-                max="400" min="10" placeholder="p. ej., 84.5" step="1"
+                max="400" min="10" placeholder="p. ej., 84.5" step="any"
                 type="number">
               <select class="unit" id="weightUnit">
                 <option value="kg" selected="selected">kg</option>
@@ -1385,7 +1385,7 @@ body {
           </div>
           <div> <label for="scr">Creatinina sérica</label>
             <div class="inlineSelect"> <input class="val" id="scr"
-                max="15" min="0.1" placeholder="p. ej., 1.1" step="0.1"
+                max="15" min="0.1" placeholder="p. ej., 1.1" step="any"
                 type="number">
               <select class="unit" id="scrUnit">
                 <option value="mgdl" selected="selected">mg/dL</option>
@@ -1717,26 +1717,30 @@ body {
 <div class="grid g-2">
   <div>
 
-    <div class="row infoRow">
-      <input id="condValvular" type="checkbox">
-
-      <span class="infoTip">
-        <button type="button" class="infoBtn" aria-label="Información sobre situaciones que precisan VKA obligatorio" aria-expanded="false">i</button>
-        <span class="infoBubble" role="tooltip">
-          <b>Marcar cuando exista una situación en la que la anticoagulación deba realizarse con antagonista de la vitamina K y no con ACOD.</b>
-          <ul>
-            <li><b>Prótesis valvular mecánica:</b> requiere anticoagulación crónica con VKA.</li>
-            <li><b>Estenosis mitral moderada-severa con fibrilación auricular:</b> requiere anticoagulación, y esta debe realizarse con VKA; los ACOD no están indicados.</li>
-            <li><b>Síndrome antifosfolípido de alto riesgo:</b> requiere anticoagulación con VKA; los ACOD deben evitarse.</li>
-            <li>En síndrome antifosfolípido de alto riesgo, considerar especialmente: triple positividad, antecedente de trombosis arterial previa o afectación orgánica o valvular.</li>
-          </ul>
-        </span>
-      </span>
-
-      <label class="infoLabel" for="condValvular">
-        Situación que precisa VKA obligatorio
-      </label>
-    </div>
+<div class="row infoRow">
+  <input id="condMechanical" type="checkbox">
+  <span class="infoTip">
+    <button type="button" class="infoBtn" aria-label="Información sobre prótesis valvular mecánica" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">El objetivo de INR depende del tipo de prótesis, posición, número de válvulas y factores trombóticos. Confirmar con Cardiología.</span>
+  </span>
+  <label class="infoLabel" for="condMechanical">Prótesis valvular mecánica</label>
+</div>
+<div class="row infoRow">
+  <input id="condMitral" type="checkbox">
+  <span class="infoTip">
+    <button type="button" class="infoBtn" aria-label="Información sobre estenosis mitral moderada o grave" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">En FA con estenosis mitral moderada o grave se emplean AVK si se puede anticoagular.</span>
+  </span>
+  <label class="infoLabel" for="condMitral">Estenosis mitral moderada o grave</label>
+</div>
+<div class="row infoRow">
+  <input id="condAPS" type="checkbox">
+  <span class="infoTip">
+    <button type="button" class="infoBtn" aria-label="Información sobre síndrome antifosfolípido de alto riesgo" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">SAF confirmado de alto riesgo, especialmente con triple positividad o trombosis arterial. Individualizar la intensidad con Hematología.</span>
+  </span>
+  <label class="infoLabel" for="condAPS">Síndrome antifosfolípido de alto riesgo</label>
+</div>
 
   </div>
 
@@ -1933,8 +1937,7 @@ body {
                 sangrado vs VKA; <b>NNH</b>=nº necesario para dañar; <b>IE</b>=ictus equivalentes evitados.</td>
             </tr>
             <tr>
-              <td class="subtle2" colspan="10"><b>Nota:</b> coeficientes
-                orientativos; adapta a tus fuentes.</td>
+<td class="subtle2" colspan="10" id="modelNote">Comparación indirecta con coeficientes fijos. El orden y los riesgos son estimaciones del modelo y no demuestran superioridad entre fármacos ni reflejan cada ajuste de dosis.</td>
             </tr>
           </tfoot>
         </table>
@@ -2020,7 +2023,7 @@ body {
 
     /* ===== Utilidades ===== */
     const NDASH='—';
-    const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+
     const fmt=(x,d=1)=>isFinite(x)?(+x).toFixed(d):NDASH;
     const oneIn=pct=>{const p=parseFloat(pct);if(!isFinite(p)||p<=0)return NDASH;return Math.round(100/p);};
     const scrollToResult=()=>{const el=document.getElementById('resultCard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});};
@@ -2211,29 +2214,37 @@ function getSelectedInteractions(){
     .map(el => el.value);
 }
 
-function validateRequiredInputs(){
-  const ageRaw = parseFloat(document.getElementById('age').value);
-  const sex = document.getElementById('sex').value;
-  const weightRaw = parseFloat(document.getElementById('weight').value);
-  const scrRaw = parseFloat(document.getElementById('scr').value);
-  const msg = document.getElementById('calcMsg');
-
-  const missing = [];
-
-  if (!isFinite(ageRaw)) missing.push('edad');
-  if (!sex) missing.push('sexo');
-  if (!isFinite(weightRaw)) missing.push('peso');
-  if (!isFinite(scrRaw)) missing.push('creatinina');
-
-  if (missing.length){
-    const text = 'Faltan datos obligatorios: ' + missing.join(', ') + '.';
-    if (msg) msg.textContent = text;
-    showToast(text, 'warn');
-    return false;
+// Los límites clínicos se expresan en kg y mg/dL. El formulario conserva las unidades introducidas.
+function readPatient(){
+  const field = id => document.getElementById(id);
+  const age = field('age').valueAsNumber, sex = field('sex').value;
+  const wUnit = field('weightUnit').value, scrUnit = field('scrUnit').value;
+  const weight = field('weight').valueAsNumber, scr = field('scr').valueAsNumber;
+  const factor = wUnit === 'lb' ? 2.20462 : 1;
+  const scale = scrUnit === 'umol' ? 88.4 : 1;
+  const kg = weight / factor;
+  const errors = [];
+  if (!Number.isInteger(age) || age < 18 || age > 110) errors.push('edad entera de 18 a 110 años');
+  if (!['M','F'].includes(sex)) errors.push('sexo');
+  function limit(id, label, value, min, max, unit){
+    const input = field(id);
+    input.min = String(min);
+    input.max = String(max);
+    if (!Number.isFinite(value) || value < min || value > max) {
+      errors.push(label + ' entre ' + min + ' y ' + max + ' ' + unit);
+    }
   }
+  limit('weight','peso',weight,+(10*factor).toFixed(5),+(400*factor).toFixed(5),wUnit);
+  limit('scr','creatinina',scr,+(0.1*scale).toFixed(2),15*scale,scale === 1 ? 'mg/dL' : 'µmol/L');
+  return {age,sex,weight,wUnit,kg,scr,scrUnit,errors};
+}
 
-  if (msg) msg.textContent = '';
-  return true;
+function validateRequiredInputs(){
+  const {errors} = readPatient();
+  const text = errors.length ? 'Revisa los datos. Se requiere ' + errors.join(', ') + '.' : '';
+  document.getElementById('calcMsg').textContent = text;
+  if (text) showToast(text,'warn');
+  return !errors.length;
 }
 
 
@@ -2250,25 +2261,19 @@ function validateRequiredInputs(){
     function getStrokeRiskPct(vasc){const k=Math.max(0,Math.min(9,vasc|0));return strokeRisksByVasc[k]??0;}
     function getBleedRiskPct(hasbled){const k=Math.max(0,Math.min(6,hasbled|0));return bleedRiskByHASBLED[k]??bleedRiskByHASBLED[6];}
     function calcCrCl(age,sex,weightVal,wUnit,scrVal,scrUnit){
-      if(!isFinite(age)||!sex||!isFinite(weightVal)||!isFinite(scrVal))return{crcl:NaN,scr_mgdl:NaN};
+      if(!isFinite(age)||!sex||!isFinite(weightVal)||!isFinite(scrVal)||scrVal<=0||weightVal<=0)return{crcl:NaN,scr_mgdl:NaN};
       const wtKg=(wUnit==='lb')?(weightVal/2.20462):weightVal;
-      const scrMg=(scrUnit==='umol')?(scrVal/88.4):scrVal;
+      // Evita que 132,6 µmol/L quede por debajo del umbral de 1,5 mg/dL por redondeo binario.
+      const scrMg=(scrUnit==='umol')?(scrVal*10/884):scrVal;
       const base=(140-age)*wtKg/(72*scrMg);
       const factor=(sex==='F')?0.85:1.0;
-      return{crcl:base*factor,scr_mgdl:scrMg};
+      // Eliminar ruido binario (p. ej. 50,00000000000001) antes de aplicar los umbrales.
+      return {crcl:Number((base*factor).toPrecision(14)),scr_mgdl:scrMg};
     }
 
     /* ===== Autorrelleno ===== */
     function autoCheckByInputs(){
-      const age=clamp(parseFloat(document.getElementById('age').value)||0,0,150);
-      const sex=document.getElementById('sex').value;
-      const weightRaw=parseFloat(document.getElementById('weight').value);
-      const weight=isFinite(weightRaw)?clamp(weightRaw,10,400):NaN;
-      const wUnit=document.getElementById('weightUnit').value;
-      const kg=isFinite(weight)?((wUnit==='lb')?(weight/2.20462):weight):NaN;
-      const scrRaw=parseFloat(document.getElementById('scr').value);
-      const scr=isFinite(scrRaw)?clamp(scrRaw,0.1,15):NaN;
-      const scrUnit=document.getElementById('scrUnit').value;
+      const {age,sex,kg,scr,scrUnit} = readPatient();
 
       document.getElementById('cSc').checked=(sex==='F');
       document.getElementById('cAge75').checked=(age>=75);
@@ -2288,15 +2293,7 @@ function validateRequiredInputs(){
 
     /* ===== Validación ===== */
     function checkAndFixContradictions(controlId){
-      const age=clamp(parseFloat(document.getElementById('age').value)||0,0,150);
-      const sex=document.getElementById('sex').value;
-      const weightRaw=parseFloat(document.getElementById('weight').value);
-      const weight=isFinite(weightRaw)?clamp(weightRaw,10,400):NaN;
-      const wUnit=document.getElementById('weightUnit').value;
-      const kg=isFinite(weight)?((wUnit==='lb')?(weight/2.20462):weight):NaN;
-      const scrRaw=parseFloat(document.getElementById('scr').value);
-      const scr=isFinite(scrRaw)?clamp(scrRaw,0.1,15):NaN;
-      const scrUnit=document.getElementById('scrUnit').value;
+      const {age,sex,kg,scr,scrUnit} = readPatient();
       const {crcl,scr_mgdl}=calcCrCl(age,sex,kg,'kg',scr,scrUnit);
       const el=id=>document.getElementById(id);
 
@@ -2707,12 +2704,12 @@ const notes = [];
 }
 
   if (special.valvular && !special.childC){
-    prefer.VKA.add("Prótesis mecánica, EM moderada/severa o SAF de alto riesgo (indicación absoluta)");
+    prefer.VKA.add(special.vkaReason);
     avoid.Apixabán.add("No indicado");
     avoid.Dabigatrán.add("No indicado");
     avoid.Edoxabán.add("No indicado");
     avoid.Rivaroxabán.add("No indicado");
-    notes.push("Condición médica que obliga a anticoagulación oral crónica con antagonista de la vitamina K: VKA obligatorio.");
+    notes.push(special.vkaReason + '. AVK si es posible anticoagular.');
   }
 
 if (special.highEmbolicFA && !special.valvular){
@@ -2993,33 +2990,38 @@ if (!isAvoided("Dabigatrán")) {
     (isFinite(crcl) && crcl < 30);
 
   if (!dabAvoid) {
-    const dabReduce =
-  (isFinite(crcl) && crcl >= 30 && crcl <= 50) ||
-  (age >= 80) ||
-  (age >= 75 && age < 80 && hasbled >= 3) ||
-  special.upperGI === true ||
-  special.dabigatranReduce === true;
-
-    out.push({
-      name: "Dabigatrán",
-      dose: dabReduce ? "110 mg cada 12 h" : "150 mg cada 12 h",
-      highlight: dabReduce,
-      why: dabReduce
-  ? [
-      (isFinite(crcl) && crcl >= 30 && crcl <= 50) ? "ClCr 30–50 mL/min" : null,
-      (age >= 80) ? "edad ≥80 años" : null,
-      (age >= 75 && age < 80 && hasbled >= 3) ? "edad 75–80 con HAS-BLED alto" : null,
-      special.upperGI === true ? "gastritis/esofagitis/RGE clínicamente relevante" : null,
-      special.dabigatranReduce === true ? "verapamilo: inhibición de P-gp con aumento de exposición de dabigatrán; tomar dabigatrán y verapamilo a la vez" : null
-    ].filter(Boolean).join("; ")
-  : "Sin criterios de reducción"
-    });
+      // Ficha técnica AEMPS, sección 4.2. Diferenciar reducción recomendada y opcional.
+      const reduce = age >= 80 || special.dabigatranReduce;
+      const reasons = [
+        crcl >= 30 && crcl <= 50 && 'ClCr 30–50 mL/min',
+        age >= 75 && age < 80 && 'edad de 75 a 79 años',
+        special.upperGI && 'gastritis, esofagitis o reflujo',
+        (hasbled >= 3 || special.giBleed || special.ichRisk) && 'riesgo hemorrágico aumentado'
+      ].filter(Boolean);
+      out.push({
+        name: "Dabigatrán",
+        dose: reduce ? "110 mg cada 12 h" : "150 mg cada 12 h",
+        highlight: Boolean(reduce),
+        why: reduce
+          ? [age >= 80 && 'edad ≥80 años', special.dabigatranReduce && 'verapamilo (administrar simultáneamente)'].filter(Boolean).join(', ')
+          : reasons.length
+            ? reasons.join(', ') + '. Valorar 110 mg cada 12 h según el balance individual de riesgos tromboembólico y hemorrágico.'
+            : 'Sin criterios de reducción'
+      });
   }
 }
 
 
       // VKA
-      if(!isAvoided("VKA")){out.push({name:"VKA",dose:"Ajuste a INR entre 2 y 3",highlight:false,why:"Dosis individualizada según INR"});}
+  if (!isAvoided("VKA")) {
+    const individual = special.mechanical || special.aps;
+    const reasons = [
+      special.mechanical && 'Cardiología debe confirmar el objetivo según tipo, posición y número de prótesis y factores trombóticos',
+      special.aps && 'Hematología debe valorar el tipo de trombosis, las recurrencias y el riesgo hemorrágico'
+    ].filter(Boolean);
+    out.push({name:"VKA", dose:individual ? "Objetivo de INR individualizado" : "Ajuste a INR entre 2 y 3",
+      highlight:false, why:reasons.join('. ') || 'Ajustar la dosis según los controles de INR'});
+  }
 
       return out;
     }
@@ -3045,20 +3047,56 @@ if (!isAvoided("Dabigatrán")) {
     /* ===== Estado para informe ===== */
     let __lastReport=null;
 
+function clearResults(){
+      ['scoreVA','scoreVASc','annualStroke','scoreHASBLED','annualBleed','crcl','scrConv'].forEach(id=>{document.getElementById(id).textContent=NDASH;});
+      document.querySelector('#comparative tbody').innerHTML='';
+      document.getElementById('recList').innerHTML='';
+      document.getElementById('doseList').innerHTML='';
+      document.getElementById('clinicalBannerZone').innerHTML='';
+      document.getElementById('clinicalExplanation').innerHTML='';
+      document.getElementById('doseSection').style.display='';
+      document.getElementById('calcMsg').textContent='';
+      document.getElementById('btnPrint').disabled = true;
+document.getElementById('btnCopy').disabled = true;
+document.getElementById('btnOpenFeedback').disabled = true;
+  closeFeedbackForm();
+  __lastReport = null;
+}
+
+function enableReport(){
+const btnPrint = document.getElementById('btnPrint');
+if (btnPrint) {
+  btnPrint.disabled = false;
+  btnPrint.style.display = '';
+  btnPrint.style.visibility = 'visible';
+}
+
+document.getElementById('btnCopy').disabled=false;
+document.getElementById('btnOpenFeedback').disabled=false;
+}
+
+// ESC/EACTS 2025 (doi:10.1093/ejcts/ezaf276). La indicación crónica no resuelve el manejo agudo.
+function showVkaConflict(special, lowRisk, borderline){
+  const decision = 'Valoración especializada urgente';
+  document.getElementById('clinicalBannerZone').innerHTML =
+    '<strong class="noOac">⚠️ ' + decision + '</strong>';
+  document.getElementById('clinicalExplanation').textContent =
+    special.vkaReason + '. Existe una indicación de AVK a largo plazo y una contraindicación o un riesgo hemorrágico inaceptable. ' +
+    'Si hay sangrado mayor activo, se requiere atención urgente, interrumpir el AVK si se está administrando y valorar su reversión según protocolo. ' +
+    'Individualizar el inicio o reinicio con el equipo especialista tras controlar el sangrado y reevaluar los riesgos. ' +
+    'No se propone ningún fármaco ni dosis de forma automática.';
+  document.getElementById('doseSection').style.display = 'none';
+  __lastReport = {ts:new Date().toISOString(), special, bestName:decision,
+    noOAC:true, noOAC_byHighBleed:true, noOAC_byLowRisk:lowRisk,
+    considerOAC_byBorderline:borderline, doses:[]};
+  enableReport();
+}
+
     /* ===== Compute principal ===== */
     function compute(){
       autoCheckByInputs();
 
-      const age=clamp(parseFloat(document.getElementById('age').value)||0,18,110);
-      const sex=document.getElementById('sex').value;
-
-      const weightRaw=parseFloat(document.getElementById('weight').value);
-      const weight=isFinite(weightRaw)?clamp(weightRaw,10,400):NaN;
-      const wUnit=document.getElementById('weightUnit').value;
-
-      const scrRaw=parseFloat(document.getElementById('scr').value);
-      const scr=isFinite(scrRaw)?clamp(scrRaw,0.1,15):NaN;
-      const scrUnit=document.getElementById('scrUnit').value;
+      const {age,sex,weight,wUnit,scr,scrUnit,kg:weightKg} = readPatient();
 
       const flags={cCongest:document.getElementById('cCongest')?.checked||false,cHTN:document.getElementById('cHTN')?.checked||false,cAge75:document.getElementById('cAge75')?.checked||false,cDiab:document.getElementById('cDiab')?.checked||false,cStroke:document.getElementById('cStroke')?.checked||false,cVasc:document.getElementById('cVasc')?.checked||false,cAge65:document.getElementById('cAge65')?.checked||false,cSc:document.getElementById('cSc')?.checked||false,hHTN:document.getElementById('hHTN')?.checked||false,hRenal:document.getElementById('hRenal')?.checked||false,hLiver:document.getElementById('hLiver')?.checked||false,hStroke:document.getElementById('hStroke')?.checked||false,hBleed:document.getElementById('hBleed')?.checked||false,hLabileINR:document.getElementById('hLabileINR')?.checked||false,hElder:document.getElementById('hElder')?.checked||false,hDrugs:document.getElementById('hDrugs')?.checked||false,hAlcohol:document.getElementById('hAlcohol')?.checked||false};
 
@@ -3068,7 +3106,9 @@ if (!isAvoided("Dabigatrán")) {
   giBleed:     document.getElementById('condGIbleed')?.checked   || false,
   ichRisk:     document.getElementById('condICHrisk')?.checked   || false,
   ichPrev:     document.getElementById('condICHprev')?.checked   || false,
-  valvular:    document.getElementById('condValvular')?.checked  || false,
+        mechanical: document.getElementById('condMechanical').checked,
+        mitral: document.getElementById('condMitral').checked,
+        aps: document.getElementById('condAPS').checked,
   highEmbolicFA: document.getElementById('condHighEmbolicFA')?.checked || false,
   oncoGI:      document.getElementById('condOncoGI')?.checked    || false,
   polypharm:   document.getElementById('condPolypharm')?.checked || false,
@@ -3080,6 +3120,12 @@ noStandardOAC: false,
   qd:          document.getElementById('condQD')?.checked        || false,
   noOACabs:    document.getElementById('condNoOACabs')?.checked  || false
 };
+      special.vkaReason = [
+        special.mechanical && 'Prótesis valvular mecánica',
+        special.mitral && 'Estenosis mitral moderada o grave',
+        special.aps && 'Síndrome antifosfolípido de alto riesgo'
+      ].filter(Boolean).join(' · ');
+      special.valvular = Boolean(special.vkaReason);
 
 
 
@@ -3097,7 +3143,7 @@ const strokeBase = getStrokeRiskPct(effectiveVA);
 const bleedBase = getBleedRiskPct(hasbled);
 
       const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
-      const weightKg=isFinite(weight)?((wUnit==='lb')?(weight/2.20462):weight):NaN;
+
 
 const interactions = getSelectedInteractions();
 
@@ -3147,8 +3193,10 @@ const considerOAC_byBorderline =
     (female && vasc.vasc === 2)
   );
 
-// 4) Regla final de NO ACO (prohibido en valvular)
-const noOAC = (noOAC_byLowRisk || noOAC_byHighBleed) && !special.valvular;
+if (special.valvular && noOAC_byHighBleed) {
+  return showVkaConflict(special, noOAC_byLowRisk, considerOAC_byBorderline);
+}
+const noOAC = noOAC_byHighBleed || (noOAC_byLowRisk && !special.valvular);
 const prudentNoOAC_byBorderlineChildC =
   considerOAC_byBorderline && special.childC && !special.valvular;
 
@@ -3243,13 +3291,13 @@ else if (special.valvular) {
     adequacy = {
       label: "Obligatorio",
       cls: "tagPref",
-      tooltip: "Anticoagulación obligatoria con antagonista de la vitamina K en prótesis valvular mecánica, fibrilación auricular asociada a estenosis mitral moderada-severa o síndrome antifosfolípido de alto riesgo"
+      tooltip: special.vkaReason + ". AVK si es posible anticoagular"
     };
   } else {
     adequacy = {
       label: "Evitar",
       cls: "tagAvoid",
-      tooltip: "Posición terapéutica no indicada en prótesis valvular mecánica, fibrilación auricular asociada a estenosis mitral moderada-severa o síndrome antifosfolípido de alto riesgo"
+      tooltip: "Estrategia no indicada en este contexto. " + special.vkaReason
     };
   }
 
@@ -4256,7 +4304,7 @@ else if (noOAC_byHighBleed && !special.valvular) {
 
 const expBox = document.getElementById("clinicalExplanation");
 
-let bestLabel = "Estrategia más favorable";
+let bestLabel = "Primera opción según el modelo";
 let bestIcon = "⭐";
 
 if ((noOAC_byHighBleed || noOAC_byLowRisk) && !special.valvular){
@@ -4394,16 +4442,7 @@ else if (scenario === "highEmbolicFA"){
 }
 
 else if (scenario === "valvular"){
-  summary =
-  "En presencia de prótesis valvular mecánica, fibrilación auricular asociada a estenosis mitral moderada-severa o síndrome antifosfolípido de alto riesgo, la anticoagulación con antagonista de la vitamina K es obligatoria.";
-
-  if (noOAC_byHighBleed){
-    summary +=
-    " Aunque exista una contraindicación o riesgo hemorrágico elevado, el alto riesgo tromboembólico asociado a la patología valvular obliga a mantener anticoagulación.";
-  }
-
-  summary +=
-  " Los anticoagulantes orales directos no están indicados en este contexto clínico.";
+  summary = special.vkaReason + ". Si es posible anticoagular, se indican antagonistas de la vitamina K. Evitar ACOD en este contexto.";
 }
 else if (scenario === "valvularChildC"){
   summary =
@@ -4444,15 +4483,11 @@ else if (scenario === "clearOAC"){
   }
   else{
     summary +=
-    " Los anticoagulantes orales directos son, en conjunto, apropiados en este contexto clínico.";
+      " Revisar la adecuación de cada anticoagulante según función renal, interacciones y demás restricciones.";
   }
 }
 
-// === FRASE FINAL DE ESTRATEGIA ===
-if (special.valvular && noOAC_byHighBleed && !special.childC){
-  summary +=
-  " En casos de estenosis mitral moderada-severa con riesgo hemorrágico elevado puede valorarse, a medio plazo, una estrategia estructural como el cierre de orejuela o la cirugía valvular con implantación de prótesis biológica, lo que podría modificar el escenario antitrombótico. (Ver explicación ampliada en los textos informativos de la herramienta).";
-}
+
 
 /* === AJUSTE DE ETIQUETA EN ZONA GRIS === */
 if (
@@ -4463,7 +4498,7 @@ if (
   !special.childC
 ){
   bestLabel =
-  "Si se decide anticoagular, la estrategia con mejor perfil sería";
+    "Si se decide anticoagular, primera opción según el modelo"
 
   bestIcon = "⚖️";
 }
@@ -4497,15 +4532,7 @@ __lastReport={
   notes:[...notes],
   doses:dosesForReport
 };
-const btnPrint = document.getElementById('btnPrint');
-if (btnPrint) {
-  btnPrint.disabled = false;
-  btnPrint.style.display = '';
-  btnPrint.style.visibility = 'visible';
-}
-
-document.getElementById('btnCopy').disabled=false;
-document.getElementById('btnOpenFeedback').disabled=false;
+enableReport();
     }
 
 function obtenerDisclaimerIctusGPS(){
@@ -4646,6 +4673,7 @@ function construirCuerpoClinicoDesdeDOM(){
     })
     .filter(Boolean);
 
+  if (filasComparativa.length) filasComparativa.unshift(textoLineaResultado('modelNote'));
   agregarSeccion(lineas, 'Comparativa de estrategias', filasComparativa);
 
   const recomendaciones = [];
@@ -5327,15 +5355,22 @@ async function copyReport(){
   }
 }
     /* ===== Eventos ===== */
-    ['age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{
-      const el=document.getElementById(id);
-      el.addEventListener('input',autoCheckByInputs);
-      el.addEventListener('change',autoCheckByInputs);
-    });
+const patientForm = document.getElementById('age').form;
+function onPatientEdit(event){
+  if (__lastReport) clearResults();
+  document.getElementById('calcMsg').textContent = '';
+  if (['age','sex','weight','weightUnit','scr','scrUnit'].includes(event.target.id)) {
+    autoCheckByInputs();
+  }
+}
+patientForm.addEventListener('input', onPatientEdit);
+patientForm.addEventListener('change', onPatientEdit);
+readPatient();
 
     document.getElementById('btnCalc').addEventListener('click',e=>{
   e.preventDefault();
-  if (!validateRequiredInputs()) return;
+      clearResults();
+      if (!validateRequiredInputs()) return;
   compute();
   scrollToResult();
 });
@@ -5344,24 +5379,15 @@ async function copyReport(){
       e.preventDefault();
       ['age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
-      ['scoreVA','scoreVASc','annualStroke','scoreHASBLED','annualBleed','crcl','scrConv'].forEach(id=>{document.getElementById(id).textContent=NDASH;});
-      document.querySelector('#comparative tbody').innerHTML='';
-      document.getElementById('recList').innerHTML='';
-      document.getElementById('doseList').innerHTML='';
-      document.getElementById('clinicalBannerZone').innerHTML='';
-      document.getElementById('clinicalExplanation').innerHTML='';
-      document.getElementById('doseSection').style.display='';
-      document.getElementById('calcMsg').textContent='';
-      document.getElementById('btnPrint').disabled = true;
-document.getElementById('btnCopy').disabled = true;
-document.getElementById('btnOpenFeedback').disabled = true;
+      clearResults();
+      readPatient();
 document.getElementById('feedbackReason').selectedIndex = 0;
 document.getElementById('feedbackMessage').value = '';
 document.getElementById('feedbackConsent').checked = false;
-closeFeedbackForm();      
+
       obesityManualOverride = false;
                renalManualOverride = false;
-      __lastReport=null;
+
       window.scrollTo({top:0,behavior:'smooth'}); applyColumnStriping();
     });
 document.getElementById('btnPrint').addEventListener('click', (e)=>{
@@ -5756,7 +5782,7 @@ document.addEventListener("keydown", function(e){
       <p>En estenosis mitral moderada-severa, especialmente reumática, los pacientes tienen un riesgo tromboembólico extremo. El reciente ensayo clínico INVICTUS ha cerrado definitivamente el debate en esta población, demostrando que los AVK son clínica y estadísticamente superiores a los ACOD (rivaroxabán), asociándose a un mayor tiempo libre de ictus y a una menor mortalidad. En consecuencia, los AVK siguen siendo el tratamiento de referencia indiscutible. En el SAF de alto riesgo, sobre todo con triple positividad (anticoagulante lúpico, anticardiolipina y anticuerpos anti-beta 2-glicoproteína I), trombosis arterial previa o afectación orgánica o valvular, debe evitarse el ACOD y utilizar AVK, dado que los ensayos aleatorizados han mostrado un exceso de episodios trombóticos recurrentes, como ictus e infartos de miocardio, en los brazos tratados con ACOD.</p>
 
       <div style="padding:12px 14px; background:#fff7ed; border:1px solid #fed7aa; border-left:5px solid #f59e0b; border-radius:12px; margin-top:10px;">
-        <p style="margin:0;">Si existe una condición de anticoagulación obligatoria con AVK y al mismo tiempo un riesgo hemorrágico elevado, la decisión no debe resolverse como "no anticoagular" de forma automática. Debe identificarse el factor hemorrágico corregible, optimizar el INR (buscando un tiempo en rango terapéutico ≥70 %), revisar la antiagregación y tratar las lesiones sangrantes. Es crucial recordar que, a diferencia de la fibrilación auricular no valvular, en las indicaciones obligatorias por prótesis mecánica o SAF no existen alternativas estructurales válidas (el cierre percutáneo de la orejuela izquierda no protege frente a la trombosis de una válvula mecánica ni frente a la hipercoagulabilidad del SAF), por lo que la anticoagulación sistémica es ineludible. En situaciones extremas, como una hepatopatía Child-Pugh C con indicación obligatoria de AVK, existe un conflicto clínico no estándar por la alteración de la síntesis de factores de coagulación, lo que requiere un abordaje y decisión estrictamente multidisciplinar.</p>
+<p style="margin:0;">El riesgo hemorrágico elevado exige revisar los factores corregibles y el control del INR. Ante sangrado mayor activo se requiere atención urgente, interrupción del AVK y valoración de reversión según protocolo. Decidir con el equipo especialista cuándo reiniciar tras controlar la hemorragia. En prótesis mecánicas, individualizar el INR según el tipo, la posición, el número de prótesis y el riesgo trombótico. En SAF, tener en cuenta el tipo de trombosis y las recurrencias.</p>
       </div>
     </div>
   </div>
@@ -5790,7 +5816,7 @@ document.addEventListener("keydown", function(e){
 
       <h4 style="margin:0 0 8px; color:#0f3d83; font-size:13px; font-weight:800;">Dabigatrán</h4>
 
-      <p>Dabigatrán se administra habitualmente a <b>150 mg cada 12 horas</b> en pacientes con FANV. La dosis de <b>110 mg cada 12 horas</b> está indicada o debe considerarse en pacientes de 80 años o más, uso concomitante de verapamilo, edad 75-80 años según balance tromboembólico y hemorrágico, ClCr 30-50 ml/min, gastritis, esofagitis, reflujo gastroesofágico o riesgo hemorrágico elevado. La ficha técnica contraindica dabigatrán si ClCr es menor de 30 ml/min y exige calcular función renal mediante Cockcroft-Gault, ya que este fármaco presenta una eliminación renal de aproximadamente el <b>80 %</b>, la más alta de todos los ACOD.</p>
+<p>En FANV la dosis habitual de dabigatrán es <b>150 mg cada 12 horas</b>. Se recomiendan <b>110 mg cada 12 horas</b> a partir de los 80 años o con verapamilo. Entre 75 y 79 años, con ClCr de 30 a 50 mL/min, gastritis, esofagitis, reflujo o riesgo hemorrágico elevado, valorar la reducción individualmente según el riesgo tromboembólico y hemorrágico. Está contraindicado con ClCr inferior a 30 mL/min (Cockcroft-Gault).</p>
 
       <p>Dabigatrán depende de P-gp. Por ello, inhibidores de P-gp como verapamilo, amiodarona o quinidina pueden aumentar su exposición, especialmente si coexiste insuficiencia renal. La combinación con dronedarona o con ketoconazol sistémico e itraconazol está formalmente contraindicada. En pacientes con edad avanzada, ClCr bajo, antecedente digestivo alto o varios inhibidores de P-gp, debe evitarse o utilizarse solo tras valoración cuidadosa.</p>
 
@@ -6355,7 +6381,7 @@ document.addEventListener("keydown", function(e){
       </p>
 
       <p>
-        Antes de aplicar los umbrales de la escala, identificar las situaciones en las que la elección del anticoagulante no es abierta: <strong>prótesis valvular mecánica</strong>, <strong>estenosis mitral moderada-severa</strong> o <strong>síndrome antifosfolípido de alto riesgo</strong>, especialmente con triple positividad. Si existe alguna de estas situaciones, la anticoagulación con <strong>AVK</strong> es obligatoria y los <strong>ACOD</strong> no deben utilizarse.
+        Antes de aplicar los umbrales de la escala, identificar las situaciones en las que la elección del anticoagulante no es abierta: <strong>prótesis valvular mecánica</strong>, <strong>estenosis mitral moderada-severa</strong> o <strong>síndrome antifosfolípido de alto riesgo</strong>, especialmente con triple positividad. Si existe alguna de estas situaciones, la anticoagulación con <strong>AVK</strong> es la de referencia si no hay contraindicación y los <strong>ACOD</strong> no deben utilizarse.
       </p>
 
       <p>
@@ -6501,7 +6527,7 @@ document.addEventListener("keydown", function(e){
   </div>
 </details>
 <details class="details-block">
-  <summary class="details-summary">🥇 Elección de la mejor estrategia terapéutica</summary>
+  <summary class="details-summary">🥇 Orden de las estrategias en el modelo</summary>
 
   <div class="details-card">
     <div class="details-card-header">
@@ -6575,8 +6601,7 @@ document.addEventListener("keydown", function(e){
       </ol>
 
       <p style="font-size:12px; margin:0 0 10px 0;">
-        Por tanto, el tratamiento situado en la primera posición <b>no es
-        necesariamente el de mayor IE aislado</b>, sino el que combina mejor:
+La posición refleja una comparación indirecta con coeficientes fijos. No demuestra superioridad clínica entre fármacos. El modelo tiene en cuenta
       </p>
 
       <ul style="font-size:12px; padding-left:20px; line-height:1.55; margin:0 0 12px 0;">
@@ -6590,9 +6615,7 @@ document.addEventListener("keydown", function(e){
         Cuando una opción aparece como <b>aceptable</b>, <b>considerar</b> o
         <b>precaución</b>, puede ocupar la primera posición si las alternativas son
         peores, están contraindicadas o penalizadas. En esos casos, la primera
-        posición debe interpretarse como la <b>mejor opción disponible dentro de un
-        escenario condicionado</b>, no como una recomendación fuerte equivalente a
-        “preferible”.
+        posición solo refleja los supuestos y las penalizaciones del modelo.
       </div>
 
       <!-- ========================= -->
@@ -6638,7 +6661,7 @@ document.addEventListener("keydown", function(e){
     </div>
     <div>• Un valor alto de <b>IE</b> indica mayor beneficio clínico neto esperado.</div>
     <div>• Pero la <b>prioridad final</b> depende primero de la <b>adecuación clínica</b> del tratamiento.</div>
-    <div>• La primera posición refleja la <b>mejor opción global disponible</b>, considerando primero la adecuación clínica y, dentro de opciones de prioridad similar, el <b>IE</b> como criterio principal de beneficio/riesgo.</div>
+        <div>• La primera posición es una estimación del modelo basada en la adecuación clínica y el IE. La comparación indirecta no acredita superioridad entre fármacos.</div>
     <div>• Una opción marcada como <b>aceptable</b>, <b>considerar</b> o <b>precaución</b> no debe interpretarse como una recomendación fuerte, aunque aparezca en primer lugar.</div>
   </div>
 
