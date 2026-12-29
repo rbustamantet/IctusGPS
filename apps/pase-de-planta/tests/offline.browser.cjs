@@ -60,7 +60,7 @@ const server = http.createServer((req, res) => {
         email: 'example@example.invalid',
         user_metadata: { full_name: 'Profesional de prueba' },
       };
-      let accepted = false,
+      let accepted = false, acceptedSession, signIns=0, signOuts=0, ended=0,
         drop = true,
         offline = false,
         denied = false;
@@ -72,7 +72,8 @@ const server = http.createServer((req, res) => {
           reply = async (json, status = 200) => r.fulfill({ json, status }).catch(() => {});
         if (l.origin === origin) return r.continue();
         if (offline || l.hostname !== 'demo-guia.supabase.co') return r.abort();
-        if (l.pathname === '/auth/v1/token')
+        if (l.pathname === '/auth/v1/token') {
+          signIns++;
           return reply({
             access_token: 'offline-example',
             refresh_token: 'dummy',
@@ -80,16 +81,21 @@ const server = http.createServer((req, res) => {
             expires_in: 3600,
             user: u,
           });
+        }
         if (l.pathname === '/auth/v1/user') return reply(u);
-        if (l.pathname === '/auth/v1/logout') return reply({});
+        if (l.pathname === '/auth/v1/logout') { signOuts++;return reply({}); }
         if (!l.pathname.endsWith('/pase-de-planta')) return r.abort();
-        const { path, body, method } = req.postDataJSON();
-        if (path === '/api/me') return reply({ role: 'staff', userId: u.id });
-        if (path === '/api/privacy/status') return reply({ accepted, version: reg.PRIVACY_NOTICE_VERSION });
+        const { path, body, method, query } = req.postDataJSON();
+        if (path === '/api/me') return reply({ role: 'owner', userId: u.id });
+        if (path === '/api/privacy/end') { ended++;accepted=false;return reply({ok:true}); }
+        if (path === '/api/privacy/status') return reply({ accepted:accepted && query.privacySession===acceptedSession, version: reg.PRIVACY_NOTICE_VERSION });
         if (path === '/api/privacy/accept') {
+          acceptedSession = body.privacySession;
           accepted = true;
           return reply({ accepted, version: reg.PRIVACY_NOTICE_VERSION });
         }
+        if (!accepted || (query.privacySession || body.privacySession) !== acceptedSession)
+          return reply({ error: 'Aviso pendiente' }, 403);
         if (path === '/api/my-census') return reply(st);
         if (path !== '/api/offline') return reply({ error: 'Ruta no esperada' }, 400);
         if (denied) return reply({ error: 'Acceso retirado' }, 403);
@@ -258,6 +264,8 @@ const server = http.createServer((req, res) => {
             return true;
           }),
         );
+        // Reopening an installed app can start a new tab without the old sessionStorage.
+        if (width === 390) await p.evaluate(()=>sessionStorage.removeItem('pase_privacy_session_v1'));
         await p.reload({ waitUntil: 'domcontentloaded' });
         await p.locator('#round-locked').waitFor();
         await shot('lock', '#round-locked');
@@ -324,14 +332,44 @@ const server = http.createServer((req, res) => {
         await click('[data-review-done]');
         await click('#review-confirm');
         await p.locator('#modal').waitFor({ state: 'hidden' });
+        await click('#round-end');
+        assert.equal(await p.locator('#round-confirm').innerText(),'Finalizar y volver al mapa');
         if (width === 390) {
-          await click('#round-end');
+          await disconnect(true);
           await click('#round-confirm');
-          await p.locator('#round-start').waitFor();
-          assert.equal(await p.locator('#round-start').textContent(), 'Pase sin conexión');
+          await p.getByText('La copia sigue guardada.',{exact:false}).waitFor();
+          await disconnect(false);
+        }
+        let navigated = false;
+        const mark = () => { navigated = true; };
+        p.on('framenavigated',mark);
+        await click('#round-confirm');
+        await p.locator('#round-start').waitFor();
+        p.off('framenavigated',mark);
+        assert.equal(navigated,false);
+        assert.equal(await p.locator('#round-start').textContent(), 'Pase sin conexión');
+        assert.equal(await p.locator('#stats').isEnabled(), true);
+        assert.equal(await p.locator('#team').count(),1);
+        assert.equal(await p.locator('#access-password,#privacy-check,#round-locked').count(),0);
+        assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('pase_privacy_session_v1')).sessionId),acceptedSession);
+        assert.deepEqual([signIns,signOuts,ended],[1,0,0]);
+        await click('#round-start');
+        await fill('#round-phrase',pass);
+        await fill('#round-again',pass);
+        await click('#round-unlock');
+        await p.locator('#round-lock').waitFor();
+        if (width === 390) {
+          await click('#logout');
+          assert.equal(await p.locator('#round-confirm').innerText(),'Finalizar y cerrar sesión');
+          await click('#round-confirm');
+          await p.locator('#access-password').waitFor();
+          await p.waitForFunction(()=>!localStorage.getItem('pase-de-planta-auth-v1'));
+          assert.deepEqual([signIns,signOuts,ended],[1,1,1]);
+          assert.equal(await p.locator('.bed').count(),0);
         } else {
+          await click('#round-end');
           denied = true;
-          await click('#refresh');
+          await click('#round-confirm');
           await p.locator('#round-locked').waitFor();
           await disconnect(true);
           await fill('#round-phrase', pass);
@@ -346,6 +384,8 @@ const server = http.createServer((req, res) => {
           await fill('#access-email', u.email);
           await fill('#access-password', 'solo-prueba-local');
           await click('#signin');
+          await click('#privacy-check');
+          await click('#privacy-accept');
           await click('#round-start');
           await fill('#round-phrase', pass);
           await click('#round-unlock');

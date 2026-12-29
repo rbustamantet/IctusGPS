@@ -17,9 +17,10 @@ export const client = configured ? createClient(config.supabaseUrl, config.publi
 
 export const auth = {
   watchIdentity(id,lock) {
-    client?.auth.onAuthStateChange((event,session)=>{
+    const listener = client?.auth.onAuthStateChange((event,session)=>{
       if(event==='SIGNED_OUT' || (session?.user?.id && session.user.id!==id)) lock();
     });
+    return () => listener?.data.subscription.unsubscribe();
   },
   async getUser() {
     if (!client) return null;

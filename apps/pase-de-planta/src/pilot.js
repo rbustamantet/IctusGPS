@@ -216,6 +216,9 @@ function preparePrivacySession() {
   } catch { /* Show the notice again when session storage cannot be read. */ }
   evolutionDrafts.clear();
   privacySession = crypto.randomUUID();
+  rememberPrivacySession();
+}
+function rememberPrivacySession() {
   try {
     sessionStorage.setItem(privacySessionKey, JSON.stringify({
       userId: user.userId, version: PRIVACY_NOTICE_VERSION, sessionId: privacySession,
@@ -345,6 +348,9 @@ async function loadRegistry() {
   const loadingUser = user?.userId, loadingSession = privacySession;
   const { census, caseIds } = (await registryApi.get('/api/my-census')).data;
   if (!privacyAccepted || user?.userId !== loadingUser || privacySession !== loadingSession || demo) return;
+  displayRegistry(census, caseIds);
+}
+function displayRegistry(census, caseIds) {
   setCensus(census, caseIds ?? null);
   synced();
   pruneEvolutionDrafts();
@@ -2919,13 +2925,20 @@ if(typeof createRound==='function'){
       setCensus(d.census,d.caseIds);draw();
     },
     redraw:d=>{setCensus(d.census,d.caseIds);if(!$('#modal')?.open)renderMap();},
-    clear:async(logout,session)=>{
-      if(logout) {
-        try{await api.post('/api/privacy/end',{privacySession:session});}catch{}
-        try{await auth.signOut();}catch{}
-        sessionStorage.removeItem(privacySessionKey);
-      }
-      location.replace(new URL('./',location.href).href);
+    clear:async(logout,session,me,row)=>{
+      evolutionDraftContext=null;
+      evolutionDrafts=createEvolutionDrafts(draftStorage);
+      if(logout) return finishLogout();
+      // The server validated this same user and acknowledgment in the final snapshot.
+      // An installed app reopened in a new tab may have lost its sessionStorage.
+      invalidateRegistry();
+      user={userId:me.userId,name:row.name || me.name};
+      role=me.role;
+      privacySession=session;
+      privacyAccepted=true;
+      rememberPrivacySession();
+      displayRegistry(row.census,row.caseIds);
+      notifySuccess('Pase finalizado. Ya estás en el mapa en línea.');
     }
   });
   round.gate().then(shown=>{if(!shown)boot();});

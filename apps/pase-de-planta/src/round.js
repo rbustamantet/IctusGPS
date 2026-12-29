@@ -87,7 +87,7 @@ export function createRound({
     generation = 0,
     stale = true,
     lastUse = 0;
-  let tick,
+  let listeners, unwatch, tick,
     auto,
     freeze = false,
     nextCheck = 0;
@@ -273,6 +273,11 @@ export function createRound({
   }
   function activate(v, online) {
     store = v;
+    closed = false;
+    problem = '';
+    nextCheck = 0;
+    listeners = new AbortController();
+    const { signal } = listeners;
     lastUse = Date.now();
     stale = !online;
     for (const ev of ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'])
@@ -281,30 +286,30 @@ export function createRound({
         () => {
           if (checkTime()) lastUse = Date.now();
         },
-        { capture: true, passive: true },
+        { capture: true, passive: true, signal },
       );
     window.addEventListener('offline', () => {
       stale = true;
       paint();
-    });
-    window.addEventListener('online', () => schedule(30));
+    }, { signal });
+    window.addEventListener('online', () => schedule(30), { signal });
     window.addEventListener('focus', () => {
       if (checkTime()) schedule(100);
-    });
+    }, { signal });
     window.addEventListener('pagehide', () => {
       document.documentElement.classList.add('round-locked');
       store.lock();
       closed = true;
       release?.();
-    });
+    }, { signal });
     window.addEventListener('pageshow', (ev) => {
       if (ev.persisted) location.reload();
-    });
+    }, { signal });
     document.addEventListener('visibilitychange', () => {
       document.documentElement.classList.toggle('round-locked', document.hidden || closed);
       if (!document.hidden && checkTime()) schedule(100);
-    });
-    identityChanged(data().userId, () => {
+    }, { signal });
+    unwatch = identityChanged(data().userId, () => {
       if (active()) void lock(true);
     });
     window.addEventListener('storage', (event) => {
@@ -314,7 +319,7 @@ export function createRound({
         } catch {}
         void lock(true);
       }
-    });
+    }, { signal });
     tick = setInterval(() => {
       if (checkTime() && !document.hidden && Date.now() >= nextCheck && navigator.onLine) schedule(0);
     }, 2000);
@@ -560,35 +565,54 @@ export function createRound({
       return;
     }
     modal(
-      'Finalizar pase',
+      logout ? 'Finalizar pase y cerrar sesión' : 'Finalizar pase',
       '<p>Se eliminará la copia cifrada de este dispositivo y ' +
-        (logout ? 'se cerrará la sesión.' : 'volverás al registro en línea.') +
+        (logout ? 'se cerrará la sesión.' : 'volverás al mapa en línea sin cerrar la sesión.') +
         ' Necesitas conexión.</p>',
-      '<button id="round-stay">Volver</button><button id="round-confirm" class="primary">Finalizar y eliminar copia</button>',
+      '<button id="round-stay">Volver</button><button id="round-confirm" class="primary">' +
+        (logout ? 'Finalizar y cerrar sesión' : 'Finalizar y volver al mapa') + '</button>',
     );
     $('#round-stay').onclick = close;
     $('#round-confirm').onclick = async () => {
       const button = $('#round-confirm');
+      const content = $('#modal-content');
       button.disabled = true;
+      content.inert = true;
       try {
         guard();
         freeze = true;
         const d = data();
-        snapshot(await fetchSnapshot(d.session), d.userId, validate);
-        if (!active() || !button.isConnected || pending()) return;
+        // Revalidate membership and the original privacy session before deleting the vault.
+        const me = logout ? null : (await api.get('/api/me')).data;
+        if (!logout && (me?.userId !== d.userId || !['owner', 'admin', 'staff'].includes(me.role)))
+          throw Object.assign(new Error('Acceso no disponible.'), { response: { status: 403 } });
+        const row = await fetchSnapshot(d.session);
+        snapshot(row, d.userId, validate);
+        if (!checkTime() || !button.isConnected || !$('#modal')?.open || pending()) return;
         await store.update(() => null);
-        closed = true;
+        if (closed) return;
+        clearInterval(tick);
+        clearTimeout(auto);
+        listeners.abort();
+        unwatch?.();
         release?.();
-        await clear(logout, d.session);
+        edits.clear();
+        document.documentElement.classList.remove('round-locked');
+        await clear(logout, d.session, me, row);
       } catch (err) {
+        if (!active()) {
+          if (!closed) location.reload();
+          return;
+        }
         if (denied(err)) {
           await lock(true);
           return;
         }
-        notice('No se pudo finalizar. Comprueba la conexión.');
-        button.disabled = false;
+        notice('No se pudo finalizar. Comprueba la conexión. La copia sigue guardada.');
       } finally {
         freeze = false;
+        content.inert = false;
+        button.disabled = false;
       }
     };
   }
