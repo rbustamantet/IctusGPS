@@ -9,6 +9,7 @@ self.addEventListener('install', (event) =>
     (async () => {
       const cache = await caches.open(cacheName);
       await cache.addAll([...urls].map((url) => new Request(url, { cache: 'reload', credentials: 'omit' })));
+      await self.skipWaiting();
     })(),
   ),
 );

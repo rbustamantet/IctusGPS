@@ -5,11 +5,11 @@ Registro independiente de Neurología con acceso restringido. **No introducir da
 ## Estructura
 
 - `src/`: aplicación y modelo de validación compartido con el servidor.
-- `public/`: configuración pública, iconos y manual PDF de 19 páginas.
+- `public/`: configuración pública, iconos y manual visual de 51 páginas. Las páginas 43 a 46 explican el pase sin conexión.
 - `supabase/migrations/`: tablas protegidas y transacción de escritura atómica.
 - `supabase/functions/pase-de-planta/`: API que verifica JWT, correo confirmado, autorización y aceptación del aviso; aplica el modelo de validación antes de guardar.
 - `tests/`: pruebas del modelo y de PostgreSQL, incluidas revisión concurrente, repetición de solicitudes, revocación y permisos.
-- `docs/`: fuentes del manual, con la ilustración de la portada elegida en la aplicación original.
+- `docs/`: materiales históricos del manual, con la ilustración de la portada elegida en la aplicación original.
 
 El código fuente se guarda en `apps/pase-de-planta/` y la compilación publicada en `www/pase-de-planta/` dentro de `rbustamantet/IctusGPS`. La web queda en `https://www.ictusgps.com/www/pase-de-planta/`.
 
@@ -24,7 +24,7 @@ Sin configuración, solo se ofrece la demostración ficticia en la sesión local
 ## Configuración de Supabase
 
 1. Crear un proyecto separado gratuito, preferiblemente en la UE. No reutilizar proyectos con registros clínicos.
-2. Aplicar los archivos SQL de `supabase/migrations/` en orden y desplegar la función `pase-de-planta` junto con sus tres módulos de modelo. La función usa las variables automáticas `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` exclusivamente en el servidor. Configurar `verify_jwt=false`: el código **sí verifica** cada JWT con `auth.getUser(token)`, permitiendo claves de firma asimétricas.
+2. Aplicar los archivos SQL de `supabase/migrations/` en orden y desplegar la función `pase-de-planta` junto con sus cuatro módulos. La función usa las variables automáticas `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` exclusivamente en el servidor. Configurar `verify_jwt=false`: el código **sí verifica** cada JWT con `auth.getUser(token)`, permitiendo claves de firma asimétricas.
 3. En Authentication: activar email/contraseña y confirmación de correo; configurar longitud mínima 12. Site URL: `https://www.ictusgps.com/www/pase-de-planta/`. Redirect URLs: esa misma dirección y `https://www.ictusgps.com/www/pase-de-planta/?recovery=1`. Personalizar los mensajes de confirmación y recuperación en español. Los enlaces PKCE se usan en el mismo navegador que inició el proceso.
 4. Añadir el correo del responsable como propietario, mediante SQL parametrizado desde una sesión administrativa: `insert into public.pdp_members(email,name,role) values(lower(CORREO_DEL_RESPONSABLE), NOMBRE_DEL_RESPONSABLE, 'owner');`. No hay propietario automático ni cuenta con contraseña incorporada. La cuenta debe confirmarse por correo.
 5. Publicar URL y clave pública en `config.json` y volver a compilar. Probar dos cuentas autorizadas en navegadores distintos y comprobar que una cuenta no autorizada no accede al registro.
@@ -42,7 +42,7 @@ El servicio de correo predeterminado de Supabase puede tener restricciones de de
 - El aviso de entrada exige no introducir datos identificativos de pacientes ni combinaciones que permitan reconocerlos. El detector de identificadores es adicional y no demuestra anonimato. Esta prueba no constituye un entorno autorizado para uso clínico real.
 - Los datos de la demostración permanecen en `sessionStorage` y se eliminan al salir. Los registros compartidos solo se cargan tras identificar, autorizar y aceptar el aviso.
 - Los PDF se generan localmente. Descargar utiliza el selector Guardar cuando está disponible; en otros navegadores solicita un adjunto con destino separado de la pestaña principal. La apertura automática final depende de las preferencias del navegador. Imprimir en ordenador utiliza el visor PDF nativo en un iframe; Android prepara el archivo en segundo plano y usa el selector del sistema con una única pulsación en Imprimir y no permite preseleccionar una aplicación.
-- La web no añade service worker ni almacena respuestas del servidor para trabajo sin conexión. Es necesario tener conexión para el registro compartido.
+- Desde la versión 0.4.0, preparar un pase activa un service worker limitado a recursos estáticos y configuración pública. La copia de trabajo se cifra en IndexedDB. Consulta [OFFLINE.md](OFFLINE.md) para el funcionamiento, los límites y las pruebas de sincronización.
 
 ## Validación de esta entrega
 

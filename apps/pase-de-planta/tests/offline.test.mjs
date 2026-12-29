@@ -230,12 +230,13 @@ test('Edge handler + PostgreSQL: receipts, active membership, privacy, selection
       return q;
     },
   };
+  let projectUrl = 'https://example.invalid';
   const ctx = vm.createContext({
     ...m,
     ...privacy,
     applyOperation,
     createClient: () => admin,
-    Deno: { env: { get: (k) => (k === 'PDP_OFFLINE_ENABLED' ? String(enabled) : '') }, serve: () => {} },
+    Deno: { env: { get: (k) => (k === 'PDP_OFFLINE_ENABLED' ? enabled?.toString() : k === 'SUPABASE_URL' ? projectUrl : undefined) }, serve: () => {} },
     Request,
     Response,
     TextEncoder,
@@ -261,6 +262,12 @@ test('Edge handler + PostgreSQL: receipts, active membership, privacy, selection
     );
     return { status: response.status, data: await response.json() };
   };
+  assert.equal((await call()).status, 403);
+  enabled = undefined;
+  assert.equal((await call()).status, 403);
+  projectUrl = 'https://aelzxsdmzkylebvowilp.supabase.co';
+  assert.equal((await call()).data.userId, id);
+  enabled = false;
   assert.equal((await call()).status, 403);
   enabled = true;
   assert.equal((await call()).data.userId, id);

@@ -144,6 +144,7 @@ const server = http.createServer((req, res) => {
         await click('#privacy-accept');
         await p.locator('#round-start').waitFor();
         await shot('launch', '.controls');
+        await shot('toolbar', '.sync');
         await click('#round-start');
         await shot('start', '#modal');
         await fill('#round-phrase', 'sinNumeros');
@@ -226,6 +227,7 @@ const server = http.createServer((req, res) => {
             await row.locator('input').check();
             await p.locator('#completed-tasks .task-row').filter({hasText: label}).waitFor({state:'attached'});
             await click('#completed-tasks summary');
+            await shot('tasks','#task-panel');
           }
           await press(row.locator('[data-remove-task]'));
           await click('#keep-editing');
@@ -240,6 +242,7 @@ const server = http.createServer((req, res) => {
           await press(p.locator('[data-stage="'+stage+'"]'));
           await p.locator('[data-stage="'+stage+'"]:disabled').waitFor();
         }
+        await shot('transfer','#modal');
         await click('#close');
         await press(p.locator('#transferList'));
         await p.locator('[data-trans="B4UI1"]').waitFor();
@@ -252,6 +255,7 @@ const server = http.createServer((req, res) => {
         );
         assert.equal(requests.size, 0);
         await shot('offline', '.controls');
+        await shot('pending', '.round-line');
         await shot('card', '.bed.watch-active');
         await click('#logout');
         await p.locator('#round-stay').waitFor();
@@ -338,6 +342,7 @@ const server = http.createServer((req, res) => {
         assert.equal(moved.tasks.filter(t => t.text.startsWith('Retirar')).length,0);
         assert.equal(moved.transferEvents.filter(t=>t.stage==='managed').length,1);
         await shot('done', '.controls');
+        await shot('synced', '.round-line');
         for (const w of [320,360,390,412,480,768,820,821,1366]) {
           await p.setViewportSize({width:w,height:900});
           const bounds = await p.locator('.sync').evaluate(el => ({
@@ -356,13 +361,17 @@ const server = http.createServer((req, res) => {
         st.census = m.change(st.census, { action: 'discharge', bed: 'B4UI2', caseId: id }, 'Otro').next;
         st.caseIds = [];
         await disconnect(false);
+        await p.locator('#round-review').waitFor();
+        await shot('conflict', '.round-line');
         await click('#round-review');
         await shot('review', '#modal');
         assert((await p.locator('#modal').innerText()).includes('Texto para revisión'));
         await click('[data-review-done]');
+        await shot('discard','#modal');
         await click('#review-confirm');
         await p.locator('#modal').waitFor({ state: 'hidden' });
         await click('#round-end');
+        await shot('finish', '#modal');
         assert.equal(await p.locator('#round-confirm').innerText(),'Finalizar y volver al mapa');
         if (width === 390) {
           await disconnect(true);

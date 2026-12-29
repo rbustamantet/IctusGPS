@@ -1,6 +1,6 @@
 # Pase de Planta 0.4.0 · Trabajo sin conexión
 
-Rama de desarrollo. El manual visual explica el uso en las páginas 43 y 44. El código QR y la dirección de la página 5 siguen apuntando a la web pública. Para ensayar esta versión se debe abrir la URL del entorno de pruebas.
+El manual visual explica el uso en las páginas 43 a 46. El código QR y la dirección de la página 5 apuntan a la web pública. Para ensayos, utiliza el entorno de pruebas independiente.
 
 ## Qué se guarda y cuándo se comparte
 
@@ -32,10 +32,14 @@ node tests/offline.browser.cjs
 
 Si ya existe un Chromium compatible, se puede indicar su ruta en la variable CHROMIUM y omitir la instalación del navegador. La prueba arranca su propio servidor local, sustituye la configuración y prueba anchos de 390 y 1366 píxeles. Al modificar la lógica compartida, mantener idénticos src/offline-operations.js y supabase/functions/pase-de-planta/offline-operations.js.
 
+## Producción
+
+La migración `offline_selection` figura en el historial de producción como `20261229201646`. Corresponde a `20261227233000_offline_selection.sql` y ya se ha aplicado. El servidor conserva la papelera de evoluciones. Si no se define `PDP_OFFLINE_ENABLED`, la función habilita el pase únicamente para la URL del proyecto de producción. El valor explícito `true` lo habilita y `false` lo desactiva. Antes de desactivarlo, sincronizar y finalizar todos los pases pendientes.
+
 ## Integración aislada con Supabase
 
 1. Crear un entorno de ensayo independiente con cuentas de prueba y datos sintéticos. Aplicar las migraciones en orden. Sobre un esquema 0.3.42 se añade supabase/migrations/20261227233000_offline_selection.sql. La función SQL de selección privada requiere el rol de servicio y conserva los recibos de operación.
-2. Desplegar la función pase-de-planta con los módulos de esta rama en ese proyecto. Mantener la validación de usuario de la función y las credenciales de servicio exclusivamente en el servidor. Configurar PDP_OFFLINE_ENABLED=true solo en ese entorno. Sin ese valor el servidor rechaza la preparación y la sincronización.
+2. Desplegar la función pase-de-planta con los módulos de esta rama en ese proyecto. Mantener la validación de usuario de la función y las credenciales de servicio exclusivamente en el servidor. En el proyecto de ensayo configurar `PDP_OFFLINE_ENABLED=true`. Los proyectos de ensayo requieren esa activación explícita.
 3. Tras compilar, crear dist/config.json con supabaseUrl y publishableKey del proyecto de ensayo. Verificar el destino antes de iniciar sesión. No incluir claves de servicio en el cliente ni guardar la configuración de ensayo en Git.
 4. Ejecutar `npm run preview -- --port 4173 --strictPort` y abrir http://localhost:4173/www/pase-de-planta/ en un perfil de prueba. Para dispositivos físicos, usar un origen HTTPS de pruebas, añadirlo expresamente a ORIGINS en la función de ensayo y ajustar las URL de retorno de autenticación. Evitar invitaciones con enlaces a la web pública. Servir dist/ en /www/pase-de-planta/ con round-sw.js como JavaScript y sin caché HTTP prolongada para el HTML y el trabajador.
 5. Con dos usuarios ficticios, verificar un cambio de cama y la reutilización de la cama original, altas, notas simultáneas, edición del mismo campo, pérdida de respuesta tras guardar, expiración y revocación. Probar también el modo avión con cierre y reapertura desde el icono instalado, recuperación de borradores y sincronización tras volver al mapa en Android e iOS. Comprobar desde el otro usuario que cada evolución aparece una sola vez. Revisar las excepciones y terminar el pase.

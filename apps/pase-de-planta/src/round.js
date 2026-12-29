@@ -61,6 +61,16 @@ async function installShell() {
     navigator.serviceWorker.ready,
     new Promise((resolve) => setTimeout(resolve, 20000)),
   ]);
+  if (reg.installing || reg.waiting) {
+    const next = reg.installing || reg.waiting;
+    await new Promise(resolve => {
+      const finish = () => {clearTimeout(timer);next.removeEventListener('statechange',check);resolve()};
+      const check = () => {if(['activated','redundant'].includes(next.state))finish()};
+      const timer = setTimeout(finish,20000);
+      next.addEventListener('statechange',check);check();
+    });
+    if(next.state!=='activated') throw Error('Cierra las otras pestañas de Pase de Planta y vuelve a entrar.');
+  }
   if (
     !ready ||
     ready.scope !== reg.scope ||
@@ -69,6 +79,26 @@ async function installShell() {
     reg.waiting
   )
     throw new Error('No se pudo preparar la aplicación. Comprueba la red y el espacio disponible.');
+  // ready can resolve before the first page receives controllerchange.
+  const worker = ready.active;
+  const controlled = () => worker.state === 'activated' &&
+    navigator.serviceWorker.controller?.scriptURL === worker.scriptURL;
+  if (!controlled()) {
+    await new Promise((resolve, reject) => {
+      const finish = (err) => {
+        clearTimeout(timer);
+        worker.removeEventListener('statechange', check);
+        navigator.serviceWorker.removeEventListener('controllerchange', check);
+        if(err) reject(err);
+        else resolve();
+      };
+      const check = () => { if (controlled()) finish(); };
+      const timer = setTimeout(() => finish(new Error('Vuelve a abrir la aplicación con conexión y repite la comprobación.')), 12000);
+      navigator.serviceWorker.addEventListener('controllerchange', check);
+      worker.addEventListener('statechange', check);
+      check();
+    });
+  }
   await navigator.storage?.persist?.().catch(() => false);
 }
 export function createRound({
