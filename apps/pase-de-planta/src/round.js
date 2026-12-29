@@ -1,7 +1,7 @@
 import { vault, hasRound } from './round-store.js';
 import { deadline, validWindow, localChange, localSelection, exchange, snapshot } from './round-sync.js';
 import { fieldNames } from './offline-operations.js';
-import { clockTime } from './model.js';
+import { clockTime, transferLabel } from './model.js';
 import { PRIVACY_NOTICE_VERSION } from './privacy.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -23,11 +23,17 @@ const password = (id, label) =>
   '" required minlength="14" maxlength="160" autocomplete="new-password" spellcheck="false"></label>';
 const denied = (err) => [401, 403].includes(err?.response?.status);
 const requires = 'Finaliza el pase con conexión para usar esta función.';
-const eventLabel = { task: 'Tarea', edit: 'Ficha', evolve: 'Evolución', selection: 'Mis pacientes' };
+const eventLabel = { task: 'Tarea', transfer: 'Traslado', edit: 'Ficha', evolve: 'Evolución', selection: 'Mis pacientes' };
 function detail(op, c) {
   const values = (v) => (v === true ? 'Sí' : v === false ? 'No' : String(v ?? 'Sin dato'));
   const message = [eventLabel[op.action] + ' · ' + (op.bed || 'Lista personal') + ' · ' + clockTime(op.at)];
   if (op.text) message.push((op.date ? op.date + ' · ' : '') + op.text);
+  if (op.taskAction === 'remove') message.push(op.previous ? 'Quitar tarea completada' : 'Quitar tarea pendiente');
+  if (op.action === 'transfer') {
+    const label = op.stage === 'destination' ? 'Cambio de destino' : transferLabel(op.stage);
+    message.push(label, op.destination || 'Sin destino especificado');
+    if (c) message.push('En el registro', transferLabel(c.transfer), c.destination || 'Sin destino especificado');
+  }
   if (op.taskAction === 'toggle') message.push(op.done ? 'Marcar completada' : 'Marcar pendiente');
   for (const [k, v] of Object.entries(op.edits || {})) {
     message.push(fieldNames[k] + ' · Tu propuesta\n' + values(v.after));
@@ -496,7 +502,7 @@ export function createRound({
         (b.onclick = async () => {
           const op = items[b.dataset.reviewCopy].op;
           try {
-            await navigator.clipboard.writeText(op.text || detail(op));
+            await navigator.clipboard.writeText(op.taskAction === 'remove' ? detail(op) : op.text || detail(op));
             b.textContent = 'Copiado';
           } catch {
             b.textContent = 'Selecciona el texto para copiarlo';
@@ -617,7 +623,7 @@ export function createRound({
   function restrict() {
     if (!active()) return;
     for (const node of document.querySelectorAll(
-      '#stats,#openDemo,#archive,#team,#resetRegistry,#activity24,#addBed,#transferList,#move,#transferOpen,[data-discharge],[data-remove],.emptybed [data-open],[data-remove-task]',
+      '#stats,#openDemo,#archive,#team,#resetRegistry,#activity24,#addBed,#move,[data-discharge],[data-remove],.emptybed [data-open]',
     )) {
       node.disabled = true;
       node.title = requires;

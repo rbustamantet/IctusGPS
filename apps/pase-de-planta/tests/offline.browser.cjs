@@ -190,12 +190,39 @@ const server = http.createServer((req, res) => {
           .locator('#completed-tasks .task-row')
           .filter({ hasText: 'Pendiente ficticio' })
           .waitFor({ state: 'attached' });
+        const press = async (target) => width < 550 ? target.tap() : target.click();
+        for (const completed of [false, true]) {
+          const label = completed ? 'Retirar completada' : 'Retirar abierta';
+          await fill('#task-text', label);
+          await click('#task-add-form button');
+          const row = p.locator('.task-row').filter({ hasText: label });
+          if (completed) {
+            await row.locator('input').check();
+            await p.locator('#completed-tasks .task-row').filter({hasText: label}).waitFor({state:'attached'});
+            await click('#completed-tasks summary');
+          }
+          await press(row.locator('[data-remove-task]'));
+          await click('#keep-editing');
+          assert(await row.isVisible());
+          await press(row.locator('[data-remove-task]'));
+          await click('#leave-editor');
+          await row.waitFor({state:'detached'});
+        }
+        await press(p.locator('#transferOpen'));
+        await p.locator('#transfer-destination').selectOption('axarquia');
+        for (const stage of ['accepted', 'managed']) {
+          await press(p.locator('[data-stage="'+stage+'"]'));
+          await p.locator('[data-stage="'+stage+'"]:disabled').waitFor();
+        }
+        await click('#close');
+        await press(p.locator('#transferList'));
+        await p.locator('[data-trans="B4UI1"]').waitFor();
         await click('#close');
         await click('#selectBeds');
         await click('.checkboxgrid input');
         await click('#save');
         await p.waitForFunction(() =>
-          document.querySelector('#round-state')?.textContent.includes('4 cambios'),
+          document.querySelector('#round-state')?.textContent.includes('11 cambios'),
         );
         assert.equal(requests.size, 0);
         await shot('offline', '.controls');
@@ -276,7 +303,11 @@ const server = http.createServer((req, res) => {
         assert(moved.vigilance);
         assert(moved.tasks.find((t) => t.text === 'Pendiente ficticio').done);
         assert.deepEqual(st.caseIds, [id]);
-        assert.equal(requests.size, 4);
+        assert.equal(requests.size, 11);
+        assert.equal(moved.transfer,'managed');
+        assert.equal(moved.destinationCode,'axarquia');
+        assert.equal(moved.tasks.filter(t => t.text.startsWith('Retirar')).length,0);
+        assert.equal(moved.transferEvents.filter(t=>t.stage==='managed').length,1);
         await shot('done', '.controls');
         await disconnect(true);
         await click('[data-open="B4UI2"]');

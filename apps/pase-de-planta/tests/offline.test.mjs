@@ -263,8 +263,67 @@ test('Edge handler + PostgreSQL: receipts, active membership, privacy, selection
   assert.equal((await call(select)).data.confirmed, select.id);
   assert.equal((await db.query('select * from pdp_receipts')).rows.length, 2);
   assert.equal((await db.query('select * from pdp_audit')).rows.length, 1);
+  let projection = (await call()).data.census;
+  async function submitTwice(input) {
+    const operation = prepareOperation(projection,command(projection,input),actor);
+    projection = applyOperation(projection,operation,actor,Date.now(),true).next;
+    for (let n=0; n<2; n++) assert.equal((await call(operation)).data.confirmed,operation.id);
+    return operation.id;
+  }
+  for (const stage of ['assessment','accepted','managed'])
+    await submitTwice({action:'transfer',stage,destinationCode:'rehab'});
+  for (const completed of [false,true]) {
+    const taskId=await submitTwice({action:'task',taskAction:'add',text:'Pendiente de ensayo'});
+    if (completed) await submitTwice({action:'task',taskAction:'toggle',taskId,done:true});
+    await submitTwice({action:'task',taskAction:'remove',taskId});
+  }
+  const confirmed=(await call()).data.census.cases[bed];
+  assert.equal(confirmed.tasks.length,0);
+  assert.equal(confirmed.transfer,'managed');
+  assert.equal(confirmed.transferEvents.length,3);
+  assert.equal((await db.query('select * from pdp_receipts')).rows.length,10);
   await db.exec('update pdp_privacy set ended_at=now()');
   assert.equal((await call()).status, 403);
   await db.exec('update pdp_privacy set ended_at=null;update pdp_members set active=false');
   assert.equal((await call(op)).status, 403);
+});
+
+test('Removing open or completed tasks uses the original version and follows the admission', () => {
+  const created = change(init(), { action: 'task', taskAction: 'add', text: 'Pendiente' });
+  const taskId = created.cases[bed].tasks[0].id;
+  for (const done of [false, true]) {
+    const s = done ? change(created, {action:'task', taskAction:'toggle', taskId, done}) : created;
+    const op = prepareOperation(s, command(s, {action:'task', taskAction:'remove', taskId}), actor);
+    const moved = change(s, {action:'move',target:nextBed});
+    assert.equal(applyOperation(moved,op,actor).next.cases[nextBed].tasks.length,0);
+    const concurrent = change(s, {action:'task', taskAction:'toggle', taskId, done:!done});
+    assert.throws(() => applyOperation(concurrent,op,actor), /equipo/);
+    assert.throws(() => applyOperation(s,{...op,stamp:'different'},actor), /equipo/);
+    assert.throws(() => applyOperation(s,{...op,text:'Otra'},actor), /equipo/);
+    assert.throws(() => applyOperation(change(s,{action:'discharge'}),op,actor), /activo/);
+  }
+});
+
+test('Queued transfer milestones keep their time and identity, with competing transfers held for review', () => {
+  const s = init();
+  let projected = s, remote = change(s,{action:'move',target:nextBed});
+  for (const [stage, destinationCode] of [['assessment','rehab'],['accepted','rehab'],
+    ['destination','other'],['managed','other'],['declined','other'],['assessment','axarquia']]) {
+    const msg = {action:'transfer',stage,destinationCode,destinationOther:'Centro ficticio'};
+    const op = prepareOperation(projected,command(projected,msg),actor);
+    const other = change(projected,{action:'transfer',stage:'assessment',destinationCode:'antequera'});
+    assert.throws(() => applyOperation(other, op, actor),/equipo/);
+    const invalidDestination = destinationCode === 'other' ? '' : 'Otra';
+    assert.throws(() => applyOperation(projected,{...op,destination:invalidDestination},actor), /destino/);
+    projected = applyOperation(projected,op,actor,Date.now(),true).next;
+    remote = applyOperation(remote,op,actor,Date.now()+86400000).next;
+    const event=remote.cases[nextBed].transferEvents.at(-1);
+    assert.equal(event.stage,stage);
+    assert.equal(event.id,op.id);
+    assert.equal(event.at,op.at);
+    assert.equal(event.date,m.date());
+    assert.equal(remote.cases[nextBed].transferEvents.length,projected.cases[bed].transferEvents.length);
+    assert.throws(()=>applyOperation(remote,op,actor), /equipo/);
+  }
+  assert.equal(remote.cases[nextBed].destinationCode,'axarquia');
 });
