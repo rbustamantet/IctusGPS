@@ -477,7 +477,17 @@ tfoot td{background:#f3f9ff;}
 #comparative tr[data-strategy="noaco"]{
   border-top:2px solid #e6edf3;
 }
-
+@media (max-width: 460px) {
+  #comparative th, #comparative td {padding-inline:3px;}
+  #comparative th:nth-child(9), #comparative td:nth-child(9) {min-width:0;}
+  #comparative .pill {padding-inline:4px;}
+  #comparative td:first-child {overflow-wrap:anywhere;}
+}
+@media (max-width: 370px) {
+  #comparative th, #comparative tbody td, #comparative .pill {font-size:.76rem;}
+  .safe-logo {max-width:38vw; object-fit:contain;}
+  .g-2 {grid-template-columns:minmax(0,1fr);}
+}
 
 /* Toast */
 .toast{
@@ -1364,7 +1374,7 @@ body {
         <h2 style="margin:0 0 8px;">👤Datos del paciente</h2>
         <div class="grid g-2 patient-grid">
           <div> <label for="age">Edad (años)</label> <input id="age"
-              inputmode="numeric" max="110" min="18" placeholder="p. ej. 67" type="number" >
+              inputmode="numeric" max="110" min="18" placeholder="p. ej. 67" type="number" ></div>
           <div> <label for="sex">Sexo</label>
             <select id="sex">
               <option value="" selected="selected">Selecciona…</option>
@@ -1412,10 +1422,8 @@ body {
               Vascular (IAM, placa Ao, EAP)</label> </div>
           <div> <label>HAS-BLED</label> <label class="row" for="hHTN"><input
                 id="hHTN" type="checkbox"> HTA (TAS&gt;160 mmHg)</label>
-            <label class="row" for="hRenal"><input id="hRenal"
-                title="Autorrelleno si SCr ≥2.26 mg/dL (~200 µmol/L) o
-                ClCr &lt;30 ml/min" type="checkbox"> Disfunción renal
-              (incluye trasplante)</label> <label class="row"
+<label class="row" for="hRenal"><input id="hRenal" type="checkbox" disabled
+ title="Diálisis, trasplante renal o creatinina sérica >200 µmol/L"> Disfunción renal (automática)</label> <label class="row"
               for="hLiver"><input id="hLiver" type="checkbox">
               Disfunción hepática</label> <label class="row"
               for="hStroke"><input id="hStroke" type="checkbox"> Ictus
@@ -1433,7 +1441,10 @@ body {
         <div class="sep"></div>
         <h3 style="margin:0 0 6px;">Condiciones clínicas especiales</h3>
         <div class="grid g-2">
-          <div> <div class="row infoRow">
+<div>
+<label class="row" for="condDialysis"><input id="condDialysis" type="checkbox"> Diálisis</label>
+<label class="row" for="condTransplant"><input id="condTransplant" type="checkbox"> Trasplante renal</label>
+<div class="row infoRow">
   <input id="condICHrisk" type="checkbox">
 
   <span class="infoTip">
@@ -1578,7 +1589,8 @@ body {
 </div>
 
 <div>
-
+<label class="row" for="condActiveBleed"><input id="condActiveBleed" type="checkbox"> Sangrado mayor activo o no controlado</label>
+<div class="muted" id="urgentBleed" role="alert" hidden>⚠️ Sangrado mayor activo. Atención urgente. No esperar al cálculo para actuar.</div>
 <div class="row infoRow">
   <input id="condNoOACabs" type="checkbox">
 
@@ -1587,7 +1599,7 @@ body {
     <span class="infoBubble" role="tooltip">
       <b>Marcar cuando exista una contraindicación clínica relevante para anticoagulación oral.</b>
         <ul class="details-list-compact">
-  <li>Sangrado mayor activo o no controlado.</li>
+<li>Ante sangrado mayor activo, marcar también la casilla específica y solicitar atención urgente.</li>
   <li>Lesión sangrante no corregible o con alto riesgo de resangrado.</li>
   <li>Hemorragia intracraneal o intraespinal espontánea por causa no reversible.</li>
   <li>Hemorragia intracerebral lobar atribuible o probablemente relacionada con angiopatía amiloide.</li>
@@ -1897,19 +1909,20 @@ body {
 
                 <span id="scoreVASc">–</span></small></div>
             <div><b>ClCr:</b> <span id="crcl">–</span> ml/min</div>
-            <small> </small>
+<div class="muted"><small id="renalDetail"></small></div>
             <div class="muted"><small>(SCr: <span id="scrConv">–</span>
                 mg/dL)</small></div>
           </div>
           <div>
-            <div><b>RI: <span class="pill okr"><span id="annualStroke">–</span>%</span></b>
+            <div><b>RI: <span class="pill okr"><span id="annualStroke">–</span></span></b>
               <span class="muted"><small>⚠️ Riesgo anual de ictus en
                   pacientes no anticoagulados</small></span></div>
-            <div><b>RS: <span class="pill okr"><span id="annualBleed">–</span>%</span></b>
+            <div><b>RS: <span class="pill okr"><span id="annualBleed">–</span></span></b>
               <span class="muted"><small>⚠️ Riesgo anual de sangrado
                   mayor en pacientes con FA y VKA</small></span></div>
           </div>
         </div>
+<div class="muted" id="riskDetail"></div>
         <div class="sep"></div>
         <h3 style="margin:0 0 6px;">Comparativa de estrategias</h3>
         <table id="comparative">
@@ -1936,7 +1949,7 @@ body {
                 sangrado vs VKA; <b>NNH</b>=nº necesario para dañar; <b>IE</b>=ictus equivalentes evitados.</td>
             </tr>
             <tr>
-<td class="subtle2" colspan="10" id="modelNote">Comparación indirecta con coeficientes fijos. El orden y los riesgos son estimaciones del modelo y no demuestran superioridad entre fármacos ni reflejan cada ajuste de dosis.</td>
+<td class="subtle2" colspan="10" id="modelNote">Comparación indirecta con coeficientes fijos y sin calibración individual. El orden no demuestra superioridad clínica. NNT y NNH a un año frente a No ACO, calculados con las diferencias absolutas sin redondear. El guion indica que el dato no procede o no se estima. Para IE se pondera el exceso de sangrado por 0,4.</td>
             </tr>
           </tfoot>
         </table>
@@ -2024,11 +2037,11 @@ body {
     const NDASH='—';
 
     const fmt=(x,d=1)=>isFinite(x)?(+x).toFixed(d):NDASH;
-    const oneIn=pct=>{const p=parseFloat(pct);if(!isFinite(p)||p<=0)return NDASH;return Math.round(100/p);};
+const oneIn = pct => Number.isFinite(pct) && pct > 0 ? (100/pct).toFixed(1) : NDASH;
     const scrollToResult=()=>{const el=document.getElementById('resultCard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});};
     let _toastTimer=null;
     let obesityManualOverride = false;
-    let renalManualOverride = false;
+let manualLiver = false;
 
 const FEEDBACK_EMAIL = 'administrador@ictusgps.com';
 
@@ -2258,7 +2271,7 @@ function validateRequiredInputs(){
     function calcVasc(age,female,flags){let s=0;if(flags.cCongest)s+=1;if(flags.cHTN)s+=1;if(age>=75||flags.cAge75)s+=2;if(flags.cDiab)s+=1;if(flags.cStroke)s+=2;if(flags.cVasc)s+=1;if((age>=65&&age<=74)||flags.cAge65)s+=1;const classicVASc=s+(female?1:0);return{va:s,vasc:classicVASc};}
     function calcHASBLED(flags,age){let s=0;if(flags.hHTN)s+=1;if(flags.hRenal)s+=1;if(flags.hLiver)s+=1;if(flags.hStroke)s+=1;if(flags.hBleed)s+=1;if(flags.hLabileINR)s+=1;if(age>65||flags.hElder)s+=1;if(flags.hDrugs)s+=1;if(flags.hAlcohol)s+=1;return s;}
     function getStrokeRiskPct(vasc){const k=Math.max(0,Math.min(9,vasc|0));return strokeRisksByVasc[k]??0;}
-    function getBleedRiskPct(hasbled){const k=Math.max(0,Math.min(6,hasbled|0));return bleedRiskByHASBLED[k]??bleedRiskByHASBLED[6];}
+function getBleedRiskPct(score){ return bleedRiskByHASBLED[score] ?? NaN; }
     function calcCrCl(age,sex,weightVal,wUnit,scrVal,scrUnit){
       if(!isFinite(age)||!sex||!isFinite(weightVal)||!isFinite(scrVal)||scrVal<=0||weightVal<=0)return{crcl:NaN,scr_mgdl:NaN};
       const wtKg=(wUnit==='lb')?(weightVal/2.20462):weightVal;
@@ -2282,18 +2295,20 @@ function validateRequiredInputs(){
   document.getElementById('condObesity').checked = (isFinite(kg) && kg > 120);
 }
 
-      const {crcl,scr_mgdl}=calcCrCl(age,sex,kg,'kg',scr,scrUnit);
-      const renalByScr=(isFinite(scr_mgdl)&&scr_mgdl>=2.26);
-      const renalByClCr=(isFinite(crcl)&&crcl<30);
-      if (!renalManualOverride) {
-  document.getElementById('hRenal').checked = (renalByScr || renalByClCr);
-}
+  // ESC 2020, tabla HAS-BLED. La función renal para dosificar se calcula aparte.
+  const field = id => document.getElementById(id);
+  const scrMicromol = scrUnit === 'umol' ? scr : scr * 88.4;
+  field('hRenal').checked = field('condDialysis').checked || field('condTransplant').checked ||
+    (Number.isFinite(scrMicromol) && scrMicromol > 200);
+  const hepatic = field('condChildB').checked || field('condChildC').checked;
+  field('hLiver').checked = hepatic || manualLiver;
+  field('hLiver').disabled = hepatic;
+  field('urgentBleed').hidden = !field('condActiveBleed').checked;
     }
 
     /* ===== Validación ===== */
     function checkAndFixContradictions(controlId){
-      const {age,sex,kg,scr,scrUnit} = readPatient();
-      const {crcl,scr_mgdl}=calcCrCl(age,sex,kg,'kg',scr,scrUnit);
+      const {age,sex,kg} = readPatient();
       const el=id=>document.getElementById(id);
 
       if (controlId === 'condObesity') {
@@ -2311,27 +2326,13 @@ function validateRequiredInputs(){
       if(controlId==='cAge75'&&el('cAge75').checked&&!(age>=75)){el('cAge75').checked=false;showToast('Marca Edad >= 75 solo si la edad introducida es >= 75 años.');return false;}
       if(controlId==='hElder'&&el('hElder').checked&&!(age>65)){el('hElder').checked=false;showToast('HAS-BLED: Edad > 65 requiere edad introducida > 65 años.');return false;}
       if(controlId==='cSc'&&el('cSc').checked&&sex!=='F'){el('cSc').checked=false;showToast('Sexo femenino solo procede si el sexo seleccionado es Mujer.');return false;}
-      if (controlId === 'hRenal') {
-  const renalAutoCriteria =
-    (isFinite(scr_mgdl) && scr_mgdl >= 2.26) ||
-    (isFinite(crcl) && crcl < 30);
 
-  if (el('hRenal').checked && !renalAutoCriteria) {
-    showToast('Disfunción renal HAS-BLED: con los datos introducidos no se cumple el criterio automático. Mantén marcada la casilla si existe diálisis, trasplante renal u otro criterio clínico aplicable.','warn');
-    return true;
-  }
-
-  if (!el('hRenal').checked && renalAutoCriteria) {
-    showToast('Disfunción renal HAS-BLED: se ha desmarcado manualmente pese a cumplir criterio automático por creatinina/aclaramiento. Manténla desmarcada solo si consideras que no aplica en este caso.','warn');
-    return true;
-  }
-}
       return true;
     }
-    ['condObesity','cAge65','cAge75','hElder','hRenal','cSc'].forEach(id=>{
+    ['condObesity','cAge65','cAge75','hElder','cSc'].forEach(id=>{
   document.getElementById(id).addEventListener('change',()=>{
     if (id === 'condObesity') obesityManualOverride = true;
-    if (id === 'hRenal') renalManualOverride = true;
+
     checkAndFixContradictions(id);
   });
 });
@@ -2357,7 +2358,7 @@ const DRUG_INTERACTIONS = {
   pgpInhibitor: true,
 
   notes: [
-    "Amiodarona: inhibidor de P-gp → puede aumentar la exposición de dabigatrán y edoxabán. No obliga por sí sola a reducir todos los ACOD, pero aumenta el riesgo hemorrágico si coexisten edad avanzada, ClCr bajo, bajo peso, anemia u otros inhibidores; con dabigatrán la interacción es especialmente relevante por su dependencia de P-gp y eliminación renal."
+      "Amiodarona. Revisar la exposición a dabigatrán y edoxabán por inhibición de P-gp y el riesgo hemorrágico."
   ]
 },
 
@@ -2367,7 +2368,7 @@ const DRUG_INTERACTIONS = {
   dabigatranReduce: true,
 
   notes: [
-    "Verapamilo: inhibidor de P-gp → aumenta la exposición de dabigatrán y puede aumentar la exposición de edoxabán. Con dabigatrán se recomienda dosis reducida a 110 mg cada 12 h en FANV; edoxabán requiere vigilancia, pero no reducción automática según ficha técnica europea."
+      "Verapamilo. Revisar la interacción con dabigatrán y edoxabán por inhibición de P-gp."
   ]
 },
 
@@ -2375,7 +2376,7 @@ const DRUG_INTERACTIONS = {
   pgpInhibitor: true,
 
   notes: [
-    "Diltiazem: inhibidor moderado de CYP3A4 y P-gp → puede aumentar la exposición de apixabán y rivaroxabán. Generalmente no exige ajuste automático de dosis, pero debe aumentar la vigilancia si coexisten edad avanzada, ClCr reducido, HAS-BLED alto, antiagregantes o antecedente de sangrado."
+      "Diltiazem. Puede aumentar la exposición a apixabán y rivaroxabán. Extremar la vigilancia de sangrado."
   ]
 },
 
@@ -2389,7 +2390,7 @@ const DRUG_INTERACTIONS = {
   edoxabanReduce: true,
 
   notes: [
-    "Dronedarona: inhibidor potente de P-gp → dabigatrán contraindicado, edoxabán requiere reducción de dosis a 30 mg cada 24 h y rivaroxabán debe evitarse. Con apixabán, valorar cuidadosamente riesgo de exposición aumentada, especialmente si coexisten edad avanzada, insuficiencia renal o alto riesgo hemorrágico."
+      "Dronedarona. Inhibe la P-gp. Revisar las exclusiones y la reducción de edoxabán si es elegible."
   ]
 },
 
@@ -2398,7 +2399,7 @@ const DRUG_INTERACTIONS = {
   avoid: { "Dabigatrán": "Quinidina aumenta exposición de dabigatrán" },
 
   notes: [
-    "Quinidina: inhibidor de P-gp → puede aumentar la exposición de dabigatrán y edoxabán. Con dabigatrán debe evitarse o extremarse la precaución, especialmente con edad avanzada o ClCr reducido; edoxabán requiere vigilancia, pero no reducción automática según ficha técnica europea."
+      "Quinidina. La inhibición de P-gp puede aumentar la exposición a dabigatrán y edoxabán."
   ]
 },
 
@@ -2409,7 +2410,7 @@ const DRUG_INTERACTIONS = {
   pgpInhibitor: true,
 
   notes: [
-    "Claritromicina: inhibidor potente de CYP3A4 y P-gp → puede aumentar significativamente la exposición de apixabán y rivaroxabán. Si es imprescindible y breve, vigilar sangrado; si el tratamiento debe mantenerse o el paciente es frágil, valorar antibiótico alternativo o anticoagulación alternativa temporal."
+      "Claritromicina. Revisar el riesgo de sangrado por inhibición de CYP3A4 y P-gp."
   ]
 },
 
@@ -2421,12 +2422,14 @@ const DRUG_INTERACTIONS = {
   edoxabanReduce: true,
 
   notes: [
-    "Eritromicina: inhibidor moderado de CYP3A4 y P-gp → puede aumentar la exposición de algunos ACOD. Edoxabán requiere reducción de dosis a 30 mg cada 24 h. Con rivaroxabán, extremar precaución si existe insuficiencia renal, edad avanzada o alto riesgo hemorrágico."
+      "Eritromicina. Comprobar la función renal y el riesgo de interacción por inhibición de P-gp."
   ]
 },
 
 fluconazol: {
   pgpInhibitor: false,
+    vkaAffectsINR: true,
+    vkaNote: "⚠️ Fluconazol sistémico con AVK (warfarina o acenocumarol). Puede aumentar el INR y el riesgo de sangrado. Vigilar estrechamente el tiempo de protrombina/INR al iniciar, modificar o retirar el fluconazol y valorar ajuste del AVK.",
 
   consider: {
     "Apixabán": "Fluconazol sistémico: posible aumento de exposición; mantener dosis calculada y reforzar vigilancia si hay factores hemorrágicos",
@@ -2434,7 +2437,7 @@ fluconazol: {
   },
 
   notes: [
-    "Fluconazol sistémico: inhibidor moderado de CYP3A4. Puede aumentar la exposición de apixabán o rivaroxabán, pero no suele exigir reducción sistemática de dosis. Mantener la dosis calculada del ACOD y reforzar vigilancia si existe insuficiencia renal, edad avanzada, bajo peso, antecedente hemorrágico, antiagregación, combinación con otros inhibidores o tratamiento prolongado. Con dabigatrán, la interacción CYP3A4 suele ser menos relevante, pero debe revisarse la carga global de P-gp, función renal y riesgo hemorrágico."
+      "Fluconazol sistémico. Puede aumentar la exposición a apixabán y rivaroxabán. Vigilar el riesgo hemorrágico."
   ]
 },
 
@@ -2456,7 +2459,7 @@ fluconazol: {
     vkaNote: "⚠️ Ketoconazol sistémico inhibe el metabolismo hepático de los antagonistas de vitamina K → aumento significativo del INR y del riesgo hemorrágico. Si se utiliza VKA (warfarina o acenocumarol), se requiere monitorización muy estrecha del INR y posible reducción de dosis.",
 
     notes: [
-      "Ketoconazol sistémico: inhibidor potente de CYP3A4 y P-gp. Apixabán y rivaroxabán no se recomiendan; dabigatrán debe evitarse; edoxabán requiere reducción de dosis a 30 mg cada 24 h."
+      "Ketoconazol sistémico. Inhibición potente de CYP3A4 y P-gp. Revisar las exclusiones y la dosis si procede."
     ]
   },
 
@@ -2477,7 +2480,7 @@ fluconazol: {
     vkaNote: "⚠️ Itraconazol, voriconazol y posaconazol sistémicos pueden inhibir el metabolismo hepático de los antagonistas de vitamina K → aumento significativo del INR y del riesgo hemorrágico. Si se utiliza VKA (warfarina o acenocumarol), se requiere monitorización muy estrecha del INR y posible reducción de dosis.",
 
     notes: [
-      "Itraconazol, posaconazol y voriconazol sistémicos: inhibidores potentes de CYP3A4 y P-gp. Apixabán y rivaroxabán no se recomiendan; dabigatrán debe evitarse, especialmente con itraconazol sistémico. Edoxabán requiere vigilancia clínica, pero no reducción automática de dosis por este grupo en la lógica de la calculadora."
+      "Itraconazol, posaconazol o voriconazol sistémicos. Revisar las interacciones con el azol concreto y el riesgo hemorrágico."
     ]
   },
 
@@ -2507,7 +2510,7 @@ glecaprevir: {
   },
 
   notes: [
-    "Glecaprevir/pibrentasvir: antiviral de acción directa frente a VHC con inhibición de P-gp → puede aumentar la exposición de algunos anticoagulantes. Con dabigatrán, el uso concomitante debe evitarse/no se recomienda. Con apixabán, rivaroxabán, edoxabán o antagonistas de vitamina K, utilizar con precaución, revisando función renal, otros inhibidores P-gp, riesgo hemorrágico y necesidad de monitorización clínica/analítica."
+      "Glecaprevir/pibrentasvir. La inhibición de P-gp puede aumentar la exposición a los ACOD. Revisar la función hepática."
   ]
 },
 
@@ -2520,7 +2523,7 @@ glecaprevir: {
   edoxabanReduce: true,
 
   notes: [
-    "Ciclosporina: inhibidor potente de P-gp/BCRP → puede aumentar la exposición de algunos anticoagulantes. Con dabigatrán, el uso concomitante está contraindicado/debe evitarse por aumento relevante de exposición. Con apixabán, rivaroxabán, edoxabán o antagonistas de vitamina K, utilizar con precaución; edoxabán requiere reducción de dosis a 30 mg cada 24 h. En pacientes trasplantados, coordinar con el equipo responsable por función renal fluctuante, otros inmunosupresores, antibióticos, antifúngicos y riesgo de procedimientos."
+      "Ciclosporina. Inhibición de P-gp y BCRP. Revisar las restricciones y la dosis si procede."
   ]
 },
 
@@ -2532,7 +2535,7 @@ glecaprevir: {
   },
 
   notes: [
-    "Tacrolimus: posible inhibidor de P-gp con evidencia clínica limitada, pero no debe asumirse ausencia de interacción. Con dabigatrán, el uso concomitante está contraindicado/debe evitarse. Con apixabán, rivaroxabán, edoxabán o antagonistas de vitamina K, utilizar con precaución. Revisar niveles de tacrolimus, función renal, otros inhibidores/inductores y riesgo hemorrágico global; si se elige un ACOD, hacerlo con extrema cautela y seguimiento estrecho."
+      "Tacrolimus. Evidencia limitada de interacción por P-gp. Revisar concentraciones y función renal."
   ]
 },
 
@@ -2660,25 +2663,25 @@ const notes = [];
   // Disfagia / SNG
   if (special.dysphagia){
     avoid.Dabigatrán.add("Disfagia/SNG (no abrir cápsula)");
-    notes.push("Disfagia/SNG: evitar dabigatrán. Apixabán, edoxabán, rivaroxabán o VKA pueden ser opciones según la vía real de administración y el contexto clínico; la disfagia/SNG no fuerza por sí sola una estrategia preferente.");
+    notes.push("Disfagia o sonda. Confirmar la vía de administración y la formulación. No abrir las cápsulas de dabigatrán.");
   }
   // Función renal
   if (isFinite(crcl)){
     if (crcl < 15){
-      prefer.VKA.add("ERC terminal (<15 mL/min) o diálisis");
-      avoid.Dabigatrán.add("ERC terminal");
-      avoid.Rivaroxabán.add("ERC terminal");
-      avoid.Edoxabán.add("ERC terminal");
-      avoid.Apixabán.add("No recomendado por EMA en ERC terminal/diálisis");
-      notes.push("ClCr <15 mL/min o diálisis: preferir VKA; evitar ACOD.");
+    prefer.VKA.add("ClCr inferior a 15 mL/min. Requiere valoración especializada");
+      avoid.Dabigatrán.add("ClCr inferior a 15 mL/min");
+      avoid.Rivaroxabán.add("ClCr inferior a 15 mL/min");
+      avoid.Edoxabán.add("ClCr inferior a 15 mL/min");
+      avoid.Apixabán.add("No recomendado por EMA con ClCr inferior a 15 mL/min");
+    notes.push("ClCr inferior a 15 mL/min. Evitar ACOD y valorar individualmente con Nefrología.");
     } else if (crcl >= 15 && crcl < 30){
-      prefer.Apixabán.add("ERC 15–29 (baja excreción renal)");
-      avoid.Dabigatrán.add("ERC 15–29 (contraindicado si <30)");
-      notes.push("ClCr 15–29 mL/min: preferir apixabán; evitar dabigatrán; ajustar rivaroxabán/edoxabán.");
+    prefer.Apixabán.add("ClCr entre 15 y menos de 30 mL/min, con ajuste renal");
+    avoid.Dabigatrán.add("ClCr inferior a 30 mL/min");
+    notes.push("ClCr inferior a 30 mL/min. Revisar la función renal y las restricciones de cada fármaco.");
     } else if (crcl > 95){
   penalty.Edoxabán = (penalty.Edoxabán || 0) + 2;
 
-  notes.push("ClCr >95 mL/min: edoxabán puede tener menor eficacia relativa según advertencia FDA; no tratar como contraindicación universal, pero usar solo tras evaluación individualizada y preferir otras opciones si son adecuadas.");
+
 }
   }
 
@@ -2690,7 +2693,7 @@ const notes = [];
   penalty.Edoxabán    = (penalty.Edoxabán    || 0) + 1.5;
   penalty.Dabigatrán  = (penalty.Dabigatrán  || 0) + 1;
 
-  notes.push("Antecedente de HDA severa: si la causa está tratada/corregida y persiste indicación embólica, reconsiderar anticoagulación. Apixabán suele ser la opción más favorable; dabigatrán puede considerarse con cautela, especialmente a dosis reducida si procede; rivaroxabán y edoxabán requieren especial precaución si el riesgo digestivo sigue siendo alto.");
+    notes.push("Antecedente de hemorragia digestiva. Verificar control de la causa y riesgo de resangrado.");
 }
 
   if (special.ichRisk){
@@ -2699,7 +2702,7 @@ const notes = [];
   prefer.Edoxabán.add("Antecedente o riesgo de hemorragia intracraneal: ACOD preferible a AVK");
   prefer.Rivaroxabán.add("Antecedente o riesgo de hemorragia intracraneal: ACOD preferible a AVK");
 
-  notes.push("Antecedente o riesgo de hemorragia intracraneal: si la anticoagulación sigue indicada, preferir ACOD frente a AVK por menor riesgo de HIC; optimizar presión arterial, evitar antiagregantes/AINE no imprescindibles y corregir factores modificables.");
+    notes.push("Riesgo intracraneal. Optimizar la presión arterial y revisar antiagregantes y AINE.");
 }
 
   if (special.valvular && !special.childC){
@@ -2708,18 +2711,18 @@ const notes = [];
     avoid.Dabigatrán.add("No indicado");
     avoid.Edoxabán.add("No indicado");
     avoid.Rivaroxabán.add("No indicado");
-    notes.push(special.vkaReason + '. AVK si es posible anticoagular.');
+
   }
 
 if (special.highEmbolicFA && !special.valvular){
-  notes.push("Cardiopatía o situación estructural de alto riesgo embólico con FA: anticoagulación indicada independientemente del CHA₂DS₂-VA; no utilizar una puntuación baja para negar anticoagulación.");
+    notes.push("Cardiopatía de alto riesgo embólico. La indicación se valora independientemente del CHA₂DS₂-VA.");
 }
 
   if (special.polypharm){
   prefer.Apixabán.add("Menos interacciones globales");
   prefer.Edoxabán.add("Menos interacciones globales");
   penalty.VKA += 1;
-  notes.push("Polimedicación: preferir apixabán/edoxabán; VKA sigue siendo posible, pero penalizado por mayor carga de interacciones.");
+    notes.push("Polimedicación. Revisar las interacciones y la adherencia.");
 }
 
   if (special.childB){
@@ -2733,7 +2736,7 @@ if (special.highEmbolicFA && !special.valvular){
 // Penalización leve-moderada para que no sea opción preferente automática.
 penalty.Dabigatrán = (penalty.Dabigatrán || 0) + 1.25;
 
-  notes.push("Child-Pugh B: evitar rivaroxabán. Apixabán, edoxabán o dabigatrán pueden considerarse con precaución si no hay coagulopatía relevante, trombocitopenia grave u otra contraindicación.");
+    notes.push("Child-Pugh B. Comprobar coagulopatía, plaquetas, función hepática y riesgo hemorrágico antes de decidir.");
 }
 
 if (special.childC){
@@ -2757,7 +2760,7 @@ if (special.childC){
 
   penalty.VKA = (penalty.VKA || 0) + 1;
 
-  notes.push("Obesidad mórbida: preferir ACOD frente a VKA para prevención de ictus en FA; no reducir dosis de forma empírica solo por peso. Apixabán o rivaroxabán tienen mayor experiencia clínica. VKA queda como alternativa si existe cirugía bariátrica, sospecha de absorción errática u otra razón específica.");
+    notes.push("Obesidad mórbida. Revisar el peso empleado en el cálculo renal y la evidencia en pesos extremos.");
 }
 
   if (special.oncoGI){
@@ -2767,7 +2770,7 @@ if (special.childC){
   penalty.Edoxabán    = (penalty.Edoxabán    || 0) + 1.5;
   penalty.Dabigatrán  = (penalty.Dabigatrán  || 0) + 1;
 
-  notes.push("Neoplasia GI/GU activa: no elegir anticoagulante solo por CHA₂DS₂-VA. Si se decide anticoagular, apixabán suele ser preferible por menor perfil digestivo; VKA puede ser razonable si se desea monitorización y ajuste estrecho, aunque el INR puede dificultarse por quimioterapia, antibióticos, nutrición irregular o hepatopatía. Rivaroxabán, dabigatrán y edoxabán requieren cautela por el contexto hemorrágico digestivo/genitourinario; si existe lesión GI/GU sangrante activa o riesgo hemorrágico inaceptable, debe considerarse contraindicación temporal o absoluta a ACO.");
+    notes.push("Neoplasia gastrointestinal o genitourinaria activa. Valorar el riesgo de sangrado de la lesión con el equipo tratante.");
 }
 
   // 🔶 BLOQUE ≥80 años (propuesta intermedia)
@@ -2788,9 +2791,7 @@ if (special.childC){
       );
     }
 
-    notes.push(
-      "En ≥80 años suele preferirse apixabán; dabigatrán solo si no hay HDA/neoplasia GI, HAS-BLED alto ni ClCr 30–50 mL/min."
-    );
+
   }
 
   if (special.poorINR){
@@ -2799,13 +2800,13 @@ if (special.childC){
   prefer.Rivaroxabán.add("Sin INR rutinario");
   prefer.Edoxabán.add("Sin INR rutinario");
   prefer.Dabigatrán.add("Sin INR rutinario");
-  notes.push("Si no se puede monitorizar INR: preferir ACOD; VKA sigue siendo utilizable si no hay mejor alternativa, pero penalizado en la elegibilidad.");
+    notes.push("Dificultad de seguimiento del INR. Si se requiere AVK, asegurar un circuito de monitorización antes de decidir.");
 }
 
   if (special.qd){
     prefer.Rivaroxabán.add("Posología QD");
     prefer.Edoxabán.add("Posología QD");
-    notes.push("Preferencia por dosis única diaria: rivaroxabán o edoxabán.");
+
   }
 
 /* ===== INTERACCIONES FARMACOLÓGICAS ===== */
@@ -2834,9 +2835,7 @@ interactions.forEach(drug => {
   special.dabigatranReduce = true;
 }
 
-  if (rule.notes) {
-    rule.notes.forEach(n => notes.push(n));
-  }
+    if (rule.notes) notes.push(...rule.notes);
 
 });
 
@@ -2851,9 +2850,7 @@ if (
     "Eritromicina con ClCr 15–<80 mL/min: evitar salvo beneficio clínico que justifique el riesgo"
   );
 
-  notes.push(
-    "Eritromicina + ClCr 15–<80 mL/min: evitar rivaroxabán salvo beneficio clínico claramente favorable; valorar antibiótico alternativo, vigilancia estrecha o anticoagulación alternativa temporal."
-  );
+    notes.push("Eritromicina con ClCr entre 15 y menos de 80 mL/min. Revisar la interacción con rivaroxabán y valorar un antibiótico alternativo.");
 }
 
 // Claritromicina: precaución con apixabán y rivaroxabán
@@ -2903,53 +2900,27 @@ function buildClinicalScores(prefer, avoid){
   return scores;
 }
 
-function explainBestStrategy(bestName, prefer, avoid, noOAC, noOAC_byLowRisk, noOAC_byHighBleed){
 
-  if (noOAC){
-    if (noOAC_byLowRisk) {
-      return "Paciente con fibrilación auricular y riesgo embólico bajo; no se recomienda anticoagulación";
-    }
-
-    if (noOAC_byHighBleed) {
-      return "Riesgo hemorrágico inaceptable o contraindicación absoluta para anticoagulación";
-    }
-
-    return "No se recomienda anticoagulación oral en este escenario";
-  }
-
-  const reasons = [];
-
-  if (prefer[bestName]) {
-    prefer[bestName].forEach(r => reasons.push(r));
-  }
-
-  if (avoid[bestName]) {
-    avoid[bestName].forEach(r => reasons.push(r));
-  }
-
-  if (reasons.length === 0){
-    return "Balance beneficio/riesgo global favorable según datos introducidos";
-  }
-
-  return reasons.slice(0,3).join("; ");
-}
 
     /* ===== Posología (actualizada) ===== */
-    function doseSuggestions(ctx,avoid){
+function doseSuggestions(ctx,eligible){
       const {age,crcl,hasbled,weightKg,scr_mgdl,special}=ctx;
-      const out=[]; const isAvoided=name=> (avoid?.[name]&&avoid[name].size>0);
+  const out=[]; const isAvoided = name => !eligible.has(name);
 
       // Apixabán
       if(!isAvoided("Apixabán")){
         const apxCrit=((age>=80)?1:0)+((isFinite(weightKg)&&weightKg<=60)?1:0)+((isFinite(scr_mgdl)&&scr_mgdl>=1.5)?1:0);
         const apxReduce=(apxCrit>=2)||(isFinite(crcl)&&crcl>=15&&crcl<30);
-        out.push({name:"Apixabán",dose:apxReduce?"2.5 mg cada 12 h":"5 mg cada 12 h",highlight:apxReduce,why:apxReduce?">=2 criterios (edad >=80, peso <=60 kg, SCr >=1.5 mg/dL) o ClCr 15–29 ml/min":"Criterios de reducción no presentes"});
+  out.push({name:"Apixabán", dose:apxReduce?"2.5 mg cada 12 h":"5 mg cada 12 h",highlight:apxReduce,
+    why:crcl < 30 ? "ClCr ≥15 y <30 mL/min" : apxCrit >= 2 ? "Al menos dos criterios de edad, peso y creatinina" : "Criterios de reducción no presentes"});
       }
 
       // Rivaroxabán
       if(!isAvoided("Rivaroxabán")){
         const rivaReduce=(isFinite(crcl)&&crcl>=15&&crcl<50);
-        out.push({name:"Rivaroxabán",dose:rivaReduce?"15 mg cada 24 h":"20 mg cada 24 h",highlight:rivaReduce,why:rivaReduce?"ClCr 15–49 ml/min":"ClCr >=50 ml/min"});
+  out.push({name:"Rivaroxabán",dose:(rivaReduce?"15":"20")+" mg cada 24 h con alimentos",highlight:rivaReduce,
+    why:(rivaReduce?"ClCr entre 15 y menos de 50 mL/min":"ClCr ≥50 mL/min") +
+      (special.dysphagia ? ". Si se tritura para sonda gástrica, verificar posición gástrica y administrar alimentación enteral inmediatamente después." : "")});
       }
 
       // Edoxabán
@@ -3049,6 +3020,7 @@ if (!isAvoided("Dabigatrán")) {
 function clearResults(){
       ['scoreVA','scoreVASc','annualStroke','scoreHASBLED','annualBleed','crcl','scrConv'].forEach(id=>{document.getElementById(id).textContent=NDASH;});
       document.querySelector('#comparative tbody').innerHTML='';
+  for (const id of ['riskDetail','renalDetail']) document.getElementById(id).textContent = '';
       document.getElementById('recList').innerHTML='';
       document.getElementById('doseList').innerHTML='';
       document.getElementById('clinicalBannerZone').innerHTML='';
@@ -3074,22 +3046,53 @@ document.getElementById('btnCopy').disabled=false;
 document.getElementById('btnOpenFeedback').disabled=false;
 }
 
-// ESC/EACTS 2025 (doi:10.1093/ejcts/ezaf276). La indicación crónica no resuelve el manejo agudo.
-function showVkaConflict(special, lowRisk, borderline){
-  const decision = 'Valoración especializada urgente';
-  document.getElementById('clinicalBannerZone').innerHTML =
-    '<strong class="noOac">⚠️ ' + decision + '</strong>';
-  document.getElementById('clinicalExplanation').textContent =
-    special.vkaReason + '. Existe una indicación de AVK a largo plazo y una contraindicación o un riesgo hemorrágico inaceptable. ' +
-    'Si hay sangrado mayor activo, se requiere atención urgente, interrumpir el AVK si se está administrando y valorar su reversión según protocolo. ' +
-    'Individualizar el inicio o reinicio con el equipo especialista tras controlar el sangrado y reevaluar los riesgos. ' +
-    'No se propone ningún fármaco ni dosis de forma automática.';
+// Los avisos de seguridad se conservan aunque se suprima la propuesta de tratamiento.
+function appendClinicalNote(text, label = '') {
+  const li = document.createElement('li');
+  if (label) {
+    const strong = document.createElement('b');
+    strong.textContent = label + ' ';
+    li.append(strong);
+  }
+  li.append(document.createTextNode(text));
+  document.getElementById('recList').append(li);
+}
+
+function showSafetyStop(report) {
+  const {special, noOAC_byHighBleed} = report;
+  const urgent = special.activeBleed || (special.valvular && noOAC_byHighBleed);
+  const title = special.activeBleed ? 'Sangrado mayor activo. Atención urgente' :
+    urgent ? 'Valoración especializada urgente' :
+    noOAC_byHighBleed ? 'Contraindicación o riesgo hemorrágico inaceptable' : 'Diálisis. Valoración especializada';
+  const parts = [];
+  if (noOAC_byHighBleed) {
+    parts.push('La contraindicación hemorrágica tiene prioridad sobre la puntuación embólica.');
+    parts.push((special.activeBleed ? 'Se requiere' : 'Si hay sangrado mayor activo, se requiere') +
+      ' atención urgente, interrumpir el AVK si se está administrando y valorar la reversión de la anticoagulación según el fármaco y el protocolo local.');
+    parts.push('Reevaluar el inicio o reinicio solo tras controlar la causa y valorar los riesgos con el equipo especialista.');
+  }
+  if (special.valvular) parts.push(special.vkaReason + '. Revisar con el equipo especialista la indicación de AVK a largo plazo.');
+  if (special.dialysis) parts.push('En diálisis, Cockcroft-Gault no guía la dosis. Individualizar la decisión con Nefrología.');
+  if (special.childC) parts.push('La hepatopatía Child-Pugh C requiere evaluación especializada.');
+  parts.push('No se propone ningún fármaco ni dosis de forma automática.');
+  document.getElementById('clinicalBannerZone').innerHTML = '<div class="clinicalBanner">⚠️ ' + title + '</div>';
+  document.getElementById('clinicalExplanation').textContent = parts.join(' ');
+  if (special.transplant) report.notes.push('Antecedente de trasplante renal. Revisar interacciones con inmunosupresores.');
+  report.notes.forEach(t => appendClinicalNote(t));
   document.getElementById('doseSection').style.display = 'none';
-  __lastReport = {ts:new Date().toISOString(), special, bestName:decision,
-    noOAC:true, noOAC_byHighBleed:true, noOAC_byLowRisk:lowRisk,
-    considerOAC_byBorderline:borderline, doses:[]};
+  __lastReport = {...report,bestName:title,noOAC:noOAC_byHighBleed,doses:[]};
   enableReport();
 }
+
+// No redondear a un umbral desde el lado contrario.
+function displayMeasure(value, decimals, thresholds){
+  if (!Number.isFinite(value)) return NDASH;
+  const rounded = value.toFixed(decimals);
+  if (!thresholds.includes(Number(rounded)) || Number(rounded) === value) return rounded;
+  const detail = Number(value.toFixed(decimals === 0 ? 2 : 5));
+  return detail === Number(rounded) ? (value < detail ? '<' : '>') + rounded : String(detail);
+}
+
 
     /* ===== Compute principal ===== */
     function compute(){
@@ -3100,6 +3103,9 @@ function showVkaConflict(special, lowRisk, borderline){
       const flags={cCongest:document.getElementById('cCongest')?.checked||false,cHTN:document.getElementById('cHTN')?.checked||false,cAge75:document.getElementById('cAge75')?.checked||false,cDiab:document.getElementById('cDiab')?.checked||false,cStroke:document.getElementById('cStroke')?.checked||false,cVasc:document.getElementById('cVasc')?.checked||false,cAge65:document.getElementById('cAge65')?.checked||false,cSc:document.getElementById('cSc')?.checked||false,hHTN:document.getElementById('hHTN')?.checked||false,hRenal:document.getElementById('hRenal')?.checked||false,hLiver:document.getElementById('hLiver')?.checked||false,hStroke:document.getElementById('hStroke')?.checked||false,hBleed:document.getElementById('hBleed')?.checked||false,hLabileINR:document.getElementById('hLabileINR')?.checked||false,hElder:document.getElementById('hElder')?.checked||false,hDrugs:document.getElementById('hDrugs')?.checked||false,hAlcohol:document.getElementById('hAlcohol')?.checked||false};
 
       const special = {
+  dialysis: document.getElementById('condDialysis').checked,
+  transplant: document.getElementById('condTransplant').checked,
+  activeBleed: document.getElementById('condActiveBleed').checked,
   dysphagia:   document.getElementById('condDysphagia')?.checked || false,
   upperGI:     document.getElementById('condUpperGI')?.checked   || false,
   giBleed:     document.getElementById('condGIbleed')?.checked   || false,
@@ -3134,68 +3140,46 @@ noStandardOAC: false,
 
       const highEmbolicOverride = special.highEmbolicFA === true;
 
-const effectiveVA = highEmbolicOverride
-  ? Math.max(vasc.va, 2)
-  : vasc.va;
-
-const strokeBase = getStrokeRiskPct(effectiveVA);
-const bleedBase = getBleedRiskPct(hasbled);
+const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ichPrev;
+const noOAC_byLowRisk = !special.valvular && !highEmbolicOverride && vasc.va === 0;
+const considerOAC_byBorderline = !special.valvular && !highEmbolicOverride && vasc.va === 1;
+const blocked = noOAC_byHighBleed || special.dialysis;
+const outsideModel = blocked || special.valvular || highEmbolicOverride || special.childC;
+const strokeBase = outsideModel ? NaN : getStrokeRiskPct(vasc.va);
+const bleedBase = outsideModel ? NaN : getBleedRiskPct(hasbled);
+const canCompare = Number.isFinite(strokeBase) && Number.isFinite(bleedBase);
 
       const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
 
 
 const interactions = getSelectedInteractions();
 
-let vkaInteractionPresent = false;
-
-interactions.forEach(drug => {
-  const rule = DRUG_INTERACTIONS[drug];
-  if (rule?.vkaAffectsINR) {
-    vkaInteractionPresent = true;
-  }
-});
+const vkaInteractionPresent = interactions.some(id => DRUG_INTERACTIONS[id]?.vkaAffectsINR);
 
       // Cabecera
       document.getElementById('scoreVA').textContent=vasc.va;
       document.getElementById('scoreVASc').textContent=vasc.vasc;
-      document.getElementById('annualStroke').textContent=fmt(strokeBase,1);
-      document.getElementById('scoreHASBLED').textContent=hasbled;
-      document.getElementById('annualBleed').textContent=fmt(bleedBase,1);
-      document.getElementById('crcl').textContent=isFinite(crcl)?fmt(crcl,0):NDASH;
-      document.getElementById('scrConv').textContent=isFinite(scr_mgdl)?fmt(scr_mgdl,2):NDASH;
-
-// ================================================
-// NUEVAS REGLAS DE NO ANTICOAGULAR
-// ================================================
-
-// 1) No anticoagular por BAJO RIESGO EMBÓLICO
-const noOAC_byLowRisk =
-  !highEmbolicOverride &&
-  (
-    (!female && vasc.vasc === 0) ||
-    (female && vasc.va === 0 && vasc.vasc === 1)
-  );
-
-// 2) No anticoagular por RIESGO HEMORRÁGICO INACEPTABLE
-//    (definido por el clínico o por ICH previa)
-const noOAC_byHighBleed =
-  special.noOACabs === true ||     // marcado por clínico
-  special.ichPrev === true;        // HIC previa NO traumática
-
-// 3) Escenario intermedio: se puede CONSIDERAR anticoagulación
-//    Varón con CHA2DS2-VASc = 1
-//    Mujer con CHA2DS2-VASc = 2
-const considerOAC_byBorderline =
-  !highEmbolicOverride &&
-  (
-    (!female && vasc.vasc === 1) ||
-    (female && vasc.vasc === 2)
-  );
-
-if (special.valvular && noOAC_byHighBleed) {
-  return showVkaConflict(special, noOAC_byLowRisk, considerOAC_byBorderline);
-}
-const noOAC = noOAC_byHighBleed || (noOAC_byLowRisk && !special.valvular);
+document.getElementById('annualStroke').textContent = Number.isFinite(strokeBase) ? fmt(strokeBase,1)+'%' : NDASH;
+document.getElementById('scoreHASBLED').textContent = hasbled;
+document.getElementById('annualBleed').textContent = Number.isFinite(bleedBase) ? fmt(bleedBase,1)+'%' : NDASH;
+document.getElementById('crcl').textContent = special.dialysis ? NDASH : displayMeasure(crcl,0,[15,30,50,80,95]);
+document.getElementById('scrConv').textContent = displayMeasure(scr_mgdl,2,[1.5]);
+document.getElementById('renalDetail').textContent = special.dialysis ? 'Diálisis. ClCr no aplicable.' :
+  'Cockcroft-Gault · ' + (crcl < 15 ? '<15' : crcl < 30 ? '≥15 y <30' : crcl < 50 ? '≥30 y <50' :
+    crcl === 50 ? '=50' : crcl <= 95 ? '>50 y ≤95' : '>95') + ' mL/min';
+document.getElementById('riskDetail').textContent = outsideModel ?
+  'No se estiman tasas anuales ni beneficio neto en este escenario especial.' :
+  hasbled > 6 ? 'HAS-BLED superior a 6. Sin estimación de sangrado, NNH ni beneficio neto para esta puntuación.' :
+  'Tasas orientativas del modelo a un año, sin calibración individual.';
+const report = {
+  ts:new Date().toISOString(), inputs:{age,sex,weight,weightUnit:wUnit,scr,scrUnit,weightKg},
+  renal:{crcl:special.dialysis ? null : crcl,scr_mgdl}, scores:{va:vasc.va,vasc:vasc.vasc,hasbled},
+  risks:{strokeBase:Number.isFinite(strokeBase)?strokeBase:null,bleedBase:Number.isFinite(bleedBase)?bleedBase:null},
+  special,interactions,noOAC_byLowRisk,noOAC_byHighBleed,considerOAC_byBorderline,
+  notes:interactions.map(id=>DRUG_INTERACTIONS[id]?.vkaNote).filter(Boolean)
+};
+if (blocked) return showSafetyStop(report);
+const noOAC = noOAC_byLowRisk;
 const prudentNoOAC_byBorderlineChildC =
   considerOAC_byBorderline && special.childC && !special.valvular;
 
@@ -3217,10 +3201,9 @@ const clinicalScores = buildClinicalScores(prefer, avoid);
      
 
       // Tabla comparativa
-      const TOL_REL=0.03,TOL_ABS=0.005;
-      function withinTolerance(score,best,tolRel=TOL_REL,tolAbs=TOL_ABS){if(!isFinite(score)||!isFinite(best))return false;const relOk=best>0?(best-score)<=best*tolRel:false;const absOk=Math.abs(best-score)<=tolAbs;return relOk||absOk;}
+
       const tbody=document.querySelector('#comparative tbody');tbody.innerHTML='';
-const rows=[];let bestScore=-Infinity;
+const rows=[];
 
 const IE_BLEED_WEIGHT = 0.4;
 const noACOBleedPct = bleedBase * RR_Bleed_vs_VKA["No ACO"];
@@ -3232,9 +3215,8 @@ const bleedPct=(name==='VKA')?bleedBase:(bleedBase*rrBleed_vsVKA);
 
 const strokeBenefit = Math.max(0, strokeBase - riskStroke);
 const bleedHarm = Math.max(0, bleedPct - noACOBleedPct);
-const strokeEquivalent = +(strokeBenefit - (bleedHarm * IE_BLEED_WEIGHT)).toFixed(2);
-
-const baseScore = (arr>0&&bleedPct>0)?(arr/bleedPct):-Infinity;
+const strokeEquivalent = canCompare ? +(strokeBenefit - bleedHarm * IE_BLEED_WEIGHT).toFixed(2) : null;
+const baseScore = !canCompare ? 0 : (arr>0&&bleedPct>0 ? arr/bleedPct : -Infinity);
 const clinicalScore = clinicalScores[name] ?? 0;
 const score = isFinite(baseScore) ? (baseScore + clinicalScore*0.25) : -Infinity;
 
@@ -3645,7 +3627,14 @@ if (
 
     }
 
-}       const tip=escAttr(decodeEntities(adequacy.tooltip||''));
+  }
+  if (hasAvoid && adequacy.label !== 'Incierta') {
+    adequacy = {label:'Evitar', cls:'tagAvoid', tooltip:Array.from(avoid[name]).join(' · ')};
+  }
+  if (name === 'VKA' && vkaInteractionPresent && adequacy.label === '—') {
+    adequacy = {label:'Precaución',cls:'tagConsider',tooltip:'Interacción con AVK. Revisar el INR y las alertas de monitorización.'};
+  }
+  const tip=escAttr(decodeEntities(adequacy.tooltip||''));
         const tr=document.createElement('tr');
 
               if (name === "No ACO") {
@@ -3672,16 +3661,16 @@ if (name === "No ACO" && noOAC && adequacy.label === "Preferible") {
 
         const val = fmt(Math.abs(strokeEquivalent),1);
 const sign = strokeEquivalent > 0 ? "+" : (strokeEquivalent < 0 ? "−" : "±");
-const ieTxt = sign + val;
+const ieTxt = canCompare ? sign + val : NDASH;
 
 tr.innerHTML=`<td><b>${name}</b></td>
   <td class="right">${fmt(riskStroke,1)}</td>
-  <td class="right">${fmt(rrr,0)}</td>
+  <td class="right">${Number.isFinite(strokeBase)?fmt(rrr,0):NDASH}</td>
   <td class="right col-rra">${fmt(arr,1)}</td>
   <td class="right">${isFinite(arr)&&arr>0?oneIn(arr):NDASH}</td>
   <td class="right">${fmt(bleedPct,1)}</td>
-  <td class="right col-rrs">${fmt(rrBleed_vsVKA,2)}</td>
-  <td class="right">${isFinite(bleedPct)&&bleedPct>0?oneIn(bleedPct):NDASH}</td>
+  <td class="right col-rrs">${Number.isFinite(bleedBase)?fmt(rrBleed_vsVKA,2):NDASH}</td>
+<td class="right">${name==='No ACO' ? NDASH : oneIn(bleedHarm)}</td>
   <td class="right"><b>${ieTxt}</b></td>
   <td class="right"><span class="pill ${adequacy.cls}" title="${tip}">${adequacy.label}</span></td>`;
         tbody.appendChild(tr);
@@ -3692,7 +3681,7 @@ rows.push({
   strokeEquivalent,
   adequacyLabel: adequacy.label
 });
-if(finalScore>bestScore)bestScore=finalScore;
+
       });
 
 function rowOrderPriority(r){
@@ -3765,7 +3754,7 @@ rows.sort((a,b)=>{
   return STRATS.indexOf(a.name) - STRATS.indexOf(b.name);
 });
 
-const tableOrderNames = rows.map(r => r.name);
+
 
 function formatStrategyNames(list){
   if (!list || list.length === 0) return "";
@@ -3774,765 +3763,96 @@ function formatStrategyNames(list){
   return list.slice(0, -1).join(", ") + " y " + list[list.length - 1];
 }
 
-const usableACORows = rows.filter(r =>
-  r.name !== "No ACO" &&
-  r.adequacyLabel !== "Evitar"
-);
-
-const avoidedACORows = rows.filter(r =>
-  r.name !== "No ACO" &&
-  r.adequacyLabel === "Evitar"
-);
-
-const usableACONames = usableACORows.map(r => r.name);
-const avoidedACONames = avoidedACORows.map(r => r.name);
-
-let bestName;
-
-if (special.childC) {
-  bestName = "No recomendar anticoagulantes orales estándar";
-}
-else if (special.childB) {
-  if (noOAC || prudentNoOAC_byBorderlineChildB) {
-    bestName = "No ACO";
-  }
-  else if (usableACONames.length > 0) {
-    bestName = formatStrategyNames(usableACONames);
-  }
-  else {
-    bestName = "No recomendar anticoagulantes orales estándar";
-  }
-}
-else if (noOAC) {
-  bestName = "No ACO";
-}
-else {
-  const usableACO = rows.filter(r => r.name !== "No ACO" && r.adequacyLabel !== "Evitar");
-  if (usableACO.length === 0) {
-    bestName = "No ACO";
-  } else {
-    bestName = usableACO[0].name;
-  }
-}
-
-const allACOAvoided =
-  special.childC ||
-  (
-    !noOAC &&
-    rows.filter(r => r.name !== "No ACO").every(r => r.adequacyLabel === "Evitar")
-  );
-
-let explanation;
-
-if (special.childC){
-  explanation = special.highEmbolicFA
-    ? "Escenario de alto riesgo embólico, pero fuera del uso estándar de anticoagulantes orales por hepatopatía Child-Pugh C; requiere valoración individualizada"
-    : "Escenario de alto riesgo y fuera del uso estándar de anticoagulantes orales; requiere valoración individualizada";
-}
-else if (special.childB){
-
-  const usableTxt = usableACONames.length > 0
-    ? formatStrategyNames(usableACONames)
-    : "ninguna estrategia anticoagulante oral";
-
-  const avoidedTxt = avoidedACONames.length > 0
-    ? "; evitar " + formatStrategyNames(avoidedACONames)
-    : "";
-
-  const dabigatranTxt = usableACONames.includes("Dabigatrán")
-    ? "; dabigatrán requiere especial cautela"
-    : "";
-
-  if (special.valvular) {
-    explanation =
-      "Existe una condición que obliga a anticoagulación con antagonista de la vitamina K. " +
-      "La hepatopatía Child-Pugh B no convierte a los ACOD en alternativa preferente ni elimina la indicación de VKA, " +
-      "pero obliga a usar VKA con precaución, valorando coagulopatía, trombocitopenia, función hepática, riesgo hemorrágico e interacciones" +
-      avoidedTxt + ".";
-  }
-  else if (noOAC || prudentNoOAC_byBorderlineChildB) {
-    explanation =
-      "Riesgo embólico intermedio asociado a hepatopatía Child-Pugh B; la anticoagulación no es obligatoria y, por el contexto hepático, la actitud prudente puede ser no iniciar anticoagulación oral. " +
-      "Si se decide anticoagular, considerar " + usableTxt + " con precaución" + avoidedTxt + dabigatranTxt + ".";
-  }
-  else if (usableACONames.length > 0) {
-    explanation =
-      "En Child-Pugh B no debe señalarse una estrategia oral como preferible por defecto. " +
-      usableTxt + " " + (usableACONames.length === 1 ? "queda" : "quedan") +
-      " como " + (usableACONames.length === 1 ? "opción utilizable" : "opciones utilizables") +
-      " con precaución" + avoidedTxt + dabigatranTxt + ".";
-  }
-  else {
-    explanation =
-      "En Child-Pugh B, las condiciones clínicas e interacciones seleccionadas no dejan una estrategia anticoagulante oral claramente utilizable; requiere valoración individualizada" +
-      avoidedTxt + ".";
-  }
-}
-else if (allACOAvoided){
-  explanation = "No existe una estrategia anticoagulante farmacológica adecuada en este contexto clínico";
-}
-else {
-  explanation = explainBestStrategy(bestName, prefer, avoid, noOAC, noOAC_byLowRisk, noOAC_byHighBleed);
-}
-
-rows.forEach(r => tbody.appendChild(r.tr));
-
-const firstUsableRow = rows.find(r =>
-  r.name !== "No ACO" &&
-  r.adequacyLabel !== "Evitar"
-);
-
-const bestRowName =
-  special.valvular && !special.childC
-    ? "VKA"
-    : ((noOAC || prudentNoOAC_byBorderlineChildC || prudentNoOAC_byBorderlineChildB) && !special.valvular)
-      ? "No ACO"
-      : rows.some(r => r.name === bestName)
-        ? bestName
-        : (firstUsableRow ? firstUsableRow.name : bestName);
-
-rows.forEach(({tr,name,adequacyLabel}) => {
-  const pureBorderlineScenario =
-    considerOAC_byBorderline &&
-    !noOAC &&
-    !special.valvular &&
-    !special.childB &&
-    !special.childC;
-
-  const label = String(adequacyLabel || "").trim();
-
-  const greenHighlightLabels = ["Obligatorio", "Preferible", "—"];
-  const limitedHighlightLabels = ["Aceptable", "Considerar", "Precaución", "Incierta"];
-
-  tr.classList.remove("best", "rowConsider");
-
-  if (pureBorderlineScenario && name === "No ACO") {
-    tr.classList.add("rowConsider");
-  }
-
-  if (name === bestRowName && label !== "Evitar") {
-    if (greenHighlightLabels.includes(label)) {
-      tr.classList.add("best");
-    }
-    else if (limitedHighlightLabels.includes(label)) {
-      tr.classList.add("rowConsider");
-    }
-    else {
-      tr.classList.add("rowConsider");
-    }
-  }
-});
-applyColumnStriping();
-
-// =======================================================
-// RECOMENDACIONES INDIVIDUALIZADAS
-// =======================================================
-const bannerBox = document.getElementById("clinicalBannerZone");
-bannerBox.innerHTML = "";
-
-if (special.childC && !noOAC) {
-  bannerBox.innerHTML = `
-    <div class="clinicalBanner">
-      <span class="icon">⚠️</span>
-      Hepatopatía Child-Pugh C: no recomendar anticoagulantes orales estándar
-    </div>
-  `;
-}
-else if (special.childB && !noOAC) {
-  bannerBox.innerHTML = `
-    <div class="clinicalBanner">
-      <span class="icon">⚠️</span>
-      Hepatopatía Child-Pugh B: evitar rivaroxabán; apixabán, edoxabán, dabigatrán y VKA solo con precaución
-    </div>
-  `;
-}
-else if (considerOAC_byBorderline && !noOAC && !special.valvular) {
-  bannerBox.innerHTML = `
-    <div class="clinicalBanner">
-      <span class="icon">🟠⚖️</span>
-      CHA₂DS₂-VASc en zona intermedia (1 en varón, 2 en mujer):
-      la anticoagulación oral puede considerarse tras valorar riesgo hemorrágico,
-      comorbilidad y preferencias del paciente; no es obligatoria según las guías.
-    </div>
-  `;
-}
-
-const recList = document.getElementById('recList');
+// Una sola decisión para la tabla, la explicación, las dosis y el informe.
+const defer = special.childC || prudentNoOAC_byBorderlineChildB;
+const eligible = new Set(rows.filter(r => r.name !== 'No ACO' &&
+  !['Evitar','Incierta'].includes(r.adequacyLabel) && !avoid[r.name].size).map(r => r.name));
+const excluded = rows.filter(r => r.name !== 'No ACO' && r.adequacyLabel === 'Evitar').map(r => r.name);
+const usable = [...eligible];
+const first = usable[0];
+const offer = !noOAC && !defer && Boolean(first);
+const rank = offer && (special.valvular || (!special.childB && canCompare));
+const bestName = noOAC || prudentNoOAC_byBorderlineChildB ? 'No ACO' :
+  !offer ? 'Valoración especializada' : rank ? first : formatStrategyNames(usable);
+const banner = document.getElementById('clinicalBannerZone');
 const doseSection = document.getElementById('doseSection');
 const doseList = document.getElementById('doseList');
-
-recList.innerHTML = '';
-doseList.innerHTML = '';
-
-let preferredGlobal = [], avoidedGlobal = [], dosesForReport = [];
-
-// ---------------------------------------------------
-// RECOGER NOTAS DE INTERACCIÓN CON VKA
-// ---------------------------------------------------
-const vkaNotes = [];
-
-interactions.forEach(drug => {
-  const rule = DRUG_INTERACTIONS[drug];
-  if (rule && rule.vkaNote) {
-    vkaNotes.push(rule.vkaNote);
-  }
-});
-
-const uniqueVkaNotes = [...new Set(vkaNotes)];
-
-// -------------------------------------------
-// CASO 1: NO ACO por bajo riesgo embólico
-// -------------------------------------------
-if (noOAC_byLowRisk && !special.valvular) {
-  const li = document.createElement('li');
-  li.innerHTML =
-    '<span class="noOac">NO se recomienda anticoagulación oral por bajo riesgo embólico.</span>';
-  recList.appendChild(li);
-
-  doseSection.style.display = 'none';
-}
-
-// -------------------------------------------
-// CASO 2: NO ACO por riesgo hemorrágico inaceptable
-// -------------------------------------------
-else if (noOAC_byHighBleed && !special.valvular) {
-  const li = document.createElement('li');
-
-  if (special.highEmbolicFA) {
-    li.innerHTML =
-      '<span class="noOac">Existe indicación embólica fuerte de anticoagulación por cardiopatía o situación estructural de alto riesgo con FA, pero hay riesgo hemorrágico inaceptable o contraindicación a ACO. No se recomienda anticoagulación oral convencional salvo reevaluación especializada.</span>';
-  } else {
-    li.innerHTML =
-      '<span class="noOac">NO se recomienda anticoagulación oral por riesgo hemorrágico inaceptable o contraindicación absoluta.</span>';
-  }
-
-  recList.appendChild(li);
-
-  const li2 = document.createElement('li');
-  li2.innerHTML =
-    '<b>Considerar cierre percutáneo de orejuela o derivación a un centro con disponibilidad</b> como estrategia alternativa de prevención cardioembólica si el riesgo embólico es relevante y el paciente es candidato.';
-  recList.appendChild(li2);
-
-  doseSection.style.display = 'none';
-}
-
-// -------------------------------------------
-// CASO 3: Anticoagulación indicada → lista completa con reglas
-// -------------------------------------------
-else {
-  uniqueVkaNotes.forEach(n => notes.push(n));
-
-  notes.sort((a,b)=>{
-    if (a.includes("zona intermedia")) return -1;
-    if (b.includes("zona intermedia")) return 1;
-    return 0;
-  });
-
-  notes.forEach(t => {
-    const li = document.createElement('li');
-    li.textContent = decodeEntities(t);
-    recList.appendChild(li);
-  });
-
+let title = 'Primera opción según el modelo';
+let summary = '';
+let warning = '';
 if (special.childC) {
-  preferredGlobal = [];
-
-  avoidedGlobal = special.valvular
-    ? ["Apixabán","Dabigatrán","Edoxabán","Rivaroxabán"]
-    : ["VKA","Apixabán","Dabigatrán","Edoxabán","Rivaroxabán"];
-
-  let li = document.createElement('li');
-
-  if (special.valvular) {
-    li.innerHTML =
-      '<b>Escenario de conflicto clínico no estándar:</b> existe una condición médica que obliga a anticoagulación oral crónica con antagonista de la vitamina K, pero la hepatopatía Child-Pugh C impide recomendar una pauta estándar de anticoagulación oral.';
-    recList.appendChild(li);
-
-    li = document.createElement('li');
-    li.innerHTML =
-      '<b>Conducta sugerida:</b> no seleccionar automáticamente VKA ni ACOD. Se requiere valoración individualizada en entorno especializado y decisión multidisciplinar. <b>ACOD a evitar:</b> Apixabán, Dabigatrán, Edoxabán y Rivaroxabán. <b>VKA:</b> solo valorar de forma individualizada por el conflicto entre indicación obligatoria y hepatopatía Child-Pugh C.';
-    recList.appendChild(li);
-
-    li = document.createElement('li');
-    li.innerHTML =
-      '<b>Valorar alternativas no farmacológicas o intervencionistas en entorno especializado</b>. El cierre percutáneo de orejuela puede considerarse si el componente cardioembólico por fibrilación auricular es relevante, pero no debe presentarse como sustituto automático de la anticoagulación obligatoria por la condición asociada.';
-    recList.appendChild(li);
-  }
-  else {
-    li.innerHTML =
-      '<b>Escenario no estándar:</b> hepatopatía Child-Pugh C; no recomendar anticoagulantes orales estándar y requiere valoración individualizada en entorno especializado.';
-    recList.appendChild(li);
-
-    if (!considerOAC_byBorderline) {
-  li = document.createElement('li');
-  li.innerHTML =
-    '<b>Considerar cierre percutáneo de orejuela o derivación a un centro con disponibilidad</b> como estrategia alternativa de prevención cardioembólica.';
-  recList.appendChild(li);
+  warning = 'Hepatopatía Child-Pugh C. No se propone una pauta oral estándar.';
+  title = 'Conducta sugerida';
+  summary = (special.valvular ? special.vkaReason + '. Existe una indicación de AVK que requiere valoración multidisciplinar. ' : '') +
+    'Revisar el riesgo trombótico y hemorrágico con el equipo especialista.';
+} else if (noOAC) {
+  title = 'Conducta sugerida';
+  summary = 'Riesgo embólico bajo. No se recomienda anticoagulación por la FA. Reevaluar si cambian los factores de riesgo.';
+} else if (special.valvular) {
+  title = 'Estrategia indicada';
+  summary = special.vkaReason + '. Se indican antagonistas de la vitamina K si es posible anticoagular. Evitar ACOD.';
+} else if (prudentNoOAC_byBorderlineChildB) {
+  title = 'Conducta sugerida';
+  summary = 'Riesgo embólico intermedio con Child-Pugh B. Puede ser prudente no iniciar anticoagulación. Individualizar la decisión antes de pautar.';
+} else if (!offer) {
+  title = 'Conducta sugerida';
+  summary = 'No queda una opción oral estándar sin restricciones. Requiere valoración especializada.';
+} else if (special.childB) {
+  title = 'Opciones con precaución';
+  summary = 'Valorar individualmente solo las opciones que siguen disponibles.';
+} else if (considerOAC_byBorderline) {
+  warning = 'Riesgo embólico intermedio. La anticoagulación es opcional.';
+  title = rank ? 'Si se decide anticoagular, primera opción según el modelo' : 'Opciones si se decide anticoagular';
+  summary = 'Valorar riesgo hemorrágico, comorbilidades y preferencias del paciente.';
+} else {
+  if (!rank) title = 'Opciones según restricciones clínicas';
+  summary = 'Existe indicación de anticoagulación. Revisar la función renal, las interacciones y el riesgo de sangrado.';
 }
-
-    li = document.createElement('li');
-    li.innerHTML =
-      '<b>Estrategias a evitar:</b> VKA, Apixabán, Dabigatrán, Edoxabán y Rivaroxabán.';
-    recList.appendChild(li);
-  }
-
-  doseSection.style.display = 'none';
-}  else {
-    if (special.valvular) {
-      preferredGlobal = ["VKA"];
-      avoidedGlobal = ["Apixabán","Dabigatrán","Edoxabán","Rivaroxabán"];
-    }
-    else {
-      ["VKA","Apixabán","Dabigatrán","Edoxabán","Rivaroxabán"].forEach(n => {
-        if ((avoid[n] || new Set()).size > 0) avoidedGlobal.push(n);
-        else if ((prefer[n] || new Set()).size > 0) preferredGlobal.push(n);
-      });
-    }
-
-    if (special.valvular) {
-      const li = document.createElement('li');
-      li.innerHTML =
-        "<b>Estrategia obligatoria:</b> VKA (antagonista de la vitamina K).";
-      recList.appendChild(li);
-    }
-    else if (special.childB) {
-const childBCautionList = ["Apixabán","Edoxabán","Dabigatrán","VKA"]
-  .filter(n => !avoidedGlobal.includes(n));
-
-  if (childBCautionList.length) {
-    const li = document.createElement('li');
-    li.innerHTML =
-      "<b>Usar con precaución:</b> " + childBCautionList.join(", ") + ".";
-    recList.appendChild(li);
-  }
+if (special.childB) warning = 'Hepatopatía Child-Pugh B. Evitar rivaroxabán y revisar las demás restricciones.';
+if (warning) banner.innerHTML = '<div class="clinicalBanner">⚠️ ' + warning + '</div>';
+for (const row of rows) {
+  tbody.appendChild(row.tr);
+  const selected = row.name === bestName && (rank || bestName === 'No ACO');
+  if (selected) row.tr.classList.add(['Aceptable','Precaución','Considerar'].includes(row.adequacyLabel) ? 'rowConsider' : 'best');
 }
+applyColumnStriping();
 
-        if (!special.valvular && !special.childB && preferredGlobal.length) {
-      const strongPreferredLabels = ["Obligatorio", "Preferible", "—"];
-      const conditionedPreferredLabels = ["Aceptable", "Considerar", "Precaución", "Incierta"];
+if (special.transplant) notes.push('Trasplante renal. Revisar la función del injerto y las interacciones con inmunosupresores.');
+if (!noOAC && special.qd && eligible.size === 1 && eligible.has("VKA")) notes.push("La preferencia horaria no cambia las restricciones farmacológicas.");
+if (special.childB && offer && eligible.has('Dabigatrán')) notes.push('Dabigatrán requiere especial cautela por la hepatopatía.');
+if (hasbled >= 3) notes.push('HAS-BLED elevado. Corregir factores modificables y programar seguimiento. La puntuación aislada no contraindica la anticoagulación.');
+if (special.qd && offer) {
+  const daily = usable.filter(name => ['Edoxabán','Rivaroxabán'].includes(name));
+  if (daily.length) notes.push('ACOD disponibles de una toma diaria: ' + formatStrategyNames(daily) + '.');
+}
+const safetyNotes = [...new Set([...report.notes,...notes])];
+safetyNotes.forEach(t => appendClinicalNote(t));
+const preferred = rows.filter(r => offer && eligible.has(r.name) && r.adequacyLabel === 'Preferible').map(r=>r.name);
+if (special.valvular && offer) appendClinicalNote('VKA (antagonista de la vitamina K).','Estrategia indicada:');
+else if (preferred.length && !special.childB && rank) appendClinicalNote(formatStrategyNames(preferred),'Estrategias preferibles:');
+if (excluded.length && !noOAC) appendClinicalNote(formatStrategyNames(excluded),'Estrategias a evitar:');
+if (!special.valvular && special.childC && !noOAC && !prudentNoOAC_byBorderlineChildC) appendClinicalNote('Valorar en un centro especializado si procede una alternativa no farmacológica para prevenir embolias por FA.');
 
-      const preferredRowsForRec = preferredGlobal
-        .map(n => rows.find(r => r.name === n))
-        .filter(Boolean);
-
-      const strongPreferredGlobal = preferredRowsForRec
-  .filter(r => strongPreferredLabels.includes(String(r.adequacyLabel || "").trim()))
-  .sort((a,b) => tableOrderNames.indexOf(a.name) - tableOrderNames.indexOf(b.name))
-  .map(r => r.name);
-
-const conditionedPreferredGlobal = preferredRowsForRec
-  .filter(r => conditionedPreferredLabels.includes(String(r.adequacyLabel || "").trim()))
-  .sort((a,b) => tableOrderNames.indexOf(a.name) - tableOrderNames.indexOf(b.name))
-  .map(r => r.name);
-
-      if (strongPreferredGlobal.length) {
+const doses = offer ? doseSuggestions({age,crcl,hasbled,weightKg,scr_mgdl,special},eligible)
+  .sort((a,b)=>usable.indexOf(a.name)-usable.indexOf(b.name)) : [];
+doseSection.style.display = doses.length ? '' : 'none';
+for (const d of doses) {
   const li = document.createElement('li');
-  li.innerHTML =
-    "<b>Estrategias preferibles:</b> " + strongPreferredGlobal.join(", ");
-  recList.appendChild(li);
+  const star = rank && d.name === first ? '⭐ ' : '';
+  const tag = d.highlight ? '<span class="doseTag">Dosis reducida</span>' : '';
+  li.innerHTML = `<b>${star}${d.name}:</b> ${escAttr(d.dose)} ${tag} <span class="muted">— ${escAttr(d.why)}</span>`;
+  doseList.appendChild(li);
 }
-else if (conditionedPreferredGlobal.length) {
-  const li = document.createElement('li');
-  li.innerHTML =
-    "<b>Opción clínicamente preferida en escenario condicionado:</b> " +
-    conditionedPreferredGlobal.join(", ");
-  recList.appendChild(li);
-}
-    }
-
-    if (avoidedGlobal.length) {
-      const li = document.createElement('li');
-      li.innerHTML =
-        "<b>Estrategias a evitar:</b> " + avoidedGlobal.join(", ");
-      recList.appendChild(li);
-    }
-
-    doseSection.style.display = '';
-    dosesForReport = doseSuggestions({age,crcl,hasbled,weightKg,scr_mgdl,special}, avoid);
-
-    if (special.childB) {
-  dosesForReport = dosesForReport.filter(d =>
-    d.name !== "Rivaroxabán"
-  );
-}
-
-    if (dosesForReport.length === 0) {
-      const li = document.createElement('li');
-      li.innerHTML =
-        '<span class="muted">No se muestran posologías porque todas las opciones están marcadas como “Evitar”.</span>';
-      doseList.appendChild(li);
-    }
-    else {
-      dosesForReport.sort((a,b)=>{
-  const ia = tableOrderNames.indexOf(a.name);
-  const ib = tableOrderNames.indexOf(b.name);
-
-  if (ia !== -1 && ib !== -1) return ia - ib;
-  if (ia !== -1) return -1;
-  if (ib !== -1) return 1;
-
-  return 0;
-});
-
-      dosesForReport.forEach(d => {
-        const li = document.createElement('li');
-
-        const tag = d.highlight
-          ? `<span class="doseTag">Dosis reducida</span>`
-          : '';
-
-                const bestDoseName =
-          (typeof bestRowName !== "undefined" && bestRowName)
-            ? bestRowName
-            : (typeof bestName !== "undefined" ? bestName : "");
-
-        const star = (d.name === bestDoseName) ? "⭐ " : "";
-
-        li.innerHTML =
-          `<b>${star}${d.name}:</b> ${d.dose} ${tag} <span class="muted">— ${d.why}</span>`;
-
-        doseList.appendChild(li);
-      });
-    }
-  }
-}
-
-const childBCautionList = ["Apixabán","Edoxabán","Dabigatrán","VKA"]
-  .filter(n => !avoidedGlobal.includes(n));
-
-const childBAvoidList = avoidedGlobal
-  .filter(n => n !== "No ACO");
-
-const childBCautionTxt = childBCautionList.length
-  ? childBCautionList.join(", ")
-  : "ninguna estrategia oral estándar";
-
-const childBAvoidTxt = childBAvoidList.length
-  ? "; evitar " + childBAvoidList.join(", ")
-  : "";
-
-const childBDabigatranTxt = childBCautionList.includes("Dabigatrán")
-  ? "; dabigatrán requiere especial cautela"
-  : "";
-
-if (special.childB && special.valvular && !noOAC) {
-  bestName = "VKA";
-  explanation =
-    "Existe una condición médica que obliga a anticoagulación oral crónica con antagonista de la vitamina K. " +
-    "La hepatopatía Child-Pugh B no elimina esa indicación ni convierte a los ACOD en alternativa preferente; " +
-    "VKA sigue siendo la estrategia obligatoria, pero debe usarse con precaución por el contexto hepático, " +
-    "valorando coagulopatía, trombocitopenia, función hepática, riesgo hemorrágico e interacciones" +
-    childBAvoidTxt + ".";
-}
-else if (prudentNoOAC_byBorderlineChildB) {
-  bestName = "No anticoagulación oral";
-
-  if (childBCautionList.length) {
-    explanation =
-      "Riesgo embólico intermedio asociado a hepatopatía Child-Pugh B; la anticoagulación no es obligatoria y, por el contexto hepático, la actitud prudente puede ser no iniciar anticoagulación oral. " +
-      "Si se decide anticoagular, considerar " + childBCautionTxt + " con precaución" +
-      childBAvoidTxt + childBDabigatranTxt + ".";
-  } else {
-    explanation =
-      "Riesgo embólico intermedio asociado a hepatopatía Child-Pugh B; la anticoagulación no es obligatoria y, por el contexto hepático, la actitud prudente puede ser no iniciar anticoagulación oral. " +
-      "Si pese a ello se plantea anticoagulación, no queda una estrategia oral estándar utilizable tras aplicar el resto de restricciones" +
-      childBAvoidTxt + ".";
-  }
-}
-else if (special.childB && !noOAC){
-  if (childBCautionList.length){
-    bestName = childBCautionTxt;
-    explanation =
-      "En Child-Pugh B no debe señalarse una estrategia oral como preferible por defecto; " +
-      childBCautionTxt +
-      " " + (childBCautionList.length === 1 ? "queda como opción utilizable" : "quedan como opciones utilizables") +
-      " con precaución" +
-      childBAvoidTxt + childBDabigatranTxt + ".";
-  } else {
-    bestName = "Ninguna opción oral estándar";
-    explanation =
-      "En Child-Pugh B no queda una opción oral estándar utilizable tras aplicar el resto de restricciones" +
-      childBAvoidTxt + ".";
-  }
-}
-if (considerOAC_byBorderline && special.childC && !special.valvular) {
-  bestName = "No anticoagulación oral";
-  explanation =
-    "Riesgo embólico intermedio asociado a hepatopatía Child-Pugh C; por el alto riesgo y estar fuera del uso estándar de anticoagulantes orales, la actitud prudente es no iniciar anticoagulación oral estándar y realizar valoración individualizada en entorno especializado";
-}
-
-else if (noOAC_byLowRisk && !special.valvular) {
-  bestName = "No anticoagulación oral";
-  explanation =
-    "Paciente con fibrilación auricular y riesgo embólico bajo; no se recomienda anticoagulación oral";
-
-  if (noOAC_byHighBleed) {
-    explanation +=
-      "; la contraindicación hemorrágica o el riesgo hemorrágico inaceptable refuerzan la decisión, pero no son el motivo principal";
-  }
-
-  if (special.childC) {
-    explanation +=
-      "; la hepatopatía Child-Pugh C queda como contexto adicional, pero no modifica la decisión principal";
-  }
-  else if (special.childB) {
-    explanation +=
-      "; la hepatopatía Child-Pugh B queda como contexto adicional, pero no modifica la decisión principal";
-  }
-}
-else if (noOAC_byHighBleed && !special.valvular) {
-  bestName = "No anticoagulación oral";
-
-  if (special.highEmbolicFA) {
-    explanation =
-      "Existe indicación embólica fuerte de anticoagulación por cardiopatía o situación estructural de alto riesgo con FA, pero el riesgo hemorrágico inaceptable o la contraindicación a ACO impiden recomendar anticoagulación oral convencional";
-  } else {
-    explanation =
-      "Riesgo hemorrágico inaceptable o contraindicación absoluta para anticoagulación";
-  }
-
-  if (special.childC) {
-    explanation +=
-      "; la hepatopatía Child-Pugh C añade un contexto de alto riesgo y fuera del uso estándar de anticoagulantes orales";
-  }
-  else if (special.childB) {
-    explanation +=
-      "; la hepatopatía Child-Pugh B queda como contexto adicional, pero no modifica la decisión prioritaria de no anticoagular";
-  }
-}
-
-const expBox = document.getElementById("clinicalExplanation");
-
-let bestLabel = "Primera opción según el modelo";
-let bestIcon = "⭐";
-
-if ((noOAC_byHighBleed || noOAC_byLowRisk) && !special.valvular){
-  bestLabel = "Conducta sugerida";
-  bestIcon = "⚠️";
-}
-else if (special.childC){
-  bestLabel = "Conducta sugerida";
-  bestIcon = "⚠️";
-}
-else if (prudentNoOAC_byBorderlineChildB){
-  bestLabel = "Conducta sugerida";
-  bestIcon = "⚖️";
-}
-else if (special.childB){
-  bestLabel = "Opciones con precaución";
-  bestIcon = "⚠️";
-}
-else if (special.valvular){
-  bestLabel = "Estrategia obligatoria";
-  bestIcon = "⚠️";
-}
-
-/* =========================================================
-   ESTADO CLÍNICO ESTRUCTURADO
-========================================================= */
-
-const doacList = ["Apixabán","Dabigatrán","Edoxabán","Rivaroxabán"];
-
-const doacContraindicated =
-  doacList.every(d => avoidedGlobal.includes(d));
-
-const doacContraindicated_hepatic =
-  special.childB === true || special.childC === true;
-
-const doacContraindicated_interaction =
-  interactions.length > 0 && doacContraindicated;
-
-const clinicalState = {
-  anticoagulationIndicated:
-    !noOAC &&
-    !prudentNoOAC_byBorderlineChildC &&
-    !prudentNoOAC_byBorderlineChildB,
-
-  lowStrokeRisk: noOAC_byLowRisk,
-  highBleedRisk: noOAC_byHighBleed,
-  borderlineStrokeRisk: considerOAC_byBorderline,
-  prudentNoOAC_byBorderlineChildC,
-  prudentNoOAC_byBorderlineChildB,
-  doacContraindicated,
-  doacContraindicated_hepatic,
-  doacContraindicated_interaction,
-  bestStrategy: bestName
-};
-
-/* =========================================================
-   RESUMEN CLÍNICO AUTOMÁTICO
-========================================================= */
-let scenario = "";
-
-if (special.valvular && special.childC){
-  scenario = "valvularChildC";
-}
-else if (special.valvular){
-  scenario = "valvular";
-}
-else if (noOAC_byLowRisk){
-  scenario = "lowRisk";
-}
-else if (noOAC_byHighBleed){
-  scenario = "highBleed";
-}
-else if (prudentNoOAC_byBorderlineChildC){
-  scenario = "borderlineChildC";
-}
-else if (prudentNoOAC_byBorderlineChildB){
-  scenario = "borderlineChildB";
-}
-else if (special.childC){
-  scenario = "childC";
-}
-else if (special.childB){
-  scenario = "childB";
-}
-else if (considerOAC_byBorderline){
-  scenario = "borderline";
-}
-else if (special.highEmbolicFA){
-  scenario = "highEmbolicFA";
-}
-else{
-  scenario = "clearOAC";
-}
-
-let summary = "";
-
-if (scenario === "lowRisk"){
-  summary =
-  "Paciente con fibrilación auricular y riesgo embólico bajo; no se recomienda anticoagulación.";
-}
-else if (scenario === "highBleed"){
-  if (special.highEmbolicFA) {
-    summary =
-      "Paciente con fibrilación auricular y cardiopatía o situación estructural de alto riesgo embólico, pero con riesgo hemorrágico inaceptable o contraindicación absoluta para anticoagulación. No se recomienda anticoagulación oral convencional salvo reevaluación especializada.";
-  } else {
-    summary =
-      "Paciente con fibrilación auricular con riesgo hemorrágico inaceptable o contraindicación absoluta para anticoagulación; no se recomienda anticoagulación oral.";
-  }
-
-  if (special.childC){
-    summary +=
-    " La hepatopatía Child-Pugh C añade un escenario de alto riesgo y fuera del uso estándar de anticoagulantes orales.";
-  }
-  else if (special.childB){
-    summary +=
-    " La hepatopatía Child-Pugh B no modifica la decisión prioritaria de no anticoagular en presencia de contraindicación hemorrágica.";
-  }
-}
-else if (scenario === "borderline"){
-  summary =
-  "Paciente con fibrilación auricular con riesgo embólico intermedio; la anticoagulación puede considerarse según contexto clínico.";
-}
-else if (scenario === "borderlineChildC"){
-  summary =
-  "Paciente con fibrilación auricular, riesgo embólico intermedio y hepatopatía Child-Pugh C. No se recomienda iniciar anticoagulación oral estándar; requiere valoración individualizada en entorno especializado.";
-}
-else if (scenario === "borderlineChildB"){
-  summary =
-  "Paciente con fibrilación auricular, riesgo embólico intermedio y hepatopatía Child-Pugh B. La anticoagulación no es obligatoria; la actitud prudente puede ser no iniciar anticoagulación oral. Si se decide anticoagular, apixabán, edoxabán, dabigatrán o VKA solo deberían considerarse con precaución; dabigatrán requiere especial cautela.";
-}
-
-else if (scenario === "highEmbolicFA"){
-  summary =
-  "Paciente con fibrilación auricular y cardiopatía o situación estructural de alto riesgo embólico. La anticoagulación está indicada independientemente del CHA₂DS₂-VA, salvo contraindicación hemorrágica mayor.";
-}
-
-else if (scenario === "valvular"){
-  summary = special.vkaReason + ". Si es posible anticoagular, se indican antagonistas de la vitamina K. Evitar ACOD en este contexto.";
-}
-else if (scenario === "valvularChildC"){
-  summary =
-  "Existe una condición médica que habitualmente obliga a anticoagulación oral crónica con antagonista de la vitamina K, pero la hepatopatía Child-Pugh C impide recomendar una pauta estándar de anticoagulación oral. Escenario de conflicto clínico no estándar que requiere valoración individualizada en entorno especializado.";
-}
-else if (scenario === "childC"){
-  if (special.highEmbolicFA) {
-    summary =
-      "Paciente con fibrilación auricular, cardiopatía o situación estructural de alto riesgo embólico e insuficiencia hepática Child-Pugh C. Existe indicación embólica fuerte, pero no se recomiendan anticoagulantes orales estándar; requiere valoración individualizada en entorno especializado.";
-  } else {
-    summary =
-      "Paciente con fibrilación auricular e insuficiencia hepática Child-Pugh C. No se recomiendan anticoagulantes orales estándar y se requiere valoración individualizada en entorno especializado.";
-  }
-}
-else if (scenario === "childB"){
-  summary =
-  "Paciente con fibrilación auricular e insuficiencia hepática Child-Pugh B. Rivaroxabán debe evitarse; ";
-
-  if (childBCautionList.length){
-    summary +=
-      childBCautionList.join(", ") +
-      " solo pueden considerarse con precaución. ";
-  } else {
-    summary +=
-      "no queda una opción oral estándar utilizable tras aplicar el resto de restricciones. ";
-  }
-
-  summary +=
-  "No debe señalarse una estrategia oral preferible por defecto en este contexto. Dabigatrán requiere especial cautela.";
-}
-else if (scenario === "clearOAC"){
-  summary =
-  "Paciente con fibrilación auricular con indicación clara de anticoagulación.";
-
-  if (doacContraindicated){
-    summary +=
-    " Los anticoagulantes orales directos no son apropiados en este contexto clínico.";
-  }
-  else{
-    summary +=
-      " Revisar la adecuación de cada anticoagulante según función renal, interacciones y demás restricciones.";
-  }
-}
-
-
-
-/* === AJUSTE DE ETIQUETA EN ZONA GRIS === */
-if (
-  considerOAC_byBorderline &&
-  !noOAC &&
-  !special.valvular &&
-  !special.childB &&
-  !special.childC
-){
-  bestLabel =
-    "Si se decide anticoagular, primera opción según el modelo"
-
-  bestIcon = "⚖️";
-}
-
-if(expBox){
-  expBox.innerHTML =
-    "<div style='margin-bottom:8px;font-size:13px;color:#334155'>" +
-    "📌 " + summary +
-    "</div>" +
-    "<b>" + bestIcon + " </b>" + bestLabel + ": <b>" + bestName + "</b>. " +
-    "<br><b>🧾 </b>" + explanation + ".";
-}      
-
-      // Guardar estado
-__lastReport={
-  ts:new Date().toISOString(),
-  inputs:{age,sex,weight:isFinite(weight)?weight:null,weightUnit:wUnit,scr:isFinite(scr)?scr:null,scrUnit,weightKg:isFinite(weightKg)?weightKg:null},
-  renal:{crcl:isFinite(crcl)?+crcl.toFixed(0):null,scr_mgdl:isFinite(scr_mgdl)?+scr_mgdl.toFixed(2):null},
-  scores:{va:vasc.va,vasc:vasc.vasc,hasbled},
-  risks:{strokeBase:+strokeBase,bleedBase:+bleedBase},
-  clinicalScores,
-  noOAC,
-  noOAC_byLowRisk,
-  considerOAC_byBorderline,
-  noOAC_byHighBleed,
-  special,
-  bestName,
-  clinicalState,
-  preferredGlobal,
-  avoidedGlobal,
-  notes:[...notes],
-  doses:dosesForReport
-};
+const why = rank && !special.valvular ? rows.find(r=>r.name===first).tr.querySelector('.pill').title : '';
+document.getElementById('clinicalExplanation').innerHTML =
+  "<div style='margin-bottom:8px;font-size:13px;color:#334155'>📌 " + escAttr(summary) + "</div>" +
+  (rank && !special.valvular ? '⭐ ' : '⚖️ ') + title + ': <b>' + escAttr(bestName) + '</b>.' +
+  (why && why !== 'Sin condicionantes específicos' ? '<br>🧾 ' + escAttr(why) : '');
+__lastReport = {...report, clinicalScores, noOAC:noOAC || prudentNoOAC_byBorderlineChildB,
+  bestName, preferredGlobal:preferred, avoidedGlobal:excluded, notes:safetyNotes, doses,
+  clinicalState:{anticoagulationIndicated:offer && !considerOAC_byBorderline,bestStrategy:bestName}};
 enableReport();
-    }
+}
 
 function obtenerDisclaimerIctusGPS(){
   return 'Esta herramienta es un apoyo a la decisión clínica; no sustituye el juicio profesional, la valoración individual del paciente ni los protocolos/guías locales actualizados. Ante discrepancias, prevalecen los protocolos vigentes y el criterio del equipo responsable.';
@@ -4633,7 +3953,7 @@ function agregarSeccion(lineas, titulo, items){
   });
 }
 
-function construirCuerpoClinicoDesdeDOM(){
+function construirCuerpoClinicoDesdeDOM(incluirDatos = true){
   const lineas = [];
 
   const scoreVA = textoLineaResultado('scoreVA');
@@ -4645,13 +3965,21 @@ function construirCuerpoClinicoDesdeDOM(){
   const bleed = textoLineaResultado('annualBleed');
 
   const puntuaciones = [];
+  const input = __lastReport?.inputs;
+  if (incluirDatos && input) {
+    puntuaciones.push('Edad: ' + input.age + ' años', 'Sexo: ' + (input.sex === 'F' ? 'Mujer' : 'Varón'),
+      'Peso: ' + input.weight + ' ' + input.weightUnit,
+      'Creatinina introducida: ' + input.scr + (input.scrUnit === 'umol' ? ' µmol/L' : ' mg/dL'));
+  }
+  if (__lastReport?.special?.transplant) puntuaciones.push('Trasplante renal');
   if (scoreVA && scoreVA !== NDASH) puntuaciones.push('CHA2DS2-VA: ' + scoreVA);
   if (scoreVASc && scoreVASc !== NDASH) puntuaciones.push('CHA2DS2-VASc: ' + scoreVASc);
   if (hasBled && hasBled !== NDASH) puntuaciones.push('HAS-BLED: ' + hasBled);
-  if (crcl && crcl !== NDASH) puntuaciones.push('ClCr: ' + crcl + ' ml/min');
+  if (crcl && crcl !== '-') puntuaciones.push('ClCr: ' + crcl + ' ml/min');
   if (scr && scr !== NDASH) puntuaciones.push('SCr: ' + scr + ' mg/dL');
-  if (stroke && stroke !== NDASH) puntuaciones.push('Riesgo anual de ictus sin anticoagulación: ' + stroke + '%');
-  if (bleed && bleed !== NDASH) puntuaciones.push('Riesgo anual de sangrado mayor: ' + bleed + '%');
+  if (stroke && stroke !== '-') puntuaciones.push('Riesgo anual de ictus sin anticoagulación: ' + stroke);
+  if (bleed && bleed !== '-') puntuaciones.push('Riesgo anual de sangrado mayor con AVK: ' + bleed);
+  puntuaciones.push(textoLineaResultado('renalDetail'),textoLineaResultado('riskDetail'));
 
   agregarSeccion(lineas, 'Puntuaciones y riesgos', puntuaciones);
 
@@ -4728,7 +4056,7 @@ function construirTextoCopiaRecomendaciones(texto, opciones = {}){
 
   let cuerpo = texto
     ? limpiarTextoParaCopia(texto)
-    : construirCuerpoClinicoDesdeDOM();
+    : construirCuerpoClinicoDesdeDOM(opciones.incluirDatos !== false);
 
   cuerpo = limpiarTextoParaCopia(cuerpo);
   cuerpo = eliminarDisclaimerDeTexto(cuerpo);
@@ -4756,7 +4084,7 @@ function construirTextoCopiaRecomendaciones(texto, opciones = {}){
 
 /* Mantener nombre anterior para feedback y posibles llamadas internas */
 function getVisibleResultText(){
-  return construirTextoCopiaRecomendaciones('', { incluirDisclaimer:true });
+  return construirTextoCopiaRecomendaciones('', { incluirDisclaimer:true, incluirDatos:false });
 }
 
 function escaparHTML(texto){
@@ -5358,9 +4686,11 @@ const patientForm = document.getElementById('age').form;
 function onPatientEdit(event){
   if (__lastReport) clearResults();
   document.getElementById('calcMsg').textContent = '';
-  if (['age','sex','weight','weightUnit','scr','scrUnit'].includes(event.target.id)) {
-    autoCheckByInputs();
-  }
+  const id = event.target.id;
+  if (id === 'hLiver') manualLiver = event.target.checked;
+  if (id === 'weight' || id === 'weightUnit') obesityManualOverride = false;
+  if (['age','sex','weight','weightUnit','scr','scrUnit','condDialysis','condTransplant',
+       'condChildB','condChildC','condActiveBleed','hLiver'].includes(id)) autoCheckByInputs();
 }
 patientForm.addEventListener('input', onPatientEdit);
 patientForm.addEventListener('change', onPatientEdit);
@@ -5385,7 +4715,8 @@ document.getElementById('feedbackMessage').value = '';
 document.getElementById('feedbackConsent').checked = false;
 
       obesityManualOverride = false;
-               renalManualOverride = false;
+      manualLiver = false;
+      autoCheckByInputs();
 
       window.scrollTo({top:0,behavior:'smooth'}); applyColumnStriping();
     });
@@ -5674,6 +5005,7 @@ document.addEventListener("keydown", function(e){
     <div class="details-card-header">Valoración del riesgo hemorrágico</div>
     <div class="details-card-body" align="justify">
       <p>La escala HAS-BLED incluye hipertensión con TAS mayor de 160 mmHg, disfunción renal, disfunción hepática, ictus previo, sangrado mayor o predisposición hemorrágica, INR lábil (tiempo en rango terapéutico -TRT- inferior al 60%) si usa AVK, edad mayor de 65 años, fármacos que aumentan el sangrado y alcohol. Su función principal no es excluir la anticoagulación, sino detectar factores modificables y seleccionar pacientes que precisan una vigilancia más estrecha.</p>
+<p>El punto renal corresponde a diálisis, trasplante renal o creatinina sérica superior a 200 µmol/L. El aclaramiento de Cockcroft-Gault se usa separadamente para dosificar. Al marcar Child-Pugh B o C se incluye el punto hepático automáticamente. Confirmar los criterios clínicos antes de interpretar el resultado.</p>
 
       <div style="padding:12px 14px; background:#fff7ed; border:1px solid #fed7aa; border-left:5px solid #f59e0b; border-radius:12px; margin:10px 0;">
         <p style="margin:0;">Un <b>HAS-BLED de 3 o más</b> debe interpretarse como una señal de alerta. Obliga a corregir la hipertensión mal controlada, retirar AINE si es posible, revisar antiagregación innecesaria, reducir el alcohol, tratar la anemia o ferropenia, estudiar el sangrado previo, optimizar la función renal, valorar la función hepática, revisar caídas recurrentes y estrechar el seguimiento. En pacientes tratados con AVK, también obliga a revisar la calidad del control anticoagulante y el tiempo en rango terapéutico.</p>
@@ -6197,6 +5529,7 @@ document.addEventListener("keydown", function(e){
       <p>En pacientes con ClCr bajo o edad avanzada, la prescripción de eritromicina debe considerarse una interacción clínicamente muy relevante independientemente del ACOD elegido. <b>Si existe una alternativa antibiótica eficaz sin interacción con estas vías metabólicas, suele ser siempre la estrategia preferible.</b></p>
 
       <h5 style="margin:12px 0 6px; color:#0f3d83; font-size:12px; font-weight:800;">Fluconazol</h5>
+<p>El fluconazol puede potenciar el efecto de los AVK. Vigilar estrechamente el INR y valorar ajustes al iniciar, modificar o retirar el antifúngico.</p>
 
       <p><b>Es un inhibidor moderado de CYP3A4.</b> Puede contribuir al aumento de exposición de apixabán o rivaroxabán, pero no suele exigir reducción sistemática de dosis.</p>
 
@@ -6631,7 +5964,7 @@ La posición refleja una comparación indirecta con coeficientes fijos. No demue
         para producir daño—. Sin embargo, estos indicadores presentan una limitación
         importante: <b>analizan beneficio y riesgo por separado</b>.
       </p>
-
+<p style="font-size:12px; margin:0 0 10px 0;">Para un horizonte de un año se compara cada estrategia con No ACO. El NNT se obtiene dividiendo 100 por la reducción absoluta de ictus en puntos porcentuales. El NNH se obtiene dividiendo 100 por el incremento absoluto de sangrado mayor en puntos porcentuales. Se emplean valores sin redondear y se muestra un decimal. Sin diferencia positiva o sin una estimación aplicable se muestra un guion.</p>
       <p style="font-size:12px; margin:0 0 10px 0;">
         En la práctica clínica, la decisión terapéutica depende del
         <b>balance entre ambos</b>. La métrica de <b>ictus equivalentes evitados</b>
