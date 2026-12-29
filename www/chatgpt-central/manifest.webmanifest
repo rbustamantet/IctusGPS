@@ -1,0 +1,16 @@
+{
+  "id": "/www/ChatGPT_central.html",
+  "name": "ChatGPT Central",
+  "short_name": "ChatGPT Central",
+  "description": "Panel personal de Rafael Bustamante Toledo para Neurología, comunicación y proyectos digitales.",
+  "lang": "es",
+  "start_url": "../ChatGPT_central.html",
+  "scope": "../ChatGPT_central.html",
+  "display": "standalone",
+  "theme_color": "#08264d",
+  "background_color": "#061a35",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
