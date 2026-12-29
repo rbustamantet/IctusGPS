@@ -125,7 +125,7 @@ const server = http.createServer((req, res) => {
       });
       const click = (s) => p.locator(s).first().click(),
         fill = (s, v) => p.locator(s).fill(v);
-      const pass = 'Frase de prueba temporal 42',
+      let pass = width === 390 ? 'Luna82Az' : 'Frase de prueba temporal 42',
         bed = '[data-open="B4UI1"]',
         note = 'Evolución local sintética';
       const shot = async (name, selector) => {
@@ -142,11 +142,31 @@ const server = http.createServer((req, res) => {
         await click('#signin');
         await click('#privacy-check');
         await click('#privacy-accept');
-        await shot('launch', '.round-line');
+        await p.locator('#round-start').waitFor();
+        await shot('launch', '.controls');
         await click('#round-start');
         await shot('start', '#modal');
-        await fill('#round-phrase', pass);
-        await fill('#round-again', pass);
+        await fill('#round-phrase', 'sinNumeros');
+        await fill('#round-again', 'sinNumeros');
+        await click('#round-unlock');
+        await p.locator('#round-error').getByText(/letras y números/).waitFor();
+        if (width === 390) {
+          await fill('#round-phrase', pass);
+          await fill('#round-again', 'Distinta9');
+          await click('#round-unlock');
+          await p.locator('#round-error').getByText(/no coinciden/).waitFor();
+          await fill('#round-again', pass);
+        } else {
+          await click('#round-suggest');
+          await click('#round-unlock');
+          await p.locator('#round-error').getByText(/Confirma/).waitFor();
+          await click('#round-suggest');
+          assert.equal(await p.locator('#round-phrase').inputValue(), '');
+          await click('#round-suggest');
+          pass = await p.locator('#round-phrase').inputValue();
+          assert.match(pass,/^[A-Z2-9]{12}$/);
+          await click('#round-key-saved');
+        }
         await click('#round-unlock');
         await p.locator('#round-lock').waitFor({ timeout: 26000 });
         await p.waitForFunction(() => navigator.serviceWorker.controller);
@@ -250,7 +270,8 @@ const server = http.createServer((req, res) => {
             const encrypted = await read(db.transaction('vault').objectStore('vault').get('active'));
             db.close();
             return (
-              Object.keys(encrypted).sort().join(',') === 'bytes,iv,salt,version' &&
+              Object.keys(encrypted).sort().join(',') === 'bytes,iv,localKey,salt,version' &&
+              encrypted.localKey.extractable === false && encrypted.localKey.algorithm.name === 'HMAC' &&
               encrypted.bytes.byteLength > 1000
             );
           }),
@@ -317,6 +338,15 @@ const server = http.createServer((req, res) => {
         assert.equal(moved.tasks.filter(t => t.text.startsWith('Retirar')).length,0);
         assert.equal(moved.transferEvents.filter(t=>t.stage==='managed').length,1);
         await shot('done', '.controls');
+        for (const w of [320,360,390,412,480,768,820,821,1366]) {
+          await p.setViewportSize({width:w,height:900});
+          const bounds = await p.locator('.sync').evaluate(el => ({
+            height:el.offsetHeight,overflow:el.scrollWidth-el.clientWidth,
+            min:Math.min(...Array.from(el.querySelectorAll('button:not([hidden])'),b=>b.offsetHeight))
+          }));
+          assert(bounds.overflow<=1 && bounds.min>=44 && bounds.height<=52,JSON.stringify({w,...bounds}));
+        }
+        await p.setViewportSize({width,height:900});
         await disconnect(true);
         await click('[data-open="B4UI2"]');
         await click('#evolve');
@@ -347,13 +377,14 @@ const server = http.createServer((req, res) => {
         await p.locator('#round-start').waitFor();
         p.off('framenavigated',mark);
         assert.equal(navigated,false);
-        assert.equal(await p.locator('#round-start').textContent(), 'Pase sin conexión');
+        assert.equal(await p.locator('#round-start').getAttribute('aria-label'), 'Pase sin conexión');
         assert.equal(await p.locator('#stats').isEnabled(), true);
         assert.equal(await p.locator('#team').count(),1);
         assert.equal(await p.locator('#access-password,#privacy-check,#round-locked').count(),0);
         assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('pase_privacy_session_v1')).sessionId),acceptedSession);
         assert.deepEqual([signIns,signOuts,ended],[1,0,0]);
         await click('#round-start');
+        pass = 'PaseNuevo39';
         await fill('#round-phrase',pass);
         await fill('#round-again',pass);
         await click('#round-unlock');

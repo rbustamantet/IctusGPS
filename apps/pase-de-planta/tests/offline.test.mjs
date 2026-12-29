@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import * as m from '../src/model.js';
 import * as privacy from '../src/privacy.js';
 import { prepareOperation, applyOperation, selectionOperation } from '../src/offline-operations.js';
-import { derive, seal, unseal } from '../src/round-store.js';
+import { derive, seal, unseal, newLocalKey } from '../src/round-store.js';
 import { exchange, snapshot, localChange, deadline, validWindow, hour } from '../src/round-sync.js';
 
 const actor = 'Prueba',
@@ -143,6 +143,19 @@ test('Vault reopens with its own passphrase and rejects a different one', async 
   assert.deepEqual(await unseal(record, key), plain);
   await assert.rejects(unseal(record, wrong));
   assert.notDeepEqual(record.iv, (await seal(plain, key, salt)).iv);
+});
+
+test('A new round also needs its local key, and legacy rounds still reopen', async () => {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const device = await newLocalKey(), pass = 'Prueba98';
+  assert.equal(device.extractable, false);
+  const record = await seal({note: 'Prueba'}, await derive(pass, salt, device), salt);
+  const local = structuredClone(device);
+  assert.deepEqual(await unseal(record, await derive(pass, salt, local)), {note: 'Prueba'});
+  await assert.rejects(unseal(record, await derive(pass, salt, await newLocalKey())));
+  await assert.rejects(unseal(record, await derive(pass, salt)));
+  const old = await seal({ legacy: true }, await derive('otra frase anterior', salt), salt);
+  assert.deepEqual(await unseal(old, await derive('otra frase anterior', salt, undefined)), { legacy: true });
 });
 
 test('Edge handler + PostgreSQL: receipts, active membership, privacy, selection delta, concurrent edit', async (t) => {

@@ -2870,7 +2870,7 @@ function help() {
     section(navigationIcon('choose'), 'Tu primer pase', firstSteps() +
       '<p>En el móvil, mantén pulsado un icono para leer su nombre. En el ordenador, pasa el cursor por encima.</p>', 'first-reference') +
     section(navigationIcon('mine'), 'Mapa y Mis pacientes',
-      '<p>Con conexión, pulsa <b>Pase sin conexión</b> en tu dispositivo personal autorizado. Prepara la copia con una frase propia. Si pierdes cobertura, guarda cada cambio y vuelve al mapa para sincronizar. Revisa los avisos antes de finalizar.</p>' +
+      '<p>Con conexión, pulsa <b>Pase sin conexión</b> en tu dispositivo personal autorizado. Crea una clave del pase o pulsa «Generar clave» y guárdala en un lugar seguro. Si pierdes cobertura, guarda cada cambio y vuelve al mapa para sincronizar. Revisa los avisos antes de finalizar.</p>' +
       '<p>Busca por cama o diagnóstico. En el móvil, abre <b>Filtros</b> y pulsa <b>Aplicar filtros</b>. Los contadores superiores muestran todo el servicio.</p>' +
       '<p>Activa <b>Vigilancia especial</b> para ver solo a los pacientes con ese aviso. Puedes combinarlo con <b>Mis pacientes</b>, la ubicación, el cargo y la búsqueda.</p>' +
       '<p>En <b>Mis pacientes</b>, cada paciente sigue en tu lista aunque cambie de cama y sale al recibir el alta. Pulsa <b>Todos</b> para salir de esa vista.</p>' +

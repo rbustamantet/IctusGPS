@@ -2,8 +2,15 @@
 const enc = new TextEncoder();
 const context = enc.encode('pase-de-planta/round/v1');
 const random = (length) => crypto.getRandomValues(new Uint8Array(length));
-export async function derive(passphrase, salt) {
-  const key = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+// A new vault also needs a random, non-exportable key held by this browser.
+// Existing vaults keep the original derivation until the round is finished.
+export const newLocalKey = () => crypto.subtle.generateKey(
+  { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign'],
+);
+export async function derive(passphrase, salt, localKey) {
+  const input = enc.encode(passphrase);
+  const material = localKey ? await crypto.subtle.sign('HMAC', localKey, input) : input;
+  const key = await crypto.subtle.importKey('raw', material, 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
     key,
@@ -71,14 +78,15 @@ export async function vault(passphrase, initial) {
   if (initial && row) throw new Error('Ya hay un pase en este dispositivo. Desbloquéalo antes de continuar.');
   if (!initial && !row) throw new Error('No hay un pase guardado.');
   const salt = row?.salt || random(16);
-  let key = await derive(passphrase, salt);
+  const localKey = row ? row.localKey : await newLocalKey();
+  let key = await derive(passphrase, salt, localKey);
   let value = initial,
     version = row?.version ?? null;
   if (row) {
     try {
       value = await unseal(row, key);
     } catch {
-      throw new Error('No se pudo abrir el pase. Comprueba la frase de acceso.');
+      throw new Error('No se pudo abrir el pase. Comprueba la clave del pase.');
     }
   }
   let chain = Promise.resolve();
@@ -91,6 +99,7 @@ export async function vault(passphrase, initial) {
       const remove = result === null;
       const record = remove ? null : await seal(draft, key, salt);
       if (!key) throw new Error('Pase bloqueado.');
+      if (record && localKey) record.localKey = localKey;
       await access(true, version, record);
       version = record?.version ?? null;
       if (key) value = remove ? null : draft;

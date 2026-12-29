@@ -1,5 +1,5 @@
 // Use the accessible name of icon-only controls, including dynamically opened dialogs.
-const icons = '.nav-icon-button, .stats-info, .copy-evolution, #stats-back, #compare-reset, #close, #cancel-filters, #bed-search-clear';
+const icons = '.round-line button, .nav-icon-button, .stats-info, .copy-evolution, #stats-back, #compare-reset, #close, #cancel-filters, #bed-search-clear';
 
 export function bindIconHints(doc) {
   const view = doc.defaultView;

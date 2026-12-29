@@ -1,3 +1,4 @@
+import { icon, refreshIcon } from './map-controls.js';
 import { vault, hasRound } from './round-store.js';
 import { deadline, validWindow, localChange, localSelection, exchange, snapshot } from './round-sync.js';
 import { fieldNames } from './offline-operations.js';
@@ -6,7 +7,7 @@ import { PRIVACY_NOTICE_VERSION } from './privacy.js';
 
 const $ = (selector) => document.querySelector(selector);
 const idle = 5 * 60 * 1000;
-const note = 'El equipo verá tus cambios cuando se sincronicen. No introduzcas datos identificativos.';
+const note = 'No introduzcas datos identificativos. El equipo verá los cambios al sincronizar.';
 const btn = (id, label, primary = false) =>
   '<button type="button" id="' +
   id +
@@ -16,11 +17,18 @@ const btn = (id, label, primary = false) =>
   label +
   '</button>';
 const password = (id, label) =>
-  '<label>' +
-  label +
-  '<input type="password" id="' +
-  id +
-  '" required minlength="14" maxlength="160" autocomplete="new-password" spellcheck="false"></label>';
+  '<label>' + label + '<input type="password" id="' + id +
+  '" required minlength="8" maxlength="160" autocomplete="off" autocapitalize="none" spellcheck="false"></label>';
+const roundIcons = {
+  start: icon('<path d="M6 17a5 5 0 0 1-.7-9.95A7 7 0 0 1 18.6 9a4 4 0 0 1-.6 8M12 11v10m-4-4 4 4 4-4"/>'),
+  lock: icon('<rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/>'),
+  end: icon('<path d="M5 22V4c6-5 9 4 15 0v10c-6 4-9-5-15 0"/>'),
+  review: icon('<path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v5m0 3v.1"/>'),
+};
+const actionButton = (id, label, short = '') =>
+  '<button type="button" id="round-' + id + '" title="' + label + '" aria-label="' + label + '">' +
+  roundIcons[id] + '<span class="round-label">' + label + '</span>' +
+  (short ? '<span aria-hidden="true" class="round-short">' + short + '</span>' : '') + '</button>';
 const denied = (err) => [401, 403].includes(err?.response?.status);
 const requires = 'Finaliza el pase con conexión para usar esta función.';
 const eventLabel = { task: 'Tarea', transfer: 'Traslado', edit: 'Ficha', evolve: 'Evolución', selection: 'Mis pacientes' };
@@ -154,7 +162,7 @@ export function createRound({
               : review
                 ? 'Revisión pendiente'
                 : 'Sincronizado',
-      'Mapa de las ' + clockTime(d.lastSync),
+      clockTime(d.lastSync),
     ];
     if (d.queue.length)
       parts.push(d.queue.length === 1 ? '1 cambio pendiente' : d.queue.length + ' cambios pendientes');
@@ -169,7 +177,14 @@ export function createRound({
       );
     }
     if (line) {
-      line.textContent = parts.join(' · ');
+      const count = d.queue.length;
+      const state = problem ? (problem.startsWith('Sin confirmar') ? 'Sin confirmar' : problem) : parts[0];
+      const extra = count ? count + (count === 1 ? ' cambio' : ' cambios') : clockTime(d.lastSync);
+      line.textContent = (review && !count && !busy && navigator.onLine && !problem ? 'Por revisar' : state) + ' · ' + extra;
+      line.title = parts.join(' · ');
+      line.setAttribute('aria-label', line.title);
+      $('#round-review').setAttribute('aria-label', 'Revisar cambios (' + review + ')');
+      $('#round-count').textContent = String(review);
       line.toggleAttribute(
         'data-warning',
         !!(problem || stale || d.queue.length || review || !navigator.onLine),
@@ -385,31 +400,83 @@ export function createRound({
   }
   function bindUnlock(create, logged) {
     const form = $('#round-form');
+    const field = $('#round-phrase');
+    const repeat = $('#round-again');
+    let generated = '';
+    if (create) {
+      const suggest = $('#round-suggest');
+      const reset = () => {
+        generated = '';
+        field.type = 'password';
+        field.readOnly = false;
+        repeat.disabled = false;
+        repeat.parentNode.hidden = false;
+        $('#round-key-confirm').hidden = true;
+        $('#round-key-saved').checked = false;
+        suggest.textContent = 'Generar clave';
+        field.value = repeat.value = '';
+        $('#round-error').textContent = '';
+      };
+      suggest.onclick = () => {
+        if (generated) { reset(); field.focus(); return; }
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        do {
+          generated = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => chars[n % 32]).join('');
+        } while (!/[A-Z]/.test(generated) || !/[2-9]/.test(generated));
+        field.type = 'text';
+        field.value = generated;
+        field.readOnly = true;
+        repeat.value = '';
+        repeat.disabled = true;
+        repeat.parentNode.hidden = true;
+        $('#round-key-confirm').hidden = false;
+        suggest.textContent = 'Elegir mi clave';
+        $('#round-error').textContent = '';
+      };
+      $('#modal').addEventListener('close', () => {
+        field.value = repeat.value = generated = '';
+      }, { once: true });
+    }
     form.onsubmit = async (event) => {
       event.preventDefault();
       const pass = $('#round-phrase').value,
         submit = $('#round-unlock'),
         error = $('#round-error');
       if (submit.disabled) return;
-      if (create && (pass.trim().length < 14 || pass !== $('#round-again').value)) {
-        error.textContent = 'Las frases deben coincidir y contener al menos 14 caracteres.';
+      if (create && generated && (pass !== generated || !$('#round-key-saved').checked)) {
+        error.textContent = 'Confirma que has guardado la clave antes de continuar.';
         return;
       }
+      if (create && !generated) {
+        if (pass.trim().length < 8 || !/\p{L}/u.test(pass) || !/[0-9]/.test(pass)) {
+          error.textContent = 'Usa al menos 8 caracteres con letras y números.';
+          return;
+        }
+        if (pass !== repeat.value) {
+          error.textContent = 'Las claves no coinciden.';
+          return;
+        }
+      }
       submit.disabled = true;
+      if (create) $('#round-suggest').disabled = true;
       error.textContent = create ? 'Preparando la copia protegida…' : 'Comprobando el pase…';
       try {
         await open(pass, create, logged);
       } catch (err) {
         error.textContent = err.message;
         submit.disabled = false;
+        if (create) form.querySelector('#round-suggest').disabled = false;
       }
     };
   }
   function form(create) {
     return (
       '<form id="round-form">' +
-      password('round-phrase', 'Frase de acceso al pase') +
-      (create ? password('round-again', 'Repite la frase') : '') +
+      (create ? '<div class="round-key-head"><label for="round-phrase">Crea tu clave</label><button type="button" id="round-suggest">Generar clave</button></div>' +
+        '<p class="round-key-help">8 caracteres o más, con letras y números. No uses la contraseña de tu cuenta.</p>' : '') +
+      password('round-phrase', create ? '' : 'Clave del pase') +
+      (create ? password('round-again', 'Repite la clave') +
+        '<label id="round-key-confirm" hidden><input type="checkbox" id="round-key-saved">He guardado la clave en un lugar seguro.</label>' : '') +
       '<p id="round-error" role="alert"></p><button class="primary wide" id="round-unlock">' +
       (create ? 'Preparar el pase' : 'Desbloquear') +
       '</button></form>'
@@ -431,7 +498,7 @@ export function createRound({
     }
     $('#app').innerHTML =
       '<main class="welcome"><section id="round-locked" class="login"><h1>Pase bloqueado</h1>' +
-      '<p>Desbloquea la copia de este dispositivo con la frase del pase.</p>' +
+      '<p>Introduce la clave que elegiste al preparar el pase.</p>' +
       form(false) +
       '<p class="round-hint">Si ha caducado, entra con conexión y pulsa «Retomar pase» con tu cuenta. Los cambios pendientes se conservan.</p>' +
       btn('round-live', 'Identificarme en línea') +
@@ -456,11 +523,10 @@ export function createRound({
         note +
         '</p>' +
         (existing
-          ? '<p>Usa la frase con la que protegiste el pase de este dispositivo.</p>'
-          : '<p>Guarda el mapa de ingresos activos en este dispositivo personal autorizado. La copia estará cifrada. El pase dura hasta 8 horas y se bloquea tras 5 minutos sin actividad.</p>' +
-            '<p>Elige una frase exclusiva de al menos 14 caracteres. No uses la contraseña de tu cuenta. Si olvidas la frase, no podrás recuperar los cambios locales.</p>' +
-            '<p class="round-hint">Sincroniza y finaliza el pase antes de borrar datos del navegador o cambiar de dispositivo.</p>') +
-        form(!existing),
+          ? '<p>Introduce la clave de este pase.</p>'
+          : '<p>Usa tu dispositivo personal autorizado. Pase cifrado de hasta 8 h. Bloqueo tras 5 min sin actividad.</p>') +
+        form(!existing) +
+        (existing ? '' : '<p class="round-hint">Sin la clave perderás los cambios sin enviar. Sincroniza antes de borrar datos o cambiar de dispositivo.</p>'),
     );
     bindUnlock(!existing, true);
     $('#modal').addEventListener(
@@ -617,30 +683,38 @@ export function createRound({
     };
   }
   function bind() {
-    const line = document.createElement('div');
-    line.className = 'round-line';
-    $('.controls').prepend(line);
+    const line = $('.controls .sync');
+    line.classList.add('round-line');
+    const refresh = $('#refresh');
+    refresh.setAttribute('aria-label', 'Actualizar');
+    refresh.title = 'Actualizar';
+    refresh.innerHTML = refreshIcon + '<span class="round-label">Actualizar</span>';
     if (!active()) {
-      line.innerHTML = '<button id="round-start">Pase sin conexión</button>';
+      refresh.insertAdjacentHTML('beforebegin', actionButton('start', 'Pase sin conexión', 'Pase'));
       const button = $('#round-start');
       hasRound()
         .then((yes) => {
-          if (yes) button.textContent = 'Retomar pase';
+          if (!yes) return;
+          button.title = 'Retomar pase';
+          button.setAttribute('aria-label', button.title);
+          button.querySelector('.round-label').textContent = button.title;
+          button.querySelector('.round-short').textContent = 'Retomar';
         })
-        .catch(() => {
-          button.hidden = true;
-        });
+        .catch(() => { button.hidden = true; });
       button.onclick = () => start().catch((e) => notice(e.message));
       return;
     }
-    line.innerHTML =
-      '<strong id="round-state" role="status"></strong><button id="round-review">Revisar</button>' +
-      '<button id="round-lock">Bloquear</button><button id="round-end">Finalizar pase</button>';
+    const until = clockTime(data().until);
+    $('#status').classList.remove('synced');
+    $('#status').removeAttribute('role');
+    $('#status').innerHTML = '<span id="round-state" role="status"></span>' +
+      '<span class="round-until" title="Pase protegido hasta las ' + until + '">Pase hasta ' + until + '</span>';
+    refresh.insertAdjacentHTML('beforebegin',
+      actionButton('review','Revisar') + actionButton('lock','Bloquear') + actionButton('end','Finalizar pase','Finalizar'));
+    $('#round-review').insertAdjacentHTML('beforeend','<span id="round-count"></span>');
     $('#round-review').onclick = review;
     $('#round-lock').onclick = () => lock();
     $('#round-end').onclick = () => end();
-    $('#status').textContent = 'Pase protegido hasta las ' + clockTime(data().until);
-    $('#status').classList.remove('synced');
     $('#refresh').onclick = () => sync();
     paint();
   }
