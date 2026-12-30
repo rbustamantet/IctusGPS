@@ -1435,6 +1435,11 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
 </div>
 <label class="row"><input id="otherOAC" type="checkbox"> Otra indicación vigente de anticoagulación o plan específico en curso</label>
 <label class="row"><input id="stableVKA" type="checkbox"> Tratamiento estable con AVK y buen control del INR</label>
+<div id="vkaControl">
+<label for="vkaRange">Control del INR con AVK durante los últimos 6 meses o más</label>
+<select id="vkaRange"><option value="">Sin datos adicionales</option><option value="partial">Periodo insuficiente o no evaluable</option><option value="low">Rosendaal · TRT <60 %</option><option value="mid">Rosendaal · TRT 60 a <70 %</option><option value="good">Rosendaal · TRT ≥70 %</option><option value="directLow">Directo · <60 % de controles en rango</option><option value="directGood">Directo · ≥60 % de controles en rango</option></select>
+<small class="muted" id="vkaHelp" hidden>Excluir el ajuste inicial del primer mes y las interrupciones por procedimientos. Usar el método directo solo si no hay Rosendaal. Solo un TRT &lt;60 % marca automáticamente INR lábil en HAS-BLED.</small>
+</div>
         <div class="sep"></div>
         <div class="grid g-2">
           <div> <label>CHA<sub>2</sub>DS<sub>2</sub>-VA/CHA<sub>2</sub>DS<sub>2</sub>-VASc</label>
@@ -1594,6 +1599,11 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
   <label class="infoLabel" for="condGIbleed">
     Antecedente de hemorragia digestiva severa
   </label>
+<div id="giHistory" hidden>
+<label for="giTime">Última hemorragia digestiva severa</label>
+<select id="giTime"><option value="">Por confirmar</option><option value="recent">En los últimos 6 meses</option><option value="year">Hace más de 6 y hasta 12 meses</option><option value="remote">Hace más de 12 meses</option></select>
+<small class="muted">Solo para contextualizar los ensayos. La fecha no fija cuándo reiniciar el tratamiento.</small>
+</div>
 </div>
 
 <div class="row infoRow">
@@ -1605,9 +1615,9 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
       <b>Marcar si existe neoplasia gastrointestinal o genitourinaria activa sin sangrado activo relevante.</b>
       <ul>
         <li>Esta situación modifica el balance hemorrágico y obliga a reevaluación frecuente.</li>
-        <li>Apixabán suele ser preferible por menor perfil digestivo.</li>
+<li>Valorar por separado el riesgo tromboembólico y el hemorrágico. Confirmar la seguridad de la lesión antes de seleccionar una pauta.</li>
         <li>VKA puede ser razonable si se desea monitorización estrecha.</li>
-        <li>Rivaroxabán, dabigatrán y edoxabán requieren cautela.</li>
+<li>Revisar todos los anticoagulantes según localización, tratamiento y evolución de la neoplasia.</li>
 <li>Si hay sangrado mayor activo o no controlado, solicitar atención urgente y marcar <a href="#condActiveBleed">Sangrado mayor activo o no controlado</a>.</li>
       </ul>
     </span>
@@ -1616,6 +1626,11 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
   <label class="infoLabel" for="condOncoGI">
     Neoplasia GI/GU sin sangrado activo relevante
   </label>
+<div id="tumorDetails" hidden>
+<label for="tumorRisk">¿La lesión tumoral supone riesgo significativo de sangrado mayor?</label>
+<select id="tumorRisk"><option value="">Por confirmar</option><option value="high">Sí, riesgo significativo confirmado</option><option value="clear">No, descartado tras valoración clínica</option></select>
+<small class="muted">Valorar localización, lesión residual, plaquetas, intervenciones e interacciones oncológicas. Si hay sangrado mayor activo, marque también la casilla de sangrado activo.</small>
+</div>
 </div>
 
 <div class="row infoRow">
@@ -1963,6 +1978,10 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
   <input type="checkbox" class="drug-int" value="otrosAzoles">
 Posaconazol/voriconazol sistémicos
 </label>
+<div id="azoleDetails" hidden>
+<label for="azoleType">Azol sistémico administrado</label>
+<select id="azoleType"><option value="">Por confirmar</option><option value="vori">Voriconazol</option><option value="posa">Posaconazol</option></select>
+</div>
 
 </div>
 
@@ -2947,12 +2966,12 @@ if (special.highEmbolicFA && !special.valvular){
 }
 
   if (special.oncoGI){
-  prefer.Apixabán.add("Neoplasia GI/GU activa: perfil digestivo favorable");
+    // La localización del tumor no determina por sí sola el anticoagulante.
 
 
 
 
-    notes.push("Neoplasia gastrointestinal o genitourinaria activa. Antes de elegir dosis, descartar con el equipo tratante que la lesión suponga un riesgo significativo de sangrado mayor que contraindique la anticoagulación.");
+    notes.push("Neoplasia gastrointestinal o genitourinaria activa. Reevaluar con el equipo tratante la seguridad de la anticoagulación durante la evolución.");
 }
 
 
@@ -3204,6 +3223,23 @@ function concurrentAlerts(drugs, special) {
     document.querySelector('.drug-int[value="' + id + '"]').closest('label').textContent.trim()
   ).join(', ');
   const inducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital','hypericum']);
+const azole = selected('otrosAzoles') ? document.getElementById('azoleType').value : null;
+const voriInducers = names(['rifampicina','carbamazepina','fenobarbital','hypericum']);
+const posaInducers = names(['rifampicina','carbamazepina','fenobarbital','fenitoina']);
+if (azole !== null) {
+  special.monitoring.push('Azol sistémico. ' + ({vori:'Voriconazol',posa:'Posaconazol'}[azole] || 'Confirmar si es posaconazol o voriconazol') + '.');
+  if (!azole && inducers) alerts.push('Confirmar el azol antes de decidir. ' + (voriInducers ? 'Voriconazol está contraindicado con ' + voriInducers + '.' : 'Revisar la interacción con fenitoína.'));
+  if (azole === 'vori' && voriInducers) alerts.push('Voriconazol con ' + voriInducers + '. Asociación contraindicada por reducción significativa de la exposición al antifúngico. Conciliación prioritaria con el prescriptor.');
+  if (azole === 'vori' && selected('fenitoina')) alerts.push('Voriconazol y fenitoína. Evitar salvo que el beneficio supere el riesgo. Revisar niveles y pauta con el especialista.');
+  if (azole === 'posa' && posaInducers) alerts.push('Posaconazol con ' + posaInducers + '. Evitar salvo que el beneficio supere el riesgo por posible reducción de exposición al antifúngico. Revisar con el prescriptor.');
+  if (azole === 'posa' && selected('hypericum')) alerts.push('Posaconazol e hipérico. Revisar con el prescriptor la posible inducción y la eficacia antifúngica antes de decidir.');
+}
+if (selected('itraconazol') && posaInducers) alerts.push('Itraconazol con ' + posaInducers + '. Asociación no recomendada por posible pérdida de eficacia antifúngica. Revisar con el prescriptor.');
+if ((selected('itraconazol') || azole !== null) && inducers)
+  special.monitoring.push('Los efectos sobre el INR no se compensan de forma predecible. Si hay tratamiento con AVK, coordinar controles estrechos con el prescriptor.');
+const carbInhibitors = [names(['claritromicina','eritromicina','verapamilo','diltiazem','fluconazol','ketoconazol','itraconazol']), azole === 'vori' && 'voriconazol'].filter(Boolean).join(', ');
+if (selected('carbamazepina') && carbInhibitors)
+  alerts.push('Carbamazepina con ' + carbInhibitors + '. Posible aumento de niveles y toxicidad por carbamazepina. Revisar concentraciones y síntomas con el prescriptor sin ajustar por cuenta propia. Ante diplopía, somnolencia o ataxia de inicio agudo, valoración urgente sin descartar ictus.');
   if (selected('tacrolimus')) {
     const inhibitors = names(['ritonavir','eritromicina','claritromicina','ketoconazol','itraconazol','otrosAzoles']);
     if (inhibitors) alerts.push('Tacrólimus. Evitar el uso simultáneo con ' + inhibitors + ' por riesgo de toxicidad grave.');
@@ -3314,6 +3350,7 @@ function showSafetyStop(report) {
     special.childC ? 'Child-Pugh C. Sin pauta oral estándar' :
     special.dialysis ? 'Diálisis. Valoración especializada' :
   special.drugAlerts.length ? 'Revisión prioritaria de la medicación' :
+    special.cancerReview ? 'Valoración individual del riesgo en cáncer activo' :
     special.liverHold ? 'Revisión hepática antes de elegir la pauta' :
     special.afConflict ? 'Confirmar el antecedente de FA clínica' :
     afReview === 'acute' ? 'FA con desencadenante agudo. Valoración individualizada' :
@@ -3329,6 +3366,13 @@ special.maternalConflict ? 'Aclarar los antecedentes de SAF' :
     special.renalReview ? 'ClCr inferior a 15 mL/min. Valoración por Nefrología' :
     afReview === 'subclinical' ? 'FA subclínica. Decisión individualizada' : 'Confirmar el diagnóstico de FA';
   const parts = [];
+if (special.oncoGI && !special.activeBleed) {
+  if (special.tumorRisk === 'high') parts.push('Riesgo significativo de sangrado mayor por la lesión tumoral confirmado. Evitar ACOD mientras persista esta contraindicación. Revisar con el equipo tratante la seguridad de cualquier anticoagulación.');
+  else if (!special.tumorRisk) parts.push('Riesgo hemorrágico tumoral pendiente. Confirmar la seguridad de la lesión antes de elegir anticoagulante o dosis, incluso sin sangrado actual.');
+  if (report.noOAC_byLowRisk) parts.push('CHA₂DS₂-VA de cero con cáncer activo. La escala puede infraestimar el riesgo tromboembólico. Individualizar la decisión con Cardiología y Oncología según tipo, estadio, evolución y riesgo de sangrado.');
+  else if (special.cancerReview && !afReview && !special.valvular && !special.procedure && !noOAC_byHighBleed && !special.pregnancy && !special.highEmbolicFA)
+    parts.push(report.scores.va >= 2 ? 'Riesgo embólico elevado. Revisar la indicación a largo plazo y la seguridad del tratamiento con el equipo especialista.' : 'Considerar la prevención embólica mediante decisión compartida tras valorar la seguridad.');
+}
   if (noOAC_byHighBleed) {
     parts.push('La contraindicación hemorrágica tiene prioridad sobre la puntuación embólica.');
     parts.push((special.activeBleed ? 'Se requiere' : 'Si hay sangrado mayor activo, se requiere') +
@@ -3380,7 +3424,7 @@ special.maternalConflict ? 'Aclarar los antecedentes de SAF' :
   if (special.lactation) parts.push('Lactancia actual. Edoxabán está contraindicado. Rivaroxabán también está contraindicado durante la lactancia. Dabigatrán requiere interrumpir la lactancia natural durante el tratamiento. Con apixabán, valorar si interrumpir la lactancia o el tratamiento según el beneficio para el lactante y la madre. Acordar la decisión con el equipo especialista antes de realizar cambios.');
 if (special.apsPending) parts.push('SAF trombótico previamente confirmado. Verificar el cambio de antecedente antes de elegir anticoagulante. No suspender ni sustituir el AVK sin revisión con Hematología.');
 if (special.maternalConflict) parts.push('Antecedente de SAF obstétrico en conflicto con el estado actual. Confirmar con Hematología antes de decidir. No modificar el tratamiento por cuenta propia.');
-  const complexDecision = special.apsPending || special.maternalConflict || special.dialysis || special.renalReview || special.childC || special.hemStroke || special.otherICH || special.unclassifiedICH ||
+  const complexDecision = special.cancerReview || special.apsPending || special.maternalConflict || special.dialysis || special.renalReview || special.childC || special.hemStroke || special.otherICH || special.unclassifiedICH ||
     special.pregnancy || special.mitralReview || noOAC_byHighBleed;
   if (!afReview && !special.valvular && special.highEmbolicFA) {
     if (!complexDecision && !special.atrialClot) parts.push('Existe indicación de anticoagulación por la cardiopatía documentada. Validar la pauta con el equipo especialista.');
@@ -3475,6 +3519,7 @@ maternalConflict: !document.getElementById('maternalConflict').hidden,
     atrialClot: marked('atrialClot'), congenital: marked('congenitalFA'),
     structural, highEmbolicFA: structural.length > 0,
   oncoGI:      document.getElementById('condOncoGI')?.checked    || false,
+    tumorRisk: marked('condOncoGI') ? document.getElementById('tumorRisk').value : null,
   polypharm:   document.getElementById('condPolypharm')?.checked || false,
   childB: document.getElementById('condChildB').checked,
 childC: document.getElementById('condChildC').checked,
@@ -3517,6 +3562,7 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   const useScore = !special.procedure && !special.afReview && !special.valvular && !highEmbolicOverride;
   const noOAC_byLowRisk = useScore && vasc.va === 0;
   const considerOAC_byBorderline = useScore && vasc.va === 1;
+special.cancerReview = special.oncoGI && (special.tumorRisk !== 'clear' || noOAC_byLowRisk);
   const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
   const unreliableCrCl = special.dialysis || special.renalUnstable || special.pregnancy;
   special.renalReview = !unreliableCrCl && Number.isFinite(crcl) && crcl < 15;
@@ -3533,7 +3579,7 @@ special.glecaprevir = interactions.includes('glecaprevir');
   const dabRestriction = dabigatranRestriction(interactions, crcl, !unreliableCrCl, special);
   special.monitoring = [];
   special.drugAlerts = concurrentAlerts(interactions, special);
-  const blocked = special.apsPending || special.maternalConflict || special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
+  const blocked = special.cancerReview || special.apsPending || special.maternalConflict || special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.otherICH || special.unclassifiedICH || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.stableVKA || special.valvular || highEmbolicOverride || special.hepaticCheck ||
     special.ichRisk || crcl < 30;
@@ -3586,6 +3632,9 @@ const vaComponents = [
 report.notes.push('Componentes de CHA₂DS₂-VA. ' + (vaComponents.join(' · ') || 'Sin factores puntuables') + '.');
 if (reference) report.notes.push('FinACAF. Primer diagnóstico entre 14 días y un año atrás, sin ACO desde el año previo al diagnóstico. Edad basal ≥20 años y puntuación basal coincidente. Sin ictus isquémico posterior al periodo basal.');
 else if (marked('postBaselineStroke')) report.notes.push('Ictus posterior al periodo basal. Se omite la referencia FinACAF.');
+if (special.oncoGI) report.notes.push('Cáncer activo. Revisar localización, lesión residual, plaquetas, procedimientos e interacciones oncológicas. El cáncer puede modificar el riesgo embólico. Las tasas generales no son específicas de esta población.' +
+  (special.activeBleed ? ' Priorizar el sangrado activo y reevaluar la lesión tras estabilizar al paciente.' :
+  special.tumorRisk === 'clear' ? ' Riesgo significativo de sangrado mayor por la lesión descartado en la valoración actual. Reevaluar si cambia la situación.' : ''));
   report.notes.push(...special.monitoring);
   if (interactions.includes('eritromicina')) report.notes.push('Vía de eritromicina ' + ({iv:'intravenosa',oral:'oral'}[document.getElementById('erythroRoute').value] || 'por confirmar') + '.');
   if (interactions.includes('ritonavir')) report.notes.push('Potenciador antiviral ' + ({rtv:'ritonavir',cobi:'cobicistat'}[document.getElementById('boosterType').value] || 'por confirmar') + '.');
@@ -3605,6 +3654,8 @@ else if (marked('postBaselineStroke')) report.notes.push('Ictus posterior al per
 const detailValue = id => document.getElementById(id).value;
 const detailText = id => document.getElementById(id).selectedOptions[0].textContent;
 const strokeTime = marked('cStroke') ? detailValue('strokeTime') : null;
+const giTime = special.giBleed ? detailValue('giTime') : null;
+if (giTime !== null) report.notes.push('Última hemorragia digestiva severa. ' + detailText('giTime') + '. Los periodos de exclusión de los ensayos no fijan cuándo reiniciar la anticoagulación.');
 const severity = detailValue('strokeSeverity');
 const tiaTime = marked('cTIA') ? detailValue('tiaTime') : null;
 // El intervalo sirve para destacar la revisión del inicio, sin fijar una espera.
@@ -3636,6 +3687,16 @@ if (flags.cHTN) report.notes.push('Necesidad de tratamiento farmacológico de la
   const reviewStableVKA = !blocked && !special.valvular && !special.hepaticCheck && !special.ichRisk &&
     !special.congenital && !special.atrialClot && !special.obstetricAPS && !flags.hLabileINR &&
     !special.poorINR && !noOAC_byLowRisk;
+const range = detailValue('vkaRange');
+if (range) report.notes.push('Control con AVK. ' + detailText('vkaRange') +
+  (range === 'partial' ? '. Completar el periodo y revisar interrupciones antes de clasificar el control.' :
+   '. Periodo evaluado de al menos seis meses, excluyendo el ajuste inicial y las interrupciones por procedimientos.') +
+  (range.startsWith('direct') ? ' El porcentaje directo no determina por sí solo el punto de INR lábil en HAS-BLED.' : ''));
+if (special.stableVKA && !reviewStableVKA) report.notes.push('Buen control previo del INR con AVK registrado. Evaluar por separado la seguridad y la viabilidad del seguimiento actual.');
+if (['low','mid','directLow'].includes(range) || flags.hLabileINR)
+  report.notes.push('Control subóptimo del INR. Revisar adherencia, interacciones y causas corregibles.' +
+    (!blocked && !special.valvular && !noOAC_byLowRisk && !special.hepaticCheck && !interactions.length ? ' Si persiste y existe elegibilidad, valorar el cambio a un ACOD.' :
+      ' Revisar la elegibilidad antes de plantear un cambio y preservar las indicaciones independientes de AVK.'));
   if (reviewStableVKA && special.stableVKA) report.notes.push('AVK estable con buen control del INR. Revisar el tiempo en rango y el beneficio de mantenerlo antes de plantear un cambio.');
   if (age >= 75 && special.polypharm && reviewStableVKA)
     report.notes.push('Polimedicación a partir de 75 años. Valorar fragilidad e interacciones.' +
@@ -3711,6 +3772,12 @@ const rows=[];
   };
 function addTrialGap(name, reason) {
 studyGaps[name] = combineGaps([studyGaps[name], reason]);
+}
+if (special.oncoGI) addTrialGap('Edoxabán','cáncer activo al inicio, excluido en ENGAGE AF salvo excepciones específicas');
+if (giTime !== null && giTime !== 'remote') {
+  const unknown = 'fecha de la hemorragia digestiva pendiente de confirmar';
+  addTrialGap('Edoxabán',giTime ? 'hemorragia digestiva en los últimos 12 meses' : unknown);
+  if (giTime !== 'year') addTrialGap('Rivaroxabán',giTime ? 'hemorragia digestiva en los últimos 6 meses' : unknown);
 }
 if (!embolicEvent && chads2 === 1 && flags.cHTN && detailValue('htnTherapy') !== 'yes')
 addTrialGap('Apixabán', detailValue('htnTherapy') === 'no' ? 'HTA sin necesidad de fármacos como único factor de entrada' : 'necesidad de tratamiento farmacológico de la HTA pendiente de confirmar');
@@ -3914,7 +3981,7 @@ if (
 
 if (
   special.oncoGI &&
-  (name === "Rivaroxabán" || name === "Edoxabán" || name === "Dabigatrán") &&
+  (name === "Apixabán" || name === "Rivaroxabán" || name === "Edoxabán" || name === "Dabigatrán") &&
   adequacy.label !== "Evitar"
 ) {
   addCondition({
@@ -4079,6 +4146,8 @@ if (
   if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular && special.bleedingReview) {
     addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Revisar el riesgo de sangrado, las contraindicaciones y la dosis individual. No reducir de forma automática por un antecedente hemorrágico o medicación concomitante.'});
   }
+if (name === 'Dabigatrán' && weightKg < 50 && !hasAvoid && !noOAC && !special.valvular && !special.hepaticCheck)
+  addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Peso inferior a 50 kg. Vigilancia clínica estrecha con dabigatrán. Revisar función renal, interacciones y signos de sangrado. El peso aislado no exige reducir la dosis.'});
   if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular &&
       age >= 80 && (special.giBleed || special.oncoGI || hasbled >= 3 || (crcl >= 30 && crcl <= 50))) {
     addCondition({label:'Precaución',cls:'tagConsider',tooltip:'A partir de los 80 años se recomienda reducir la dosis. Revisar la función renal, el riesgo hemorrágico y las interacciones.'});
@@ -5165,13 +5234,38 @@ if (conflict) field.disabled = false;
 else syncMaternalField(field, available);
 
 }
+let priorLateStroke = false;
+let priorVkaFlag = '';
+let manualVkaFlags = null;
+function syncVkaRange() {
+  const range = document.getElementById('vkaRange').value;
+  const stable = document.getElementById('stableVKA');
+  const labile = document.getElementById('hLabileINR');
+  document.getElementById('vkaHelp').hidden = !range;
+  if (manualVkaFlags) {
+    stable.checked = manualVkaFlags.stable;
+    labile.checked = manualVkaFlags.labile;
+  }
+  manualVkaFlags = range ? {stable:stable.checked, labile:labile.checked} : null;
+  labile.disabled = ['low','mid','good'].includes(range);
+  stable.disabled = ['low','mid','directLow'].includes(range);
+  if (labile.disabled) labile.checked = range === 'low';
+  if (stable.disabled) stable.checked = false;
+}
 function syncCohortContext(){
-  const show = fieldContext() === 'clinical' && !marked('hLabileINR') && !marked('stableVKA');
+  const show = fieldContext() === 'clinical' && !document.getElementById('vkaRange').value && !marked('hLabileINR') && !marked('stableVKA');
   document.getElementById('cohortContext').hidden = !show;
   if (!show) document.getElementById('incidentAF').checked = false;
 const after = document.getElementById('postBaselineStroke');
 document.getElementById('postBaselineDetails').hidden = !show || (!marked('incidentAF') && !after.checked) || !marked('cStroke');
-if (!marked('cStroke')) after.checked = false;
+if (!marked('cStroke')) {
+  if (after.checked) priorLateStroke = true;
+  after.checked = false;
+} else if (priorLateStroke) {
+  after.checked = true;
+  priorLateStroke = false;
+  document.getElementById('postBaselineDetails').hidden = !show;
+}
   const baseline = document.getElementById('sameBaseline');
   baseline.disabled = !show || !marked('incidentAF') || after.checked;
   if (baseline.disabled) baseline.checked = false;
@@ -5190,6 +5284,14 @@ for (const [unitId, fieldId, label] of [['weightUnit','weight','el peso'],['scrU
 }
 let autoCongest = false;
 function syncClinicalDetails(){
+for (const [section, active] of [
+  ['tumorDetails', marked('condOncoGI')], ['giHistory', marked('condGIbleed')],
+  ['azoleDetails', document.querySelector('.drug-int[value="otrosAzoles"]').checked]
+]) {
+  const panel = document.getElementById(section);
+  panel.hidden = !active;
+  if (!active) panel.querySelector('select').selectedIndex = 0;
+}
 const rateActive = !!document.querySelector('.drug-int:is([value="verapamilo"],[value="diltiazem"]):checked');
 for (const id of ['cStroke','cTIA','cHTN','rate']) {
 const section = document.getElementById(id + 'Details');
@@ -5242,8 +5344,25 @@ function onPatientEdit(event){
 if (['postBaselineStroke','cStroke'].includes(id)) syncCohortContext();
   if (id === 'sex') syncObstetricHistory();
   if (event.target.classList.contains('drug-int')) syncCycloDose();
-  if (event.target.checked && (id === 'stableVKA' || id === 'hLabileINR'))
-    document.getElementById(id === 'stableVKA' ? 'hLabileINR' : 'stableVKA').checked = false;
+if (id === 'vkaRange') {
+  syncVkaRange();
+  syncCohortContext();
+}
+if (id === 'stableVKA' || id === 'hLabileINR') {
+  const other = id === 'stableVKA' ? 'hLabileINR' : 'stableVKA';
+  if (event.target.checked && marked(other)) {
+    priorVkaFlag = other;
+    document.getElementById(other).checked = false;
+  } else if (!event.target.checked && priorVkaFlag === other) {
+    document.getElementById(other).checked = true;
+    priorVkaFlag = '';
+  }
+  if (manualVkaFlags) {
+    manualVkaFlags[id === 'stableVKA' ? 'stable' : 'labile'] = event.target.checked;
+    if (event.target.checked) manualVkaFlags[id === 'stableVKA' ? 'labile' : 'stable'] = false;
+  }
+}
+
   if (id === 'afContext' || id === 'stableVKA' || id === 'hLabileINR' || id === 'incidentAF') syncCohortContext();
   if (id === 'hLiver') manualLiver = event.target.checked;
   if (id === 'boosterType') document.getElementById('antiviralPartner').selectedIndex = 0;
@@ -5306,6 +5425,11 @@ syncClinicalDetails();
       e.preventDefault();
       ['afContext','age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+priorLateStroke = false;
+priorVkaFlag = '';
+manualVkaFlags = null;
+document.getElementById('vkaRange').selectedIndex = 0;
+syncVkaRange();
 savedMaternal.clear();
 document.getElementById('maternalDecision').selectedIndex = 0;
 autoCongest = false;
@@ -5935,7 +6059,7 @@ document.addEventListener("keydown", function(e){
 
       <p>La neoplasia GI o GU activa modifica el balance hemorrágico. El sangrado puede proceder de la propia lesión tumoral, mucositis, procedimientos, trombocitopenia, invasión local o tratamientos oncológicos. En estos pacientes no debe elegirse anticoagulante solo por CHA<sub>2</sub>DS<sub>2</sub>-VA.</p>
 
-      <p>Si se decide anticoagular, <b>apixabán puede ser preferible</b> cuando se busca menor perfil digestivo. El tratamiento con AVK puede ser razonable si se desea monitorización y ajuste estrecho, aunque las interacciones con quimioterapia, antibióticos, nutrición irregular y hepatopatía pueden dificultar el INR. Rivaroxabán, dabigatrán y edoxabán deben usarse con cautela o evitarse si existe lesión GI/GU sangrante activa; de hecho, la ficha técnica del rivaroxabán advierte específicamente de un mayor riesgo de hemorragia asociado a tumores localizados en estos tractos.</p>
+<p>El cáncer puede aumentar el riesgo tromboembólico incluso con CHA₂DS₂-VA de cero. Individualizar la decisión sin sumar puntos. Antes de plantear dosis, descartar lesiones con riesgo significativo de sangrado mayor, especialmente en tumores GI o GU no intervenidos o residuales. El perfil digestivo de un fármaco no predice su seguridad urinaria. Valorar con Oncología las interacciones y la viabilidad del control del INR si se requiere AVK.</p>
 
       <p>Debe reevaluarse frecuentemente la indicación durante cirugía, biopsias, trombocitopenia, radioterapia, progresión tumoral o sangrado. En pacientes con expectativa vital limitada, la decisión debe centrarse en el beneficio clínico real y los objetivos de cuidado.</p>
 
@@ -6316,7 +6440,7 @@ document.addEventListener("keydown", function(e){
         <p style="margin:0;">El seguimiento debe incluir sangrados, anemia, función renal, función hepática, peso, adherencia, nuevos fármacos, automedicación, caídas, deterioro cognitivo, procedimientos y necesidad de antiagregación. En los ACOD no se monitoriza el INR, pero esto no debe confundirse con ausencia de control: las guías clínicas actuales exigen realizar una reevaluación clínica y analítica (que incluya hemoglobina, función renal y función hepática) como mínimo una vez al año, aplicando el intervalo más corto de la pauta de seguimiento renal según edad, fragilidad y aclaramiento.</p>
       </div>
 
-      <p>En los AVK debe buscarse un tiempo en rango terapéutico (TRT) mayor del <b>70 por ciento</b>. Un INR lábil obliga a revisar la dieta, adherencia, interacciones, alcohol, enfermedad intercurrente y errores de dosificación. Si el paciente tiene FANV, mal TRT y no presenta contraindicación para ACOD, debe considerarse de forma prioritaria el cambio a ACOD, dado que mantener un control errático aumenta simultáneamente el riesgo de ictus y de hemorragia mayor. A efectos prácticos e institucionales, se define un "mal control" que justifica el cambio cuando el TRT es inferior al 70 % (calculado por el método de Rosendaal) o el porcentaje de valores en rango es inferior al 60 % (método directo), evaluado durante un periodo mínimo de los últimos 6 meses (excluyendo el primer mes de inicio del fármaco).</p>
+      <p>En los AVK debe buscarse un tiempo en rango terapéutico (TRT) mayor del <b>70 por ciento</b>. Un INR lábil obliga a revisar la dieta, adherencia, interacciones, alcohol, enfermedad intercurrente y errores de dosificación. Si el paciente tiene FANV, mal TRT y no presenta contraindicación para ACOD, debe considerarse de forma prioritaria el cambio a ACOD, dado que mantener un control errático aumenta simultáneamente el riesgo de ictus y de hemorragia mayor. Según el IPT de la AEMPS, se define un "mal control" que justifica el cambio cuando el TRT es inferior al 70 % (calculado por el método de Rosendaal) o el porcentaje de valores en rango es inferior al 60 % (método directo), evaluado durante un periodo mínimo de los últimos 6 meses (excluyendo el primer mes de ajuste inicial y las interrupciones por procedimientos). El criterio de INR lábil de HAS-BLED usa un TRT inferior al 60 %.</p>
 
 <p>En personas mayores frágiles con polimedicación y buen control estable con AVK, valorar mantener el AVK. Revisar indicación, interacciones y preferencias antes de cambiar. <a href="https://pubmed.ncbi.nlm.nih.gov/37634130/">FRAIL-AF</a>.</p>
       <p>Si el paciente está estable con AVK, mantiene un buen TRT y no presenta complicaciones, mantener el AVK puede ser razonable, especialmente si hay polimedicación compleja (donde la introducción de un ACOD pudiera generar interacciones graves no deseadas) o un coste/adherencia favorable.</p>
