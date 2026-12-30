@@ -1360,7 +1360,7 @@ body {
 #fa-entry .va-ef{display:flex;align-items:center;gap:8px;margin:2px 0 7px 25px}
 #fa-entry .va-ef label{font-size:.87rem;margin:0;color:#355975}
 #fa-entry .va-ef select{font-size:.88rem;width:auto;max-width:100%;padding:5px 7px}
-#fa-entry #reviewEF{border:1px solid #aac9e6;background:#eef6ff;color:#104472;padding:6px 10px;border-radius:8px;font-size:.88rem;white-space:normal;cursor:pointer}
+#fa-entry #reviewEF,#fa-entry #reviewPermanentAF{border:1px solid #aac9e6;background:#eef6ff;color:#104472;padding:6px 10px;border-radius:8px;font-size:.88rem;white-space:normal;cursor:pointer}
 #fa-summary .va-pending{font-size:.8rem;color:#824400;font-weight:bold}
 .fa-pair,.fa-safety{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #fa-entry .fa-pair .card{margin:0}
@@ -1903,8 +1903,10 @@ body {
 <label class="row"><input id="congenitalFA" type="checkbox"> Cardiopatía congénita compleja con indicación confirmada</label>
 <label class="row"><input id="atrialClot" type="checkbox"> Trombo en aurícula u orejuela izquierdas</label></div></details>
 <details class="fa-section" >
-<summary>Ablación y cardioversión<span class="fa-count" hidden></span></summary>
-<div class="fa-content"><label class="row"><input id="ablationFA" type="checkbox"> Ablación de FA prevista o realizada en los últimos dos meses</label>
+<summary>FA permanente, ablación y cardioversión<span class="fa-count" hidden></span></summary>
+<div class="fa-content">
+  <label class="row"><input type="checkbox" id="permanentAF"> FA permanente de al menos 6 meses o duración desconocida sin intención de restaurar el ritmo sinusal</label>
+<label class="row"><input id="ablationFA" type="checkbox"> Ablación de FA prevista o realizada en los últimos dos meses</label>
 <div id="ablationDetails" hidden>
 <label for="ablationPhase">Situación de la ablación</label>
 <select id="ablationPhase">
@@ -2078,8 +2080,8 @@ Obesidad de clase III (IMC ≥40 kg/m²)
       Dronedarona
     </label>
 <div id="dronedaroneDetails" hidden>
-  <label class="row"><input type="checkbox" id="permanentAF"> FA permanente de al menos 6 meses o duración desconocida sin intención de restaurar el ritmo sinusal</label>
-  <small class="muted">La dronedarona está contraindicada en esta situación.</small>
+  <button type="button" id="reviewPermanentAF" aria-controls="permanentAF">Revisar FA permanente</button>
+  <small class="muted">La dronedarona está contraindicada si se cumple el criterio de FA permanente indicado en condiciones clínicas.</small>
 </div>
 
     <label class="row">
@@ -2934,43 +2936,10 @@ fluconazol: {
     ]
   },
 
-  otrosAzoles: {
-    pgpInhibitor: true,
-    consider: {
-  "Edoxabán": "Itraconazol, posaconazol o voriconazol sistémicos: opción posible con vigilancia clínica",
-  "VKA": "Itraconazol, posaconazol o voriconazol sistémicos: opción posible solo con monitorización muy estrecha del INR"
-},
-
-    avoid: {
-      "Apixabán": "Azoles sistémicos potentes aumentan la exposición → evitar combinación",
-      "Rivaroxabán": "Azoles sistémicos potentes aumentan la exposición → evitar combinación",
-      "Dabigatrán": "Azoles sistémicos potentes aumentan la exposición → evitar combinación"
-    },
-
-    vkaAffectsINR: true,
-    vkaNote: "⚠️ Itraconazol, voriconazol y posaconazol sistémicos pueden inhibir el metabolismo hepático de los antagonistas de vitamina K → aumento significativo del INR y del riesgo hemorrágico. Si se utiliza VKA (warfarina o acenocumarol), se requiere monitorización muy estrecha del INR y posible reducción de dosis.",
-
-    notes: [
-      "Itraconazol, posaconazol o voriconazol sistémicos. Revisar las interacciones con el azol concreto y el riesgo hemorrágico."
-    ]
-  },
-
+  otrosAzoles: {pgpInhibitor:true, vkaAffectsINR:true},
   ritonavir: {
-    pgpInhibitor: true,
-    prefer: { "VKA": "Inhibidor dual potente CYP3A4/P-gp" },
-
-    avoid: {
-      "Apixabán": "Evitar con ritonavir/cobicistat",
-      "Rivaroxabán": "Evitar con ritonavir/cobicistat",
-      "Dabigatrán": "Evitar con ritonavir/cobicistat",
-      "Edoxabán": "Evitar con ritonavir/cobicistat"
-    },
-     vkaAffectsINR: true,
-    vkaNote: "⚠️ Ritonavir/cobicistat pueden alterar el metabolismo de los antagonistas de vitamina K y producir cambios impredecibles del INR. Si se utiliza VKA (warfarina o acenocumarol), se recomienda monitorización estrecha y frecuente del INR.",
-
-    notes: [
-      "Ritonavir/cobicistat: inhibidores duales potentes de CYP3A4 y P-gp → aumento marcado de exposición de ACOD; evitar combinación."
-    ]
+    pgpInhibitor:true, vkaAffectsINR:true,
+    prefer: { "VKA": "Inhibidor dual potente CYP3A4/P-gp" }
   },
 
 glecaprevir: {
@@ -3105,6 +3074,31 @@ glecaprevir: {
 
 // Los azoles comparten precauciones. Solo el itraconazol de este grupo está contraindicado con dabigatrán.
 DRUG_INTERACTIONS.itraconazol = DRUG_INTERACTIONS.otrosAzoles;
+function interactionName(id){
+  const field = {ritonavir:'boosterType', otrosAzoles:'azoleType'}[id];
+  const select = field && document.getElementById(field);
+  if (select && select.value) return select.selectedOptions[0].textContent.trim();
+  return document.querySelector('.drug-int[value="' + id + '"]').closest('label').textContent.trim();
+}
+
+// Resolver los textos en cada cálculo sin modificar las reglas compartidas.
+function interactionRule(id){
+  const rule = DRUG_INTERACTIONS[id];
+  if (!['ritonavir','otrosAzoles','itraconazol'].includes(id)) return rule;
+  const name = interactionName(id);
+  const antiviral = id === 'ritonavir';
+  const reason = antiviral ? 'Evitar con ' + name : name + '. Aumento de exposición. Evitar la combinación.';
+  const avoid = {'Apixabán':reason,'Rivaroxabán':reason,'Dabigatrán':reason,...rule.avoid};
+  if (antiviral) avoid['Edoxabán'] = reason;
+  return {...rule, avoid,
+    vkaNote: '⚠️ ' + name + (antiviral
+      ? ' puede alterar el metabolismo de los antagonistas de vitamina K y producir cambios impredecibles del INR. Si se utiliza VKA (warfarina o acenocumarol), se recomienda monitorización estrecha y frecuente del INR.'
+      : ' puede inhibir el metabolismo hepático de los antagonistas de vitamina K → aumento significativo del INR y del riesgo hemorrágico. Si se utiliza VKA (warfarina o acenocumarol), se requiere monitorización muy estrecha del INR y posible reducción de dosis.'),
+    notes:[name + (antiviral
+      ? '. Inhibición potente de CYP3A4 y P-gp. Aumento marcado de exposición de ACOD. Evitar la combinación.'
+      : '. Revisar las interacciones y el riesgo hemorrágico.')]
+  };
+}
 const dabigatranContra = {
   dronedarona:'dronedarona', ciclosporina:'ciclosporina', ketoconazol:'ketoconazol sistémico',
   itraconazol:'itraconazol', glecaprevir:'glecaprevir/pibrentasvir'
@@ -3121,7 +3115,7 @@ if (drugs.includes('ritonavir') && document.getElementById('boosterType').value 
   const caution = [];
   if (marked('hepaticEnzymes')) caution.push('Dabigatrán no recomendado con enzimas hepáticas superiores a 2 veces el límite normal.');
   if (drugs.includes('tacrolimus')) caution.push('Dabigatrán. No recomendado con tacrólimus.');
-  if (drugs.includes('otrosAzoles')) caution.push('Evitar dabigatrán con posaconazol o voriconazol por precaución. Revisar el azol concreto.');
+  if (drugs.includes('otrosAzoles')) caution.push('Evitar dabigatrán con ' + interactionName('otrosAzoles') + ' por precaución.');
   return {
     label: reasons.length ? 'Contraindicado' : (drugs.includes('tacrolimus') || marked('hepaticEnzymes')) ? 'No recomendado' : '',
     text: [reasons.length ? 'Dabigatrán contraindicado con ' + reasons.join(', ') + '.' : '',
@@ -3131,6 +3125,7 @@ if (drugs.includes('ritonavir') && document.getElementById('boosterType').value 
 function buildClinicalRules(context){
   const {crcl, age, special, weightKg, hasbled, interactions=[]} = context;
   special.edoxabanReduce = false;
+  special.edoxabanInhibitors = [];
   special.dabigatranReduce = false;
   const prefer = {
   "VKA":        new Set(),
@@ -3262,7 +3257,7 @@ if (special.highEmbolicFA && !special.valvular){
 
 interactions.forEach(drug => {
 
-  const rule = DRUG_INTERACTIONS[drug];
+  const rule = interactionRule(drug);
   if (!rule) return; // interacción no definida en tabla
 
   if (rule.avoid) {
@@ -3279,6 +3274,7 @@ interactions.forEach(drug => {
 
   if (rule.edoxabanReduce) {
     special.edoxabanReduce = true;
+    special.edoxabanInhibitors.push(interactionName(drug));
   }
   if (rule.dabigatranReduce) {
   special.dabigatranReduce = true;
@@ -3340,21 +3336,16 @@ function doseSuggestions(ctx,eligible){
 
       // Edoxabán
 if(!isAvoided("Edoxabán")){
-  const edoReduce = (
-    (isFinite(crcl) && crcl >= 15 && crcl <= 50) ||
-    (isFinite(weightKg) && weightKg <= 60) ||
-    special.edoxabanReduce === true
-  );
-
+  const edoReasons = [];
+  if (isFinite(crcl) && crcl >= 15 && crcl <= 50) edoReasons.push("ClCr 15–50 mL/min");
+  if (isFinite(weightKg) && weightKg <= 60) edoReasons.push("peso ≤60 kg");
+  if (special.edoxabanReduce) {
+    const inhibitors = (special.edoxabanInhibitors || []).join(", ");
+    edoReasons.push("interacción por inhibición de P-gp" + (inhibitors ? " (" + inhibitors + ")" : ""));
+  }
+  const edoReduce = edoReasons.length > 0;
   const edoHighCrCl = isFinite(crcl) && crcl > 95;
-
-  let edoWhy = edoReduce
-    ? (
-        special.edoxabanReduce
-          ? "Reducción por interacción farmacológica (inhibidor potente de P-gp)"
-          : "ClCr 15–50 mL/min o peso ≤60 kg"
-      )
-    : "Sin criterios de reducción";
+  let edoWhy = edoReduce ? edoReasons.join(" · ") : "Sin criterios de reducción";
 
   if (edoHighCrCl) {
     edoWhy += "; ClCr >95 mL/min: posible menor eficacia relativa, usar solo tras evaluación individualizada";
@@ -3735,9 +3726,7 @@ function appendClinicalNote(text, label = '') {
 function concurrentAlerts(drugs, special) {
   const alerts = [];
   const selected = id => drugs.includes(id);
-  const names = ids => ids.filter(selected).map(id =>
-    document.querySelector('.drug-int[value="' + id + '"]').closest('label').textContent.trim()
-  ).join(', ');
+  const names = ids => ids.filter(selected).map(interactionName).join(', ');
   const inducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital','hypericum']);
 const azole = selected('otrosAzoles') ? document.getElementById('azoleType').value : null;
 const voriInducers = names(['rifampicina','carbamazepina','fenobarbital','hypericum']);
@@ -3768,8 +3757,8 @@ if (selected('carbamazepina') && carbInhibitors)
   }
   if (selected('ciclosporina')) {
     const inhibitors = names(['amiodarona','fluconazol','ritonavir','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
-    const monitor = names(['diltiazem','dronedarona']);
-    if (monitor) special.monitoring.push('Ciclosporina. Posible aumento de niveles con ' + monitor + '. Coordinar monitorización estrecha de concentraciones y función renal con el equipo responsable.');
+    const monitor = names(['verapamilo','diltiazem','dronedarona']);
+    if (monitor) special.monitoring.push('Ciclosporina. Posible aumento de niveles y riesgo de toxicidad con ' + monitor + '. Coordinar monitorización estrecha de concentraciones y función renal con el equipo de trasplante o el prescriptor.');
     const reducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital']);
     if (selected('hypericum')) alerts.push('Ciclosporina e hipérico (hierba de San Juan). Combinación contraindicada por descenso de la exposición a ciclosporina y riesgo de rechazo en trasplante.');
     if (inhibitors) alerts.push('Ciclosporina. Posible aumento de niveles y toxicidad con ' + inhibitors + '.');
@@ -3808,6 +3797,8 @@ if (selected('ritonavir') && (azole === 'vori' || azole === '')) {
 }
 if (selected('fluconazol') && (azole === 'vori' || azole === ''))
   special.monitoring.push((azole ? '' : 'Confirmar si el azol es voriconazol. ') + 'Fluconazol y voriconazol. Confirmar vía, solapamiento y fechas. La administración oral conjunta puede aumentar la exposición a voriconazol. Vigilar reacciones adversas también al pasar de fluconazol a voriconazol. Revisar con el prescriptor sin ajustar automáticamente la dosis.');
+  if (selected('amiodarona') && selected('claritromicina'))
+    special.monitoring.push('Amiodarona y claritromicina. Riesgo de prolongación del QT y arritmias ventriculares. Revisar la asociación, el ECG, los electrolitos y las alternativas con el prescriptor.');
   if (selected('amiodarona') && selected('eritromicina')) {
     if (route === 'iv') alerts.push('Amiodarona y eritromicina intravenosa. Combinación contraindicada por riesgo de torsades de pointes.');
     else if (!route) alerts.push('Confirmar la vía de la eritromicina. La vía intravenosa está contraindicada con amiodarona por riesgo de torsades de pointes.');
@@ -4219,7 +4210,7 @@ const report = {
   renal:{crcl:unreliableCrCl ? null : crcl,scr_mgdl}, scores:{va:vasc.va,vasc:vasc.vasc,hasbled},
     cohortRate:reference?.[0] ?? null,
   special,interactions,noOAC_byLowRisk,noOAC_byHighBleed,considerOAC_byBorderline,
-  notes:interactions.map(id=>DRUG_INTERACTIONS[id]?.vkaNote).filter(Boolean)
+  notes:interactions.map(id=>interactionRule(id)?.vkaNote).filter(Boolean)
 };
   const afLabel = {acute:'FA clínica con desencadenante agudo',clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
   report.notes.push(afLabel[afContext] || 'Contexto de FA sin confirmar');
@@ -4333,9 +4324,9 @@ if (context.length) report.notes.unshift('Antecedentes y condiciones relevantes:
   if (special.atrialClot) report.notes.push('Trombo en aurícula u orejuela izquierdas. Valoración prioritaria por Cardiología, incluso si la FA está pendiente de confirmar. Aplazar la cardioversión electiva hasta documentar la resolución del trombo. Si se plantea cardioversión y es seguro anticoagular, la ESC 2024 recomienda repetir la ecocardiografía transesofágica tras al menos 4 semanas de anticoagulación terapéutica.');
   if (special.congenital) report.notes.push('Cardiopatía congénita compleja. Antes de elegir el anticoagulante, revisar con el equipo de cardiopatías congénitas la anatomía, las intervenciones, las prótesis, la circulación de Fontan o cianosis y la función hepática y renal. La indicación confirmada no determina por sí sola el fármaco.');
 if (blocked) {
-  const drugNames = Array.from(document.querySelectorAll('.drug-int:checked'),el=>el.closest('label').textContent.trim());
+  const drugNames = interactions.map(interactionName);
   if (drugNames.length) report.notes.push('Revisar interacciones antes de cualquier cambio de tratamiento: ' + drugNames.join(', ') + '.');
-  for (const drug of interactions) report.notes.push(...(DRUG_INTERACTIONS[drug]?.notes || []));
+  for (const drug of interactions) report.notes.push(...(interactionRule(drug)?.notes || []));
     if (structural.length && !special.afReview) report.notes.push('Existe un factor embólico independiente de la puntuación. Reevaluar con el equipo especialista.');
   if (noOAC_byHighBleed && !special.activeBleed && !special.valvular && !noOAC_byLowRisk)
     report.notes.push('Si la contraindicación es persistente, valorar alternativas en un centro especializado tras estudiar el mecanismo embólico y las demás indicaciones de anticoagulación.');
@@ -4678,6 +4669,7 @@ if (
 const azolesSelected =
   interactions.includes("ketoconazol") ||
   interactions.includes("itraconazol") || interactions.includes("otrosAzoles");
+const azoleNames = interactions.filter(id => ['ketoconazol','itraconazol','otrosAzoles'].includes(id)).map(interactionName).join(', ');
 
 if (
   azolesSelected &&
@@ -4690,7 +4682,7 @@ if (
     cls: "tagConsider",
     tooltip: interactions.includes("ketoconazol")
       ? "Ketoconazol sistémico: edoxabán puede utilizarse con reducción de dosis según ficha técnica y vigilancia clínica."
-      : "Itraconazol, posaconazol o voriconazol sistémicos: edoxabán puede considerarse con vigilancia clínica, sin reducción automática de dosis en la lógica de la calculadora."
+      : azoleNames + ": edoxabán puede considerarse con vigilancia clínica, sin reducción automática de dosis en la lógica de la calculadora."
   });
 }
 
@@ -4703,7 +4695,7 @@ if (
   addCondition({
     label: "Aceptable",
     cls: "tagConsider",
-    tooltip: "VKA puede utilizarse, pero los azoles sistémicos pueden aumentar de forma importante el INR; requiere monitorización muy estrecha y posible ajuste de dosis."
+    tooltip: azoleNames + ". VKA puede utilizarse con precaución por riesgo de aumento importante del INR. Requiere monitorización muy estrecha y posible ajuste de dosis."
   });
 }
 
@@ -4959,7 +4951,8 @@ if (special.transplant) notes.push('Trasplante renal. Revisar la función del in
 if (!noOAC && special.qd && eligible.size === 1 && eligible.has("VKA")) notes.push("La preferencia horaria no cambia las restricciones farmacológicas.");
   if (pendingDabigatran) notes.push('Dabigatrán pendiente de valoración hepática. No se propone dosis. No recomendado con enzimas hepáticas superiores a 2 veces el límite normal y contraindicado en insuficiencia o enfermedad hepática que pueda afectar a la supervivencia.');
 if (hasbled >= 3) notes.push('HAS-BLED elevado. Corregir factores modificables y programar seguimiento. La puntuación aislada no contraindica la anticoagulación.');
-  if (offer && eligible.has('Edoxabán') && special.edoxabanReduce) notes.push('Edoxabán requiere reducción por interacción con un inhibidor de P-gp. Revisar la pauta indicada.');
+  if (offer && eligible.has('Edoxabán') && special.edoxabanReduce)
+    notes.push('Edoxabán. Revisar la pauta por interacción con ' + special.edoxabanInhibitors.join(', ') + '.');
 if (special.qd && offer) {
   const daily = usable.filter(name => ['Edoxabán','Rivaroxabán'].includes(name));
   if (daily.length) notes.push('ACOD disponibles de una toma diaria: ' + formatStrategyNames(daily) + '.');
@@ -6065,6 +6058,12 @@ for (const [unitId, fieldId, label] of [['weightUnit','weight','el peso'],['scrU
   });
 }
 let autoCongest = false;
+document.getElementById('reviewPermanentAF').addEventListener('click',()=>{
+  const field = document.getElementById('permanentAF');
+  field.closest('details').open = true;
+  field.focus({preventScroll:true});
+  field.scrollIntoView({block:'center'});
+});
 document.getElementById('reviewEF').addEventListener('click',()=>{
   const ef=document.getElementById('rateEF');
   ef.focus({preventScroll:true});
@@ -6109,7 +6108,9 @@ congest.disabled = lowEF;
     if (!active) document.getElementById(id + 'Phase').selectedIndex = 0;
   }
   const dronedarone = document.querySelector('.drug-int[value="dronedarona"]').checked;
-  document.getElementById('dronedaroneDetails').hidden = !dronedarone && !marked('permanentAF');
+  document.getElementById('dronedaroneDetails').hidden = !dronedarone;
+  document.getElementById('reviewPermanentAF').textContent = marked('permanentAF')
+    ? 'Revisar FA permanente · Registrada' : 'Revisar FA permanente';
   document.getElementById('erythroDetails').hidden = !document.querySelector('.drug-int[value="eritromicina"]').checked;
   document.getElementById('boosterDetails').hidden = !document.querySelector('.drug-int[value="ritonavir"]').checked;
   if (document.getElementById('erythroDetails').hidden) document.getElementById('erythroRoute').selectedIndex = 0;
@@ -7948,7 +7949,7 @@ window.decorarArticuloFA = decorarArticuloFA;
   const groups = [...form.querySelectorAll('details.fa-section')];
   const families = groups.filter(g => g.parentElement.closest('#fa-drugs'));
   const drugs = [...form.querySelectorAll('.drug-int')];
-  const name = input => input.closest('label').textContent.trim();
+  const name = input => interactionName(input.value);
   const fold = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   let savedOpen = null;
   function filterDrugs(){
