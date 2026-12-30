@@ -1496,6 +1496,10 @@ for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo (especificar tip
         </div>
 <div id="cohortContext" hidden>
 <label class="row"><input type="checkbox" id="incidentAF">Primer diagnóstico de FA hace entre 14 días y un año, sin anticoagulación oral desde el año anterior al diagnóstico</label>
+<div id="postBaselineDetails" hidden>
+<label class="row"><input type="checkbox" id="postBaselineStroke"> El ictus isquémico ocurrió después de los primeros 14 días desde el diagnóstico de FA</label>
+<small class="muted">Si desconoce la relación temporal, deje sin confirmar la puntuación basal.</small>
+</div>
 <label class="row"><input type="checkbox" id="sameBaseline" disabled>Al diagnóstico tenía al menos 20 años. Su CHA₂DS₂-VA basal, incluidos los ictus de los primeros 14 días, coincide con el actual. Sin ictus isquémico posterior a ese periodo.</label>
 <small class="muted">Confirma estos datos tras completar la escala. Solo sirven para mostrar la referencia poblacional FinACAF. Los 14 días son un criterio del estudio y no indican cuándo iniciar el tratamiento.</small>
 </div>
@@ -1851,6 +1855,10 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
 <label class="row"><input id="apsReview" type="checkbox"> SAF en valoración por Hematología, sin indicación de AVK confirmada por el SAF</label>
 <div id="obstetricHistory" hidden>
 <label class="row"><input id="obstetricAPS" type="checkbox" disabled> Antecedente de SAF exclusivamente obstétrico</label>
+<div id="maternalConflict" hidden>
+<label for="maternalDecision">Había un SAF exclusivamente obstétrico y ahora figura otro estado de SAF. Confirme el antecedente.</label>
+<select id="maternalDecision"><option value="">Por confirmar</option><option value="keep">Mantener el estado actual</option><option value="restore">Recuperar el antecedente exclusivamente obstétrico</option></select>
+</div>
 </div>
 <div id="apsChangeDetails" hidden>
 <label for="apsDecision">Se ha retirado un SAF trombótico confirmado. Compruebe el antecedente antes de continuar.</label>
@@ -3239,6 +3247,19 @@ if (ef === 'low') alerts.push(message + 'FEVI ≤40 %. Revisar el tratamiento co
 else if (!ef) (marked('cCongest') ? alerts : special.monitoring).push(message + 'Confirmar la FEVI antes de utilizar el fármaco.');
 else special.monitoring.push(rateDrugs + '. FEVI >40 % registrada.');
 }
+const qtAzoles = names(['fluconazol','itraconazol','otrosAzoles']);
+if (selected('quinidina') && qtAzoles)
+  alerts.push('Quinidina con ' + qtAzoles + '. Asociación contraindicada por riesgo de prolongación del QT y torsades de pointes. Revisar de inmediato el tratamiento concomitante.');
+if (selected('fluconazol') && selected('eritromicina'))
+  alerts.push('Fluconazol y eritromicina. Asociación contraindicada por riesgo de prolongación del QT, torsades de pointes y muerte súbita. Revisar de inmediato con el prescriptor.');
+if (selected('itraconazol')) {
+  if (marked('cCongest')) alerts.push('Itraconazol y posible disfunción ventricular. Confirmar presentación, función ventricular, antecedentes de insuficiencia cardíaca y gravedad de la infección. Las cápsulas están contraindicadas en disfunción ventricular o antecedente de insuficiencia cardíaca congestiva, salvo infecciones graves o potencialmente mortales. Revisión prioritaria con el prescriptor.');
+  if (rateDrugs) special.monitoring.push('Itraconazol con ' + rateDrugs + '. Posible efecto inotrópico negativo aditivo y aumento de exposición al antagonista del calcio. Revisar el riesgo de insuficiencia cardíaca.');
+}
+if (selected('claritromicina') && rateDrugs)
+  special.monitoring.push('Claritromicina con ' + rateDrugs + '. Precaución por riesgo de hipotensión. Revisar tensión arterial, frecuencia cardíaca y tolerancia.' + (selected('verapamilo') ? ' Con verapamilo también se han descrito bradiarritmias y acidosis láctica.' : ''));
+if (selected('fluconazol') && selected('amiodarona'))
+  special.monitoring.push('Fluconazol y amiodarona. Precaución por prolongación del QT, especialmente con dosis altas de fluconazol. Revisar factores de riesgo, ECG y electrolitos según el caso.');
 if (selected('claritromicina') && selected('quinidina'))
 alerts.push('Claritromicina y quinidina. Riesgo de prolongación del QT y torsades de pointes. Asociación contraindicada en la ficha de Claritromicina Tecnigen. Verificar la presentación y revisar de inmediato con el prescriptor.');
   if (rateDrugs && selected('amiodarona'))
@@ -3299,6 +3320,7 @@ function showSafetyStop(report) {
   special.mitralReview ? 'Confirmar la valoración mitral' :
   special.procedure ? 'Revisar la indicación y el plan de anticoagulación' :
 special.apsPending ? 'Confirmar la revisión del SAF trombótico' :
+special.maternalConflict ? 'Aclarar los antecedentes de SAF' :
     special.apsReview ? 'SAF en valoración por Hematología' :
 
     special.hemStroke ? 'Ictus hemorrágico previo. Valoración neurovascular' :
@@ -3357,7 +3379,8 @@ special.apsPending ? 'Confirmar la revisión del SAF trombótico' :
   if (special.pregnancy) parts.push('Embarazo actual o posible. Confirmar la gestación. Los ACOD no se recomiendan durante el embarazo. Rivaroxabán y edoxabán están contraindicados. Es preferible evitar apixabán. Dabigatrán solo debe utilizarse si es claramente necesario tras valoración especializada. El umbral CHA₂DS₂-VA ≥2 no está validado en gestantes. Individualizar la indicación, la pauta y la duración con Obstetricia y Cardiología.');
   if (special.lactation) parts.push('Lactancia actual. Edoxabán está contraindicado. Rivaroxabán también está contraindicado durante la lactancia. Dabigatrán requiere interrumpir la lactancia natural durante el tratamiento. Con apixabán, valorar si interrumpir la lactancia o el tratamiento según el beneficio para el lactante y la madre. Acordar la decisión con el equipo especialista antes de realizar cambios.');
 if (special.apsPending) parts.push('SAF trombótico previamente confirmado. Verificar el cambio de antecedente antes de elegir anticoagulante. No suspender ni sustituir el AVK sin revisión con Hematología.');
-  const complexDecision = special.apsPending || special.dialysis || special.renalReview || special.childC || special.hemStroke || special.otherICH || special.unclassifiedICH ||
+if (special.maternalConflict) parts.push('Antecedente de SAF obstétrico en conflicto con el estado actual. Confirmar con Hematología antes de decidir. No modificar el tratamiento por cuenta propia.');
+  const complexDecision = special.apsPending || special.maternalConflict || special.dialysis || special.renalReview || special.childC || special.hemStroke || special.otherICH || special.unclassifiedICH ||
     special.pregnancy || special.mitralReview || noOAC_byHighBleed;
   if (!afReview && !special.valvular && special.highEmbolicFA) {
     if (!complexDecision && !special.atrialClot) parts.push('Existe indicación de anticoagulación por la cardiopatía documentada. Validar la pauta con el equipo especialista.');
@@ -3388,6 +3411,7 @@ if (special.apsPending) parts.push('SAF trombótico previamente confirmado. Veri
   if (special.dialysis) parts.push('En diálisis, Cockcroft-Gault no guía la dosis. El beneficio neto es incierto. Individualizar la decisión con Nefrología.');
   if (special.childC) parts.push('La hepatopatía Child-Pugh C requiere valoración especializada. El acenocumarol está contraindicado en insuficiencia hepática grave. No se establece una jerarquía terapéutica.');
 
+if (special.strokeTiming) parts.push(special.strokeTiming);
   parts.push('No se propone ningún fármaco ni dosis de forma automática.');
   document.getElementById('clinicalBannerZone').innerHTML = '<div class="clinicalBanner">⚠️ ' + title + '</div>';
   document.getElementById('clinicalExplanation').textContent = parts.join(' ');
@@ -3447,6 +3471,7 @@ function displayMeasure(value, decimals, thresholds){
         aps: document.getElementById('condAPS').checked,
     apsReview: marked('apsReview'), obstetricAPS: sex === 'F' && marked('obstetricAPS'),
 apsPending: !document.getElementById('apsChangeDetails').hidden,
+maternalConflict: !document.getElementById('maternalConflict').hidden,
     atrialClot: marked('atrialClot'), congenital: marked('congenitalFA'),
     structural, highEmbolicFA: structural.length > 0,
   oncoGI:      document.getElementById('condOncoGI')?.checked    || false,
@@ -3508,11 +3533,12 @@ special.glecaprevir = interactions.includes('glecaprevir');
   const dabRestriction = dabigatranRestriction(interactions, crcl, !unreliableCrCl, special);
   special.monitoring = [];
   special.drugAlerts = concurrentAlerts(interactions, special);
-  const blocked = special.apsPending || special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
+  const blocked = special.apsPending || special.maternalConflict || special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.otherICH || special.unclassifiedICH || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.stableVKA || special.valvular || highEmbolicOverride || special.hepaticCheck ||
     special.ichRisk || crcl < 30;
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
+marked('postBaselineStroke') ? 'Sin referencia FinACAF por ictus posterior al periodo basal.' :
     marked('cEmbolism') && !marked('cTIA') && !marked('cStroke') ? 'FinACAF no establece una tasa específica para embolia arterial extracraneal aislada.' :
     vasc.va >= 6 ? 'VA de 6 a 8. Se omite la tasa por la incertidumbre de estos estratos en FinACAF.' :
     !marked('incidentAF') || !marked('sameBaseline') || flags.hLabileINR ? 'Sin referencia FinACAF. Confirme los criterios de la cohorte y la puntuación basal tras revisar la edad y los factores actuales.' : '';
@@ -3549,6 +3575,17 @@ const report = {
 };
   const afLabel = {acute:'FA clínica con desencadenante agudo',clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
   report.notes.push(afLabel[afContext] || 'Contexto de FA sin confirmar');
+const vaComponents = [
+  flags.cCongest && 'Insuficiencia cardíaca o disfunción ventricular (1)',
+  flags.cHTN && 'HTA (1)',
+  age >= 75 ? 'Edad ≥75 años (2)' : age >= 65 && 'Edad 65–74 años (1)',
+  flags.cDiab && 'Diabetes (1)',
+  flags.cStroke && 'Ictus isquémico, AIT o embolia arterial (2 en conjunto)',
+  flags.cVasc && 'Enfermedad vascular (1)'
+].filter(Boolean);
+report.notes.push('Componentes de CHA₂DS₂-VA. ' + (vaComponents.join(' · ') || 'Sin factores puntuables') + '.');
+if (reference) report.notes.push('FinACAF. Primer diagnóstico entre 14 días y un año atrás, sin ACO desde el año previo al diagnóstico. Edad basal ≥20 años y puntuación basal coincidente. Sin ictus isquémico posterior al periodo basal.');
+else if (marked('postBaselineStroke')) report.notes.push('Ictus posterior al periodo basal. Se omite la referencia FinACAF.');
   report.notes.push(...special.monitoring);
   if (interactions.includes('eritromicina')) report.notes.push('Vía de eritromicina ' + ({iv:'intravenosa',oral:'oral'}[document.getElementById('erythroRoute').value] || 'por confirmar') + '.');
   if (interactions.includes('ritonavir')) report.notes.push('Potenciador antiviral ' + ({rtv:'ritonavir',cobi:'cobicistat'}[document.getElementById('boosterType').value] || 'por confirmar') + '.');
@@ -3570,6 +3607,11 @@ const detailText = id => document.getElementById(id).selectedOptions[0].textCont
 const strokeTime = marked('cStroke') ? detailValue('strokeTime') : null;
 const severity = detailValue('strokeSeverity');
 const tiaTime = marked('cTIA') ? detailValue('tiaTime') : null;
+// El intervalo sirve para destacar la revisión del inicio, sin fijar una espera.
+special.strokeTiming = strokeTime !== null && ['', 'week', 'fortnight', 'month'].includes(strokeTime)
+  ? (strokeTime ? 'Ictus isquémico reciente. ' : 'Fecha del ictus isquémico por confirmar. ') +
+    'Inicio o reinicio pendiente de valoración neurovascular según evolución, neuroimagen y transformación hemorrágica. La pauta de mantenimiento no fija la fecha de inicio.'
+  : '';
 if (strokeTime !== null) report.notes.push('Último ictus isquémico. ' + detailText('strokeTime') + '. Gravedad. ' + detailText('strokeSeverity') + '.');
 if (tiaTime !== null) report.notes.push('Último AIT. ' + detailText('tiaTime') + '.');
 if (strokeTime !== null || tiaTime !== null) report.notes.push('Los plazos de exclusión de los ensayos no indican cuándo iniciar la anticoagulación.');
@@ -3672,6 +3714,17 @@ studyGaps[name] = combineGaps([studyGaps[name], reason]);
 }
 if (!embolicEvent && chads2 === 1 && flags.cHTN && detailValue('htnTherapy') !== 'yes')
 addTrialGap('Apixabán', detailValue('htnTherapy') === 'no' ? 'HTA sin necesidad de fármacos como único factor de entrada' : 'necesidad de tratamiento farmacológico de la HTA pendiente de confirmar');
+// Confirmar el criterio cardíaco solo si determina la entrada en el ensayo.
+if (flags.cCongest && !embolicEvent) {
+  if (chads2 === 1 || (chads2 === 2 && flags.cHTN && detailValue('htnTherapy') !== 'yes'))
+    addTrialGap('Apixabán','criterio de entrada pendiente de confirmar (insuficiencia cardíaca sintomática en los últimos 3 meses o FEVI ≤40 %' +
+      (flags.cHTN && !detailValue('htnTherapy') ? ', o HTA que requiera fármacos' : '') + ')');
+  if (age < 65 || (age < 75 && !flags.cHTN && !flags.cDiab && !(flags.cVasc && coronary === 'yes')))
+    addTrialGap('Dabigatrán','criterio de entrada pendiente de confirmar (NYHA II o superior en los últimos 6 meses o FEVI <40 %' +
+      (age >= 65 && flags.cVasc && !coronary ? ', o enfermedad coronaria' : '') + ')');
+  if (chads2 === 2 && document.getElementById('rateEF').value !== 'preserved')
+    addTrialGap('Rivaroxabán','criterio cardíaco pendiente de confirmar (insuficiencia cardíaca congestiva o FEVI ≤35 %)');
+}
 if (strokeTime === '') {
 for (const name of Object.keys(studyGaps)) addTrialGap(name, 'fecha del ictus pendiente de confirmar');
 } else if (strokeTime && strokeTime !== 'remote') {
@@ -4160,6 +4213,7 @@ if (noOAC) {
 
   summary = 'Existe indicación de anticoagulación. Revisar la función renal, las interacciones y el riesgo de sangrado.';
 }
+if (special.strokeTiming) summary = special.strokeTiming + ' ' + summary;
 if (special.childB) warning = 'Hepatopatía Child-Pugh B. Evitar rivaroxabán y revisar las demás restricciones.';
 if (offer && !singleIndication) {
 if (special.glecaprevir && usable.some(name=>name !== 'VKA')) {
@@ -4223,6 +4277,9 @@ if (special.valvular && offer) appendClinicalNote('VKA (antagonista de la vitami
 
 if (excluded.length && !noOAC) appendClinicalNote(formatStrategyNames(excluded),'Estrategias a evitar:');
 const doses = offer ? usable.map(name=>doseByName.get(name)).filter(Boolean) : [];
+document.querySelector('#doseSection h3').textContent = special.strokeTiming
+  ? 'Mantenimiento orientativo · Inicio pendiente de valoración neurovascular'
+  : 'Posología sugerida según datos introducidos';
 doseSection.style.display = doses.length ? '' : 'none';
 for (const d of doses) {
   const li = document.createElement('li');
@@ -4406,7 +4463,9 @@ function construirCuerpoClinicoDesdeDOM(incluirDatos = true){
       .map(li => cleanVisibleText(li.innerText))
       .filter(Boolean);
 
-    agregarSeccion(lineas, 'Posología sugerida', dosis);
+    agregarSeccion(lineas, __lastReport?.special?.strokeTiming
+      ? 'Mantenimiento orientativo · Inicio pendiente de valoración neurovascular'
+      : 'Posología sugerida', dosis);
   }
 
   return lineas.join('\n');
@@ -5100,15 +5159,21 @@ syncMaternalField(control, available);
   }
   const field = document.getElementById('obstetricAPS');
   document.getElementById('obstetricHistory').hidden = !available;
-syncMaternalField(field, available);
+const conflict = available && savedMaternal.has(field.id) && (marked('condAPS') || marked('apsReview'));
+document.getElementById('maternalConflict').hidden = !conflict;
+if (conflict) field.disabled = false;
+else syncMaternalField(field, available);
 
 }
 function syncCohortContext(){
   const show = fieldContext() === 'clinical' && !marked('hLabileINR') && !marked('stableVKA');
   document.getElementById('cohortContext').hidden = !show;
   if (!show) document.getElementById('incidentAF').checked = false;
+const after = document.getElementById('postBaselineStroke');
+document.getElementById('postBaselineDetails').hidden = !show || (!marked('incidentAF') && !after.checked) || !marked('cStroke');
+if (!marked('cStroke')) after.checked = false;
   const baseline = document.getElementById('sameBaseline');
-  baseline.disabled = !show || !marked('incidentAF');
+  baseline.disabled = !show || !marked('incidentAF') || after.checked;
   if (baseline.disabled) baseline.checked = false;
 }
 syncCohortContext();
@@ -5171,9 +5236,10 @@ function onPatientEdit(event){
   if (__lastReport) clearResults();
   document.getElementById('calcMsg').textContent = '';
   const id = event.target.id;
-  if (scoreInputs.has(id) || id === 'incidentAF' || id === 'sex') {
+  if (scoreInputs.has(id) || id === 'incidentAF' || ['sex','strokeTime','strokeSeverity','tiaTime','postBaselineStroke'].includes(id)) {
     document.getElementById('sameBaseline').checked = false;
   }
+if (['postBaselineStroke','cStroke'].includes(id)) syncCohortContext();
   if (id === 'sex') syncObstetricHistory();
   if (event.target.classList.contains('drug-int')) syncCycloDose();
   if (event.target.checked && (id === 'stableVKA' || id === 'hLabileINR'))
@@ -5191,16 +5257,25 @@ if ((id === 'condAPS' && !event.target.checked) ||
 if (id === 'apsDecision' && event.target.value) {
 if (event.target.value === 'restore') {
 for (const key of apsInputs) document.getElementById(key).checked = key === 'condAPS';
-savedMaternal.delete('obstetricAPS');
+// Mantener el antecedente obstétrico guardado hasta resolver un posible conflicto.
 }
 apsChange.hidden = true;
 event.target.selectedIndex = 0;
 }
   if (event.target.checked && apsInputs.includes(id)) {
 if (id === 'condAPS') apsChange.hidden = true;
-savedMaternal.delete('obstetricAPS');
+if (id === 'obstetricAPS') savedMaternal.delete(id);
     for (const other of apsInputs) if (other !== id) document.getElementById(other).checked = false;
   }
+if (id === 'maternalDecision' && event.target.value) {
+  if (event.target.value === 'restore') {
+    if (marked('condAPS')) apsChange.hidden = false;
+    for (const key of apsInputs) document.getElementById(key).checked = key === 'obstetricAPS';
+  }
+  savedMaternal.delete('obstetricAPS');
+  event.target.selectedIndex = 0;
+}
+if (apsInputs.includes(id) || id === 'apsDecision' || id === 'maternalDecision') syncObstetricHistory();
   if (['hLiver','hepaticEnzymes','liverBilirubin','condChildB','condChildC'].includes(id)) {
     // Cambiar la analítica no revoca un diagnóstico de cirrosis.
     const type = document.getElementById('liverType');
@@ -5232,6 +5307,7 @@ syncClinicalDetails();
       ['afContext','age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
 savedMaternal.clear();
+document.getElementById('maternalDecision').selectedIndex = 0;
 autoCongest = false;
 document.getElementById('rateEF').selectedIndex = 0;
 document.getElementById('apsChangeDetails').hidden = true;
@@ -6209,7 +6285,8 @@ document.addEventListener("keydown", function(e){
           <span style="display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:#0f3d83; color:#fff;">↔</span>
           Ventana práctica orientativa
         </div>
-        <p style="margin:0;">En la práctica, puede considerarse el inicio dentro de las primeras <b>48 horas</b> en ictus menor o moderado sin transformación hemorrágica significativa, y alrededor del <b>día 6-7</b> en ictus mayor, siempre tras reevaluación clínica y radiológica. En infartos extensos, transformación hemorrágica, hipertensión no controlada, necesidad de procedimientos o alto riesgo de sangrado, el inicio debe retrasarse e individualizarse.</p>
+<p style="margin:0;">En pacientes seleccionados con FA candidatos a ACOD, <a href="https://www.acc.org/latest-in-cardiology/clinical-trials/2023/06/29/13/41/elan">ELAN</a> estudió el inicio precoz en las primeras <b>48 horas</b> en infartos menores o moderados y los <b>días 6–7</b> en infartos mayores, clasificados por neuroimagen. La gravedad clínica del formulario no determina esa categoría. No extrapolar estas ventanas a AVK ni a prótesis mecánicas.</p>
+<p>Ante transformación hemorrágica, distinguir petequias de hematoma parenquimatoso y valorar síntomas, extensión, efecto de masa y estabilidad en los controles de imagen. Individualizar con Neurología el inicio, la continuación o el reinicio según la indicación y la evolución. Extremar la cautela ante hematoma parenquimatoso, deterioro clínico, hipertensión no controlada, infarto extenso o procedimientos pendientes. Consultar <a href="https://pubmed.ncbi.nlm.nih.gov/38753452/">el subanálisis de ELAN</a> y la <a href="https://www.ahajournals.org/doi/full/10.1161/STR.0000000000000513">guía AHA/ASA 2026</a>.</p>
       </div>
 
       <p>La decisión neurológica debe documentar la puntuación NIHSS, el tamaño del infarto, la presencia de transformación hemorrágica, el control tensional, la deglución y el plan de seguimiento.</p>
