@@ -1023,7 +1023,7 @@ body {
 #fa-entry .ich-link[hidden],#fa-entry #unclassifiedICH{display:none}
 #fa-ich small{display:block;text-align:left}
 #fa-ich small[hidden]{display:none}
-#ichAlert{margin:8px 0;padding:9px 11px;background:#fff3dc;color:#733f00;border-left:3px solid #c47712;border-radius:6px;text-align:left;font-size:.9rem;scroll-margin-top:115px}
+#ichAlert,#liverAlert{margin:8px 0;padding:9px 11px;background:#fff3dc;color:#733f00;border-left:3px solid #c47712;border-radius:6px;text-align:left;font-size:.9rem;scroll-margin-top:115px}
 #ichPendingText{color:#7a4800}
 #fa-entry :is(.fa-pair,.fa-safety) .infoBubble{max-width:min(420px,40vw)}
 #fa-entry .fa-match{background:#e5f3ff;border-radius:6px}
@@ -1393,6 +1393,7 @@ body {
     Hepatopatía Child-Pugh C
   </label>
 </div><label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas (incluidas ALT o AST) &gt;2 veces el límite superior normal</label>
+<div id="liverAlert" role="alert" tabindex="-1" hidden>Revise «Disfunción hepática» en HAS-BLED. La bilirrubina elevada por sí sola no suma un punto. Compruebe si hay cirrosis o elevación concomitante de enzimas según los criterios de la escala y corrija el dato que corresponda.</div>
 <label class="row"><input id="liverBilirubin" type="checkbox"> Bilirrubina total ≥1,5 veces el límite superior normal</label>
 <small class="muted">Revise por separado los criterios hepáticos de HAS-BLED. Un valor aislado no suma un punto.</small>
 <div id="liverChangeDetails" hidden>
@@ -2174,6 +2175,11 @@ function pendingBleedingHistory(){
     inr:!document.getElementById('inrConfirmDetails').hidden
   };
 }
+function liverScoreConflict(){
+  return manualLiver && marked('hLiver') && marked('liverBilirubin') && !marked('hepaticEnzymes') &&
+    document.getElementById('liverType').value === 'labs' && !liverPending() && !marked('condActiveBleed');
+}
+
 function validateRequiredInputs(){
   const {errors} = readPatient();
   const bmi = syncObesity();
@@ -2193,6 +2199,16 @@ function validateRequiredInputs(){
         const select=document.getElementById('inrConfirm');
         select.closest('details').open=true;
         select.focus();
+      }
+    }
+    if (liverScoreConflict()) {
+      errors.push('comprobar la disfunción hepática de HAS-BLED y la alteración analítica aislada');
+      const warning = document.getElementById('liverAlert');
+      warning.hidden = false;
+      if (!pending.ich && !pending.inr) {
+        document.getElementById('fa-liver').open = true;
+        warning.focus({preventScroll:true});
+        warning.scrollIntoView({block:'center'});
       }
     }
     if (pending.ich) {
@@ -3190,6 +3206,8 @@ function presentAdvice(report, view){
   }
   for(const item of document.querySelectorAll('#recList li')){
     const note = item.textContent.trim();
+    if (note === 'La indicación por la condición documentada es independiente del CHA₂DS₂-VA.' &&
+        plan.some(line => line.includes('independientemente del CHA₂DS₂-VA'))) continue;
     const drug = note.match(/^(Apixabán|Dabigatrán|Edoxabán|Rivaroxabán|VKA) — (.+)$/);
     if (drug) {
       // Agrupar avisos idénticos sin separar las condiciones de cada fármaco.
@@ -3222,6 +3240,27 @@ function presentAdvice(report, view){
       alerts.push(note);
     } else checks.push(note);
   }
+  // Conservar los avisos completos y omitir solo sus resúmenes de tabla.
+  const barbiturate = DRUG_INTERACTIONS.fenobarbital;
+  if (alerts.includes(barbiturate.notes[0])) {
+    reasons.delete(barbiturate.avoid.Apixabán);
+    if (reasons.has(barbiturate.prefer.VKA)) {
+      reasons.delete(barbiturate.prefer.VKA);
+      alerts[alerts.indexOf(barbiturate.notes[0])] = 'Fenobarbital/primidona. Inductores potentes de CYP3A4/P-gp. Pueden reducir la exposición a los ACOD. Evitar la combinación.';
+    }
+  }
+  if (alerts.includes(barbiturate.vkaNote)) {
+    reasons.delete('Interacción con AVK. Revisar el INR y las alertas de monitorización.');
+    for (const reason of reasons.keys()) {
+      if (reason.startsWith('VKA puede ser la alternativa oral cuando la interacción desaconseja ACOD,')) {
+        reasons.delete(reason);
+        if (![...plan,...checks].some(line => line.startsWith('Solo queda AVK')))
+          alerts.push('Valorar AVK como alternativa oral si la interacción desaconseja los ACOD.');
+      }
+    }
+  }
+  if (alerts.some(line => line.startsWith('Dabigatrán. Revisar la causa de la hiperbilirrubinemia aislada')))
+    reasons.delete('Bilirrubina elevada de forma aislada. Revisar la causa y descartar hepatopatía que pueda afectar a la supervivencia.');
   for (const [reason,names] of reasons) {
     alerts.push([...names].join(', ') + ' — ' + reason);
   }
@@ -3457,10 +3496,13 @@ const restrictedPlan = special.atrialClot || noOAC_byHighBleed || special.cancer
   }
   if (special.cardioversion) {
     if (!special.cardioversionPhase && !special.atrialClot) parts.push('Confirmar si la cardioversión está pendiente o ya se realizó.');
+    const showException = scores.va === 0 && !special.afReview && !special.valvular &&
+      !special.highEmbolicFA && !special.otherOAC && !special.ablation && !special.provisionalVA &&
+      !special.mitralReview && !special.apsReview && !special.apsPending;
     parts.push((restrictedPlan
       ? 'Tras la cardioversión, solo si el equipo especialista confirma que es seguro anticoagular, se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes.'
       : 'Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes.') +
-      ' La excepción solo se contempla sin factores de riesgo embólico y si se restablece el ritmo sinusal antes de 24 horas desde un inicio de FA conocido.');
+      (showException ? ' La excepción solo se contempla sin factores de riesgo embólico y si se restablece el ritmo sinusal antes de 24 horas desde un inicio de FA conocido.' : ''));
   }
   if (special.otherOAC) parts.push('Otra indicación vigente. Confirmar el motivo, tratamiento y duración con el equipo responsable.');
   if (special.ablation && special.cardioversion)
@@ -5708,6 +5750,7 @@ if (rtvDetails.hidden) document.getElementById('rtvRegimen').selectedIndex = 0;
   document.getElementById('liverDetails').hidden = !hepatic;
   document.getElementById('liverTypeWrap').hidden = marked('condChildB') || marked('condChildC');
   if (!hepatic || marked('condChildB') || marked('condChildC')) document.getElementById('liverType').selectedIndex = 0;
+  if (!liverScoreConflict()) document.getElementById('liverAlert').hidden = true;
   if (!hepatic) document.getElementById('liverCoag').selectedIndex = 0;
 }
 function onPatientEdit(event){
@@ -6001,7 +6044,7 @@ document.addEventListener('focusin', event => {
 <button type="button" data-guide-target="desarrollo-teorico-fa">↑ Volver al índice</button></div></details>
 <details class="details-block"><summary>Hepatopatía y clasificación Child-Pugh</summary>
 <div class="guide-body"><p class="guide-lead">Diferencie alteración analítica, cirrosis y coagulopatía con riesgo hemorrágico clínicamente relevante.</p>
-<h4>Analítica</h4><p>Una elevación aislada de enzimas o bilirrubina puede condicionar la elección sin activar automáticamente HAS-BLED. Valore la causa y la gravedad. La bilirrubina elevada de forma aislada permite mostrar la pauta de dabigatrán si se descartan cirrosis, insuficiencia hepática y coagulopatía relevante, siempre que se cumplan los demás criterios. Con enzimas hepáticas superiores a dos veces el límite normal se desaconseja dabigatrán.</p>
+<h4>Analítica</h4><p>Una elevación aislada de enzimas o bilirrubina puede condicionar la elección sin activar automáticamente HAS-BLED. Si marca disfunción hepática en HAS-BLED y declara solo bilirrubina elevada sin cirrosis, la página le pedirá revisar ambos datos. La bilirrubina elevada de forma aislada permite mostrar la pauta de dabigatrán si se descartan cirrosis, insuficiencia hepática y coagulopatía relevante, siempre que se cumplan los demás criterios. Con enzimas hepáticas superiores a dos veces el límite normal se desaconseja dabigatrán.</p>
 <h4>Clases A y B</h4><p>En A, revise función y ficha técnica. En B la página excluye rivaroxabán. Si hay disfunción hepática, deja la dosis de dabigatrán pendiente de valoración. Descarte coagulopatía relevante y revise varices y plaquetas.</p>
 <h4>Clase C o coagulopatía</h4><p>Se requiere valoración especializada. El sistema omite las pautas automáticas. Si hay coagulopatía hepática con riesgo hemorrágico clínicamente relevante, evite ACOD.</p>
 <h4>Si cambia una clasificación</h4><p>Tras retirarla puede recuperar la anterior, dejar la hepatopatía pendiente o confirmar que el antecedente era erróneo. Mientras esté pendiente, HAS-BLED es provisional. La coagulopatía documentada se conserva hasta que se revise expresamente.</p>
@@ -6051,7 +6094,7 @@ document.addEventListener('focusin', event => {
 <div class="guide-body"><p class="guide-lead">Distinga el periodo de protección del procedimiento y la prevención a largo plazo. Si hay restricciones, confirme antes la seguridad con el equipo responsable.</p>
 <h4>Ablación de FA</h4><p>Con riesgo embólico elevado, compruebe al menos tres semanas de anticoagulación terapéutica previa. Tras la ablación, si es seguro, se recomiendan al menos dos meses con independencia de la escala. Después se reevalúan el riesgo embólico y las indicaciones independientes.</p>
 <h4>Cardioversión</h4><p>No demore una cardioversión eléctrica urgente por inestabilidad hemodinámica. Si es electiva y la FA supera 24 horas o es de duración incierta, compruebe tres semanas de anticoagulación terapéutica o descarte trombo mediante ecocardiografía transesofágica.</p>
-<h4>Después de la cardioversión</h4><p>Si es seguro, se recomiendan al menos cuatro semanas en la mayoría. La excepción solo se contempla sin factores embólicos y si se restablece el ritmo sinusal antes de 24 horas desde un inicio conocido. Si coinciden ambos procedimientos, cuente desde sus fechas respectivas.</p>
+<h4>Después de la cardioversión</h4><p>Si es seguro, se recomiendan al menos cuatro semanas en la mayoría. La excepción solo se contempla sin factores embólicos y si se restablece el ritmo sinusal antes de 24 horas desde un inicio conocido. La página omite esta excepción si hay una indicación independiente de anticoagulación. Si coinciden ambos procedimientos, cuente desde sus fechas respectivas.</p>
 <h4>Trombo en aurícula u orejuela izquierdas</h4><p>Aplace el procedimiento electivo pendiente hasta documentar resolución por imagen. Antes de cardioversión, si se puede anticoagular, repita la ecocardiografía transesofágica tras al menos cuatro semanas de tratamiento terapéutico. Si ya se realizó, revise prioritariamente el trombo y el tratamiento actual.</p>
 <h4>Seguimiento alejado</h4><p>ALONE-AF observó menos eventos compuestos al retirar la anticoagulación en pacientes seleccionados sin recurrencia documentada durante al menos un año. OCEAN no demostró superioridad de rivaroxabán sobre aspirina en su desenlace principal tras ablación exitosa alejada. No extrapole al periodo inmediato ni sustituya automáticamente la anticoagulación por aspirina.</p>
 <div class="guide-links"><a href="https://academic.oup.com/eurheartj/article/45/36/3314/7738779">ESC 2024 · FA</a> <a href="https://pubmed.ncbi.nlm.nih.gov/40886309/">ALONE-AF</a> <a href="https://pubmed.ncbi.nlm.nih.gov/41211931/">OCEAN</a></div>
