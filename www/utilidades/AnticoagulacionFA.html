@@ -1401,6 +1401,11 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
             </div>
           </div>
 </div>
+<label class="row"><input type="checkbox" id="renalUnstable">Lesión renal aguda, creatinina cambiante o estabilidad renal incierta</label>
+<div id="maternalContext" hidden>
+<label class="row"><input type="checkbox" id="pregnancy" disabled>Embarazo actual o posible</label>
+<label class="row"><input type="checkbox" id="lactation" disabled>Lactancia actual</label>
+</div>
 <label for="afContext">Documentación de la FA</label>
 <select id="afContext">
 <option value="">Selecciona el contexto…</option>
@@ -1451,7 +1456,7 @@ for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo (especificar tip
         </div>
 <div id="cohortContext" hidden>
 <label class="row"><input type="checkbox" id="incidentAF">Primer diagnóstico de FA hace entre 14 días y un año, sin anticoagulación oral desde el año anterior al diagnóstico</label>
-<label class="row"><input type="checkbox" id="sameBaseline" disabled>Al diagnóstico tenía al menos 20 años y el mismo CHA₂DS₂-VA que ahora (verificar edad y factores de riesgo iniciales)</label>
+<label class="row"><input type="checkbox" id="sameBaseline" disabled>Al diagnóstico tenía al menos 20 años. Su CHA₂DS₂-VA basal, incluidos los ictus de los primeros 14 días, coincide con el actual. Sin ictus isquémico posterior a ese periodo.</label>
 <small class="muted">Confirma estos datos tras completar la escala. Solo sirven para mostrar la referencia poblacional FinACAF. Los 14 días son un criterio del estudio y no indican cuándo iniciar el tratamiento.</small>
 </div>
         <div class="sep"></div>
@@ -1660,14 +1665,14 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
 </div>
 
 <div class="row infoRow">
-  <input id="condObesity" title="Autorrelleno si peso &gt;120 kg (o IMC &gt;40, si disponible)" type="checkbox">
+<input id="condObesity" type="checkbox">
 
   <span class="infoTip">
     <button type="button" class="infoBtn" aria-label="Información sobre obesidad mórbida" aria-expanded="false">i</button>
     <span class="infoBubble" role="tooltip">
-      <b>Marcar si existe obesidad mórbida, habitualmente IMC &gt;40 o peso &gt;120 kg.</b>
+<b>Marcar solo ante obesidad de clase III confirmada (IMC ≥40 kg/m²).</b>
       <ul>
-        <li>La casilla puede modificarse manualmente si el peso por sí solo no refleja bien el caso.</li>
+<li>El peso superior a 120 kg por sí solo no confirma la clase de obesidad.</li>
         <li>En general, se prefieren ACOD frente a VKA.</li>
         <li>Apixabán y rivaroxabán tienen mayor experiencia clínica.</li>
         <li>No reducir dosis de forma empírica solo por peso.</li>
@@ -1676,7 +1681,7 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
   </span>
 
   <label class="infoLabel" for="condObesity">
-    Obesidad mórbida (IMC&gt;40 o &gt;120 kg)
+Obesidad mórbida confirmada (IMC ≥40 kg/m²)
   </label>
 </div>
 
@@ -2050,7 +2055,6 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
 
     const scrollToResult=()=>{const el=document.getElementById('resultCard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});};
     let _toastTimer=null;
-    let obesityManualOverride = false;
 let manualLiver = false;
 let manualBleed = false;
 const marked = id => document.getElementById(id).checked;
@@ -2327,9 +2331,6 @@ const trialEffects = {
       document.getElementById('cAge75').checked=(age>=75);
       document.getElementById('cAge65').checked=(age>=65&&age<=74);
       document.getElementById('hElder').checked=(age>65);
-      if (!obesityManualOverride) {
-  document.getElementById('condObesity').checked = (isFinite(kg) && kg > 120);
-}
 
   // ESC 2020, tabla HAS-BLED. La función renal para dosificar se calcula aparte.
   const field = id => document.getElementById(id);
@@ -2359,17 +2360,6 @@ const trialEffects = {
       const {age,sex,kg} = readPatient();
       const el=id=>document.getElementById(id);
 
-      if (controlId === 'condObesity') {
-  if (el('condObesity').checked && !(isFinite(kg) && kg > 120)) {
-    showToast('Obesidad mórbida: con peso ≤120 kg, mantén marcada la casilla solo si el IMC es ≥40.','warn');
-    return true;
-  }
-
-  if (!el('condObesity').checked && isFinite(kg) && kg > 120) {
-    showToast('Peso >120 kg: se ha desmarcado manualmente obesidad mórbida. Manténla desmarcada solo si consideras que el IMC es <40 o que no aplica este criterio.','warn');
-    return true;
-  }
-}
       if(controlId==='cAge65'&&el('cAge65').checked&&!(age>=65&&age<=74)){el('cAge65').checked=false;showToast('Marca Edad 65–74 solo si la edad está entre 65 y 74 años.');return false;}
       if(controlId==='cAge75'&&el('cAge75').checked&&!(age>=75)){el('cAge75').checked=false;showToast('Marca Edad >= 75 solo si la edad introducida es >= 75 años.');return false;}
       if(controlId==='hElder'&&el('hElder').checked&&!(age>65)){el('hElder').checked=false;showToast('HAS-BLED: Edad > 65 requiere edad introducida > 65 años.');return false;}
@@ -2377,9 +2367,8 @@ const trialEffects = {
 
       return true;
     }
-    ['condObesity','cAge65','cAge75','hElder','cSc'].forEach(id=>{
+    ['cAge65','cAge75','hElder','cSc'].forEach(id=>{
   document.getElementById(id).addEventListener('change',()=>{
-    if (id === 'condObesity') obesityManualOverride = true;
 
     checkAndFixContradictions(id);
   });
@@ -2556,11 +2545,11 @@ glecaprevir: {
   pgpInhibitor: true,
 
   avoid: {
-    "Dabigatrán": "No recomendado con glecaprevir/pibrentasvir por inhibición de P-gp"
+    "Dabigatrán": "Contraindicado con glecaprevir/pibrentasvir por inhibición de P-gp"
   },
 
   notes: [
-      "Glecaprevir/pibrentasvir. La inhibición de P-gp puede aumentar la exposición a los ACOD. Revisar la función hepática."
+      "Dabigatrán contraindicado con glecaprevir/pibrentasvir. La inhibición de P-gp puede aumentar la exposición a los ACOD. Revisar la función hepática."
   ]
 },
 
@@ -2720,7 +2709,7 @@ const notes = [];
 
   // GI, ICH, valvular, etc. (igual que ya tenías)
   if (special.giBleed){
-  prefer.Apixabán.add("Antecedente de HDA severa: mejor perfil digestivo");
+  prefer.Apixabán.add("Antecedente de hemorragia digestiva mayor: mejor perfil digestivo");
 
 
 
@@ -3034,6 +3023,8 @@ function showSafetyStop(report) {
   const title = special.activeBleed ? 'Sangrado mayor activo. Atención urgente' :
     urgent ? 'Valoración especializada urgente' :
     noOAC_byHighBleed ? 'Contraindicación o riesgo hemorrágico inaceptable' :
+  special.pregnancy || special.lactation ? 'Valoración especializada del tratamiento materno' :
+  special.renalUnstable ? 'Función renal inestable o incierta' :
     special.childC ? 'Child-Pugh C. Sin pauta oral estándar' :
     special.dialysis ? 'Diálisis. Valoración especializada' :
     special.apsReview ? 'SAF en valoración por Hematología' :
@@ -3048,14 +3039,26 @@ function showSafetyStop(report) {
       ' atención urgente, interrumpir temporalmente el anticoagulante en curso (AVK o ACOD), controlar el foco y valorar reversión según gravedad, fármaco, última dosis y protocolo local.');
     parts.push('Reevaluar el inicio o reinicio solo tras controlar la causa y valorar los riesgos con el equipo especialista.');
   }
+  if (special.renalUnstable) parts.push('Posible lesión renal aguda o función renal incierta. No utilizar Cockcroft-Gault para dosificar. Revisar de inmediato el tratamiento y la evolución renal antes de decidir la pauta.');
+  if (special.pregnancy) parts.push('Embarazo actual o posible. Los ACOD no se recomiendan durante la gestación. Confirmar la situación y coordinar la elección con Obstetricia y Cardiología.');
+  if (special.lactation) parts.push('Lactancia actual. Comprobar la compatibilidad de cada fármaco con el equipo especialista. Edoxabán está contraindicado.');
+  if (!afReview && !special.valvular && (special.apsReview || special.renalUnstable || special.pregnancy || special.lactation)) {
+    if (special.highEmbolicFA || report.scores.va >= 2) {
+      parts.push('Existe indicación de anticoagulación a largo plazo por el riesgo embólico. La seguridad, el momento y la elección del tratamiento requieren valoración especializada.');
+    } else if (report.scores.va === 1) {
+      parts.push('Por la FA clínica, considerar anticoagulación mediante decisión compartida tras la valoración especializada.');
+    } else {
+      parts.push('La puntuación actual no justifica por sí sola anticoagular por FA. Revisar otras indicaciones por separado.');
+    }
+  }
   if (afReview === 'subclinical') parts.push('Confirmar el trazado y valorar la duración y carga de los episodios, el riesgo embólico y el sangrado. La escala aislada no establece la indicación de anticoagulación en FA subclínica.');
   if (afReview === 'pending') parts.push('Revisar el trazado con un profesional antes de aplicar las recomendaciones de FA clínica.');
   if (afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. No modificar tratamientos existentes basándose en esta detección.');
   if (special.hemStroke) parts.push('Antes de iniciar o reiniciar anticoagulación, revisar con Neurología la fecha, localización, causa, neuroimagen y riesgo de recurrencia. El antecedente aislado no implica una contraindicación permanente.');
   if (special.renalReview) parts.push('ClCr inferior a 15 mL/min. Evitar ACOD y valorar con Nefrología la indicación y los riesgos de un AVK.');
-  if (special.mechanical) parts.push('La prótesis valvular mecánica mantiene la indicación crónica de AVK independientemente de la FA o el SAF. Valorar con Cardiología la seguridad y el momento del tratamiento.');
-  if (special.aps) parts.push('SAF trombótico de alto riesgo con indicación independiente de AVK confirmada. Coordinar con Hematología.');
-  if (special.mitral) parts.push('Estenosis mitral moderada o grave. Con FA clínica se indican AVK si se puede anticoagular. Revisar con Cardiología.');
+  if (special.mechanical) parts.push(special.pregnancy ? 'Prótesis valvular mecánica. Mantiene una indicación independiente de anticoagulación. Revisión urgente de la pauta con el equipo de embarazo de alto riesgo.' : 'La prótesis valvular mecánica mantiene la indicación crónica de AVK independientemente de la FA o el SAF. Valorar con Cardiología la seguridad y el momento del tratamiento.');
+  if (special.aps) parts.push(special.pregnancy ? 'SAF trombótico con indicación independiente de anticoagulación. Adaptar el tratamiento a la gestación con Hematología.' : 'SAF trombótico de alto riesgo con indicación independiente de AVK confirmada. Coordinar con Hematología.');
+  if (special.mitral) parts.push(special.pregnancy ? 'Estenosis mitral moderada o grave. Valorar la indicación y la pauta específica durante la gestación con Cardiología.' : 'Estenosis mitral moderada o grave. Con FA clínica se indican AVK si se puede anticoagular. Revisar con Cardiología.');
   if (special.dialysis) parts.push('En diálisis, Cockcroft-Gault no guía la dosis. Individualizar la decisión con Nefrología.');
   if (special.childC) parts.push('La hepatopatía Child-Pugh C requiere valoración especializada. No se establece una jerarquía terapéutica.');
 
@@ -3093,6 +3096,9 @@ function displayMeasure(value, decimals, thresholds){
   const structural = Object.keys(structuralFactors).filter(marked).map(id=>structuralFactors[id]);
 
   const special = {
+    renalUnstable: marked('renalUnstable'),
+    pregnancy: sex === 'F' && marked('pregnancy'),
+    lactation: sex === 'F' && marked('lactation'),
     hemStroke: marked('hemStroke'),
   dialysis: document.getElementById('condDialysis').checked,
   transplant: document.getElementById('condTransplant').checked,
@@ -3141,10 +3147,11 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   const noOAC_byLowRisk = useScore && vasc.va === 0;
   const considerOAC_byBorderline = useScore && vasc.va === 1;
   const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
-  special.renalReview = !special.dialysis && Number.isFinite(crcl) && crcl < 15;
+  const unreliableCrCl = special.dialysis || special.renalUnstable || special.pregnancy;
+  special.renalReview = !unreliableCrCl && Number.isFinite(crcl) && crcl < 15;
   // El estudio de SAF no anula una indicación independiente de AVK.
   const needsAPSReview = special.apsReview && !special.valvular;
-  const blocked = noOAC_byHighBleed || special.dialysis || special.childC || needsAPSReview ||
+  const blocked = noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.hemStroke || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.valvular || highEmbolicOverride || special.childB ||
     special.ichRisk || crcl < 30;
@@ -3165,9 +3172,10 @@ const vkaInteractionPresent = interactions.some(id => DRUG_INTERACTIONS[id]?.vka
   document.getElementById('annualStroke').textContent = reference ? fmt(reference[0],1) : NDASH;
 document.getElementById('scoreHASBLED').textContent = hasbled;
   document.getElementById('annualBleed').textContent = NDASH;
-document.getElementById('crcl').textContent = special.dialysis ? NDASH : displayMeasure(crcl,0,[15,30,50,80,95]);
+document.getElementById('crcl').textContent = unreliableCrCl ? NDASH : displayMeasure(crcl,0,[15,30,50,80,95]);
 document.getElementById('scrConv').textContent = displayMeasure(scr_mgdl,2,[1.5]);
 document.getElementById('renalDetail').textContent = special.dialysis ? 'Diálisis. ClCr no aplicable.' :
+    unreliableCrCl ? 'ClCr no utilizado para dosificar. Requiere valoración individual.' :
   'Cockcroft-Gault · ' + (crcl < 15 ? '<15' : crcl < 30 ? '≥15 y <30' : crcl < 50 ? '≥30 y <50' :
     crcl === 50 ? '=50' : crcl <= 95 ? '>50 y ≤95' : '>95') + ' mL/min';
   document.getElementById('riskDetail').textContent = outsideModel ?
@@ -3177,13 +3185,14 @@ document.getElementById('renalDetail').textContent = special.dialysis ? 'Diális
     ' HAS-BLED orienta la revisión de factores de sangrado, sin asignar un porcentaje personal.';
 const report = {
   ts:new Date().toISOString(), inputs:{age,sex,weight,weightUnit:wUnit,scr,scrUnit,weightKg},
-  renal:{crcl:special.dialysis ? null : crcl,scr_mgdl}, scores:{va:vasc.va,vasc:vasc.vasc,hasbled},
+  renal:{crcl:unreliableCrCl ? null : crcl,scr_mgdl}, scores:{va:vasc.va,vasc:vasc.vasc,hasbled},
     cohortRate:reference?.[0] ?? null,
   special,interactions,noOAC_byLowRisk,noOAC_byHighBleed,considerOAC_byBorderline,
   notes:interactions.map(id=>DRUG_INTERACTIONS[id]?.vkaNote).filter(Boolean)
 };
   const afLabel = {clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
   report.notes.push(afLabel[afContext] || 'Contexto de FA sin confirmar');
+  if (weightKg > 120) report.notes.push('Peso superior a 120 kg. Revisar el peso empleado en el cálculo renal y la evidencia en pesos extremos.');
   if (marked('cStroke')) report.notes.push('Ictus isquémico. La indicación a largo plazo no fija el momento de inicio. Si es reciente, individualizar según tamaño, gravedad, neuroimagen y transformación hemorrágica.');
   const bleedingActions = {
     hHTN:'TAS >160 mmHg. Confirmar cifras y optimizar el control de la presión arterial.',
@@ -3200,7 +3209,7 @@ const report = {
   if (actions.length) report.notes.push('Factores HAS-BLED. ' + actions.join(' '));
   if (interactions.includes('dronedarona')) {
     const reasons = [flags.cCongest && 'insuficiencia cardiaca o disfunción sistólica ventricular izquierda',
-      (special.dialysis || crcl < 30) && 'insuficiencia renal grave (ClCr inferior a 30 mL/min)',
+      (special.dialysis || (!unreliableCrCl && crcl < 30)) && 'insuficiencia renal grave (ClCr inferior a 30 mL/min)',
       special.childC && 'insuficiencia hepática grave'].filter(Boolean);
     if (reasons.length) report.notes.unshift('⚠️ Dronedarona contraindicada por ' + reasons.join(' y ') + '. Revisar de forma prioritaria con el prescriptor. Esta alerta afecta al antiarrítmico y no contraindica por sí sola la anticoagulación.');
   }
@@ -3229,6 +3238,7 @@ if (blocked) {
     report.notes.push('Si la contraindicación es persistente, valorar alternativas en un centro especializado tras estudiar el mecanismo embólico y las demás indicaciones de anticoagulación.');
 };
 if (blocked) return showSafetyStop(report);
+  const deferPreference = special.childB || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
 const noOAC = noOAC_byLowRisk;
 
 
@@ -3321,7 +3331,7 @@ else {
 
     } else {
 
-        adequacy = summarizeForStrategy(name, prefer, avoid);
+        adequacy = summarizeForStrategy(name, deferPreference ? {} : prefer, avoid);
 
 // ================================================
 // VKA EN INTERACCIONES FARMACOLÓGICAS: opción monitorizable, no "preferible" limpia
@@ -3397,7 +3407,7 @@ if (
 }
 
 // ================================================
-// ANTECEDENTE DE HDA SEVERA: precaución digestiva
+// Hemorragia digestiva mayor previa, alta o baja.
 // ================================================
 if (
   special.giBleed &&
@@ -3407,7 +3417,7 @@ if (
   addCondition({
     label: "Precaución",
     cls: "tagConsider",
-    tooltip: "Antecedente de HDA severa: usar con cautela; Valorar causa tratada, riesgo de recurrencia, protección digestiva e indicación embólica."
+    tooltip: "Antecedente de hemorragia digestiva mayor: usar con cautela; Valorar causa tratada, riesgo de recurrencia, protección digestiva e indicación embólica."
   });
 }
 
@@ -3607,6 +3617,11 @@ if (
     if (name !== 'No ACO' && adequacy.label === 'Preferible') {
       adequacy = {label:'Aceptable', cls:'tagNeutral', tooltip:adequacy.tooltip};
     }
+  if (name === 'Dabigatrán' && interactions.includes('glecaprevir')) {
+    adequacy.label = 'Contraindicado';
+    if (!adequacy.tooltip.includes('glecaprevir')) adequacy.tooltip += ' · ' + DRUG_INTERACTIONS.glecaprevir.avoid[name];
+    adequacy.cls = 'tagAvoid';
+  }
     const tip=escAttr(decodeEntities(adequacy.tooltip||''));
         const tr=document.createElement('tr');
 
@@ -3652,7 +3667,7 @@ if (name === "No ACO" && noOAC && adequacy.label === "Preferible") {
   });
 
 
-  const isAvailable = r => r.name !== 'No ACO' && r.adequacyLabel !== 'Evitar' &&
+  const isAvailable = r => r.name !== 'No ACO' && !['Evitar','Contraindicado'].includes(r.adequacyLabel) &&
     r.adequacyLabel !== 'Pendiente' && doseByName.has(r.name);
   const pendingDabigatran = rows.some(r=>r.name === 'Dabigatrán' && r.adequacyLabel === 'Pendiente');
 const available = rows.filter(isAvailable);
@@ -3673,7 +3688,7 @@ function formatStrategyNames(list){
 // Una sola decisión para la tabla, la explicación, las dosis y el informe.
 
 const eligible = new Set(rows.filter(isAvailable).map(r=>r.name));
-const excluded = rows.filter(r => r.name !== 'No ACO' && r.adequacyLabel === 'Evitar').map(r => r.name);
+const excluded = rows.filter(r => r.name !== 'No ACO' && ['Evitar','Contraindicado'].includes(r.adequacyLabel)).map(r => r.name);
 const usable = [...eligible];
   const offer = !noOAC && usable.length > 0;
 const singleIndication = special.valvular && offer;
@@ -3725,7 +3740,7 @@ if (offer && !singleIndication) {
   if (avkAlone) {
       notes.push('Solo queda AVK entre las opciones evaluables. Confirmar que sea adecuado y que se pueda controlar el INR. Revisar los motivos de exclusión antes de decidir.');
     for (const n of excluded) if (avoid[n]?.size) notes.push(n + ' — ' + [...avoid[n]].join('. '));
-    } else if (hasDOAC && !special.childB && !special.ichRisk && !special.congenital && !special.atrialClot && !special.obstetricAPS) {
+    } else if (hasDOAC && !deferPreference) {
     notes.push('En FA elegible se prefieren en general los ACOD frente a AVK. Revisar las precauciones de cada opción. Una alerta aislada no establece superioridad del AVK.');
   }
 }
@@ -4603,6 +4618,12 @@ const scoreInputs = new Set(['age','cAge65','cAge75','cCongest','cHTN','cDiab','
 const apsInputs = ['condAPS','apsReview','obstetricAPS'];
 function syncObstetricHistory(){
   const available = document.getElementById('sex').value === 'F';
+  document.getElementById('maternalContext').hidden = !available;
+  for (const id of ['pregnancy','lactation']) {
+    const control = document.getElementById(id);
+    control.disabled = !available;
+    if (!available) control.checked = false;
+  }
   const field = document.getElementById('obstetricAPS');
   document.getElementById('obstetricHistory').hidden = !available;
   field.disabled = !available;
@@ -4618,6 +4639,16 @@ function syncCohortContext(){
 }
 syncCohortContext();
 syncObstetricHistory();
+// Al cambiar unidades, exigir una entrada nueva antes de volver a calcular.
+for (const [unitId, fieldId, label] of [['weightUnit','weight','el peso'],['scrUnit','scr','la creatinina']]) {
+  const selector = document.getElementById(unitId);
+  selector.addEventListener('change', () => {
+    const input = document.getElementById(fieldId);
+    if (!input.value) return;
+    input.value = '';
+    showToast('Introduce de nuevo ' + label + ' en ' + selector.selectedOptions[0].textContent + '.', 'warn');
+  });
+}
 function onPatientEdit(event){
   if (__lastReport) clearResults();
   document.getElementById('calcMsg').textContent = '';
@@ -4632,7 +4663,6 @@ function onPatientEdit(event){
   if (event.target.checked && apsInputs.includes(id)) {
     for (const other of apsInputs) if (other !== id) document.getElementById(other).checked = false;
   }
-  if (id === 'weight' || id === 'weightUnit') obesityManualOverride = false;
   if (['age','sex','weight','weightUnit','scr','scrUnit','condDialysis','condTransplant',
        'cStroke','hStroke','hemStroke','condGIbleed','condICHprev','cHTN','hHTN','hBleed',
        'condChildB','condChildC','condActiveBleed','hLiver'].includes(id)) autoCheckByInputs();
@@ -4661,7 +4691,6 @@ document.getElementById('feedbackReason').selectedIndex = 0;
 document.getElementById('feedbackMessage').value = '';
 document.getElementById('feedbackConsent').checked = false;
 
-      obesityManualOverride = false;
       manualBleed = false;
       manualLiver = false;
       autoCheckByInputs();
@@ -4978,6 +5007,7 @@ document.addEventListener("keydown", function(e){
     <div class="details-card-body" align="justify">
       <p>El beneficio de anticoagular no debe expresarse solo como reducción de ictus. También debe incorporarse el daño potencial por sangrado mayor. Para ello es útil razonar en términos de beneficio clínico neto. El concepto de ictus equivalentes evitados integra el beneficio antitrombótico y penaliza el riesgo hemorrágico, convirtiendo el daño de sangrados mayores en una magnitud comparable al beneficio sobre el ictus.</p>
 
+<p>Usar solo riesgos comparables con el mismo horizonte, población y comparador. No combinar FinACAF con los ensayos de la tabla ni contar dos veces el ictus hemorrágico.</p>
       <p>De forma práctica, el IE puede calcularse como la reducción absoluta del riesgo de ictus menos el exceso de riesgo hemorrágico ponderado por su gravedad clínica. En términos simplificados:</p>
 
       <div style="margin:14px 0; padding:14px 16px; background:linear-gradient(135deg,#eef6ff,#ffffff); border:1px solid #bfdbfe; border-left:5px solid #0f3d83; border-radius:14px; box-shadow:0 2px 8px rgba(15,61,131,0.08); font-size:13px;">
@@ -5344,7 +5374,7 @@ document.addEventListener("keydown", function(e){
 
       <h4 style="margin:0 0 8px; color:#0f3d83; font-size:13px; font-weight:800;">Obesidad mórbida</h4>
 
-      <p>La obesidad mórbida, especialmente con <b>IMC mayor o igual a 40 kg/m2</b> o <b>peso superior a 120 kg</b>, ha generado históricamente incertidumbre farmacocinética. Sin embargo, las guías ACC/AHA/ACCP/HRS 2023 consideran razonable preferir ACOD frente a warfarina para prevención de ictus en pacientes con FA y obesidad clase III. Esta recomendación se basa en análisis post hoc y estudios observacionales que muestran eficacia y seguridad comparables o favorables de los ACOD frente a warfarina en distintos grupos de peso, aunque los pacientes con obesidad extrema siguen estando menos representados que los pacientes con peso habitual.</p>
+      <p>La obesidad de clase III (IMC ≥40 kg/m²) y el peso superior a 120 kg son situaciones distintas que han generado históricamente incertidumbre farmacocinética. Sin embargo, las guías ACC/AHA/ACCP/HRS 2023 consideran razonable preferir ACOD frente a warfarina para prevención de ictus en pacientes con FA y obesidad clase III. Esta recomendación se basa en análisis post hoc y estudios observacionales que muestran eficacia y seguridad comparables o favorables de los ACOD frente a warfarina en distintos grupos de peso, aunque los pacientes con obesidad extrema siguen estando menos representados que los pacientes con peso habitual.</p>
 
       <div style="padding:12px 14px; background:#fff5f5; border:1px solid #fecaca; border-left:5px solid #991b1b; border-radius:12px; margin:10px 0;">
         <p style="margin:0;">En pacientes con peso extremo no debe reducirse empíricamente la dosis del ACOD. La infradosificación puede aumentar el riesgo embólico sin garantizar una reducción proporcional del sangrado. Debe prescribirse la dosis indicada según ficha técnica, revisando función renal mediante Cockcroft-Gault, peso, adherencia, interacciones y evolución clínica.</p>
@@ -5814,7 +5844,7 @@ document.addEventListener("keydown", function(e){
 <div class="details-card-header">Datos de cohortes y ensayos</div>
 <div style="padding:16px 18px; text-align:justify;">
 <p>La indicación clínica, las restricciones y la dosis se evalúan por separado. Las opciones disponibles aparecen en orden alfabético, seguidas de las excluidas. Una pauta diaria puede facilitar la adherencia sin demostrar mayor eficacia. La primera fila no identifica un ganador.</p>
-<p><b>RI.</b> Tasa de ictus isquémico sin anticoagulación por 100 personas-año en Finlandia, con intervalo de confianza del 95 %. FA de nuevo diagnóstico en personas de al menos 20 años, sin anticoagulación previa durante el año anterior. Se contaron eventos desde el día 14 hasta el primer ictus isquémico, inicio de anticoagulación, fallecimiento, cierre del estudio o un año desde el diagnóstico. Este periodo no establece cuándo iniciar anticoagulación. Se emplea exclusivamente la escala CHA₂DS₂-VA de <a href="https://doi.org/10.1016/j.lanepe.2024.100967">FinACAF, tabla 2, 2017–2018</a>. Las tasas en los estratos 6 a 8 son imprecisas y se omiten. La tasa poblacional no equivale a la probabilidad individual a un año.</p>
+<p><b>RI.</b> Tasa de ictus isquémico sin anticoagulación por 100 personas-año en Finlandia, con intervalo de confianza del 95 %. FA de nuevo diagnóstico en personas de al menos 20 años, sin anticoagulación previa durante el año anterior. Los ictus de los primeros 14 días se incorporaron a la puntuación basal. Se contaron eventos desde el día 14 hasta el primer ictus isquémico, inicio de anticoagulación, fallecimiento, cierre del estudio o un año desde el diagnóstico. Este periodo no establece cuándo iniciar anticoagulación. Se emplea exclusivamente la escala CHA₂DS₂-VA de <a href="https://doi.org/10.1016/j.lanepe.2024.100967">FinACAF, tabla 2, 2017–2018</a>. Las tasas en los estratos 6 a 8 son imprecisas y se omiten. La tasa poblacional no equivale a la probabilidad individual a un año.</p>
 <p><b>RS.</b> HAS-BLED ayuda a detectar factores que conviene corregir. No se convierte en porcentaje de sangrado para cada tratamiento. Un INR lábil requiere valorar el control del AVK.</p>
 <p><b>Tabla.</b> En pantalla amplia se muestran los resultados agregados por grupo de ensayo, incluidos los ajustes previstos por cada protocolo. E corresponde a ictus o embolia sistémica por intención de tratar y S a hemorragia mayor según el análisis de seguridad de cada estudio. Se resta la tasa publicada del control a la del ACOD. Las diferencias son descriptivas y están sujetas a redondeo e incertidumbre. No se combinan con RI. La versión compacta conserva el número de estudio y el intervalo de administración. La copia y la impresión recogen los datos disponibles.</p>
 <p>La tabla no verifica los criterios de inclusión de cada ensayo. Por ejemplo, ENGAGE AF exigió CHADS₂ ≥2 y RE-LY requirió factores de riesgo específicos. HR indica la razón de riesgos instantáneos y RR el riesgo relativo. Los intervalos de confianza corresponden al efecto relativo publicado, no a la diferencia de tasas redondeadas.</p>
