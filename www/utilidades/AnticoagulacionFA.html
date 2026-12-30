@@ -2293,6 +2293,7 @@ Posaconazol/voriconazol sistémicos
           </ul>        <div class="sep"></div>
 
         </div>
+        <label style="display:flex;align-items:flex-start;gap:8px;margin:12px 0;color:#20496e;font-size:.9rem"><input type="checkbox" id="reportEvidence"> Incluir comparativa de ensayos y detalles metodológicos</label>
         <div class="btnbar"> <button type="button" class="ghost"
             id="btnPrint" disabled="disabled">Imprimir informe</button>
           <button type="button" class="ghost" id="btnCopy"
@@ -5104,6 +5105,129 @@ function eliminarDisclaimerDeTexto(texto){
     .trim();
 }
 
+// Fuente común para portapapeles e impresión. El envío de comentarios conserva
+// su recorrido independiente, sin incorporar datos personales del informe.
+function crearInformeFA(){
+  const q = s=>document.querySelector(s);
+  const all = s=>Array.from(document.querySelectorAll(s));
+  const norm = s=>String(s||'').replace(/\bVKA\b/g,'AVK').replace(/[⚠⚖📌\uFE0F]/gu,'').replace(/\s+/g,' ').trim();
+  const read = node=>norm(node?.textContent);
+  const val = id=>read(document.getElementById(id));
+  const valid = value=>value && !/^[-–—]$/.test(value);
+  const blocks=[];
+  const section=(title,lines,kind='')=>{
+    const items=[...new Set(lines.map(norm).filter(Boolean))];
+    if(items.length) blocks.push({title,items,kind});
+  };
+  const input=__lastReport.inputs;
+  const decision=q('#fa-advice .decision');
+  const urgent=decision.classList.contains('urgent');
+  const details=[], evidence=[], precautions=[], plan=[], context=[];
+  for(const list of all('#fa-advice ul')){
+    const title=read(list.previousElementSibling);
+    for(const li of list.children){
+      const line=read(li);
+      if(title==='Evidencia y límites de los ensayos'){
+        if(/^(Necesidad de tratamiento|Ictus posterior|Revisión de AVK)/.test(line)) context.push(line);
+        else evidence.push(line);
+      }else if(title==='Antecedentes y criterios') context.push(line);
+      else if(title==='Detalles del tratamiento') details.push(line);
+      else if(/^(Conducta|Procedimiento|Actuación)/.test(title)) plan.push(line);
+      else precautions.push(line);
+    }
+  }
+  const decisionLines=[...Array.from(decision.children,read),read(q('#fa-advice .watch')),...plan];
+  if(decisionLines[0]==='Anticoagulación indicada'){
+    for(let i=1;i<decisionLines.length;i++)
+      decisionLines[i]=decisionLines[i].replace(/^Existe indicación de anticoagulación\. /,'');
+  }
+  const patient=()=>{
+    if(input) section('',[
+      [(input.sex==='F'?'Mujer':'Varón')+' de '+input.age+' años',input.weight+' '+input.weightUnit,
+        'Creatinina '+input.scr+(input.scrUnit==='umol'?' µmol/L':' mg/dL')].join(' · '),
+      input.obesityDetail
+    ],'patient');
+  };
+  if(!urgent) patient();
+  section('Conclusión y conducta',decisionLines,'decision '+(Array.from(decision.classList).find(c=>c!=='decision')||''));
+  if(urgent) patient();
+  const rows=all('#comparative tbody tr').map(row=>({
+    name:read(row.querySelector('button')), cells:Array.from(row.cells,read),
+    study:row.dataset.study,gap:row.dataset.gap
+  }));
+  const statuses=new Map();
+  for(const {name,cells} of rows){
+    const status=cells[8];
+    if(!valid(status)||status==='Sin alertas') continue;
+    if(!statuses.has(status)) statuses.set(status,[]);
+    statuses.get(status).push(name);
+  }
+  for(const [status,names] of statuses) precautions.push(status+' · '+names.join(', '));
+  section('Precauciones y seguimiento',precautions,'safety');
+  const metrics=[['CHA₂DS₂-VA','scoreVA'],['CHA₂DS₂-VASc','scoreVASc'],['HAS-BLED','scoreHASBLED'],['ClCr','crcl']]
+    .filter(([,id])=>valid(val(id))).map(([label,id])=>label+' '+val(id)+(id==='crcl'?' mL/min':''));
+  section('Riesgo y función renal',metrics,'metrics');
+  const stroke=val('annualStroke');
+  section('',[
+    __lastReport.special?.transplant?'Trasplante renal':'',
+    input?.scrUnit==='umol'&&valid(val('scrConv'))?'Creatinina convertida '+val('scrConv')+' mg/dL':'',
+    val('renalDetail'),...context.filter(x=>!decisionLines.some(line=>line.split(' · ').includes(x)))
+      .map(x=>x==='Edad >65 años. Individualizar el seguimiento.' && [...plan,...precautions].includes('Individualizar el seguimiento por la edad.') ? 'HAS-BLED · Edad >65 años.' : x),
+    valid(stroke)?'Ictus isquémico en la cohorte sin ACO por 100 personas-año · '+stroke:'',
+    val('riskDetail')
+  ],'risk');
+  section('Consideraciones terapéuticas',details.filter(t=>!__lastReport.doses?.length ||
+    !/^(Opciones disponibles sin orden de preferencia\.|Opciones según restricciones clínicas · )/.test(t)));
+  if(q('#doseSection').style.display!=='none' && q('#fa-dose').children.length){
+    const doses=all('#fa-dose tbody tr').map(row=>Array.from(row.cells,cell=>{
+      const clone=cell.cloneNode(true);
+      for(const tag of clone.querySelectorAll('.tag')) tag.replaceWith(' · '+read(tag)+' · ');
+      return read(clone).replace(/^· | ·$/g,'').replace(/ · · /g,' · ');
+    }));
+    blocks.push({kind:'doses',title:read(q('#doseSection h3')),doses,
+      items:all('#fa-dose .notice,#fa-dose .order').map(read),
+      avk:Array.from(q('#fa-dose .avk')?.childNodes||[],read).join(' ').replace(' (AVK) ',' (AVK) · ')});
+  }
+  if(q('#reportEvidence').checked && (rows.length||evidence.length)){
+    const lines=rows.length?[val('strategyOrder'),val('modelNote')]:[];
+    const trials=rows.map(({name,cells:c,study,gap})=>[name,study?study+(gap?' * ('+gap+')':''):'',
+      study?'Ictus o embolia sistémica '+c[1]+' frente a '+c[2]+' con warfarina (Δ '+c[3]+')':'',
+      study?'Sangrado mayor '+c[4]+' frente a '+c[5]+' con warfarina (Δ '+c[6]+')':'',
+      valid(c[7])?'Cada '+c[7]:'',valid(c[8])?c[8]:''].filter(Boolean).join(' | ')).filter(x=>x.includes(' | '));
+    blocks.push({title:'Anexo · Evidencia comparativa',kind:'annex',items:lines,trials,
+      key:rows.length?all('#comparisonKey p').map(read):[],evidence});
+  }
+  return blocks;
+}
+
+function textoInformeFA(blocks){
+  const lines=[];
+  for(const b of blocks){
+    if(b.kind==='patient' && lines.length) lines.push('');
+    if(b.title) lines.push('',b.title.toUpperCase());
+    if(b.kind==='metrics') lines.push(b.items.join(' · '));
+    else b.items.forEach((s,i)=>lines.push((b.kind==='patient'||(!i&&b.kind.startsWith('decision'))?'':'- ')+s));
+    if(b.doses) for(const [name,dose,interval,note] of b.doses)
+      lines.push('- '+name+' '+dose+' '+interval+(note?' · '+note:''));
+    if(b.avk) lines.push(b.avk);
+    if(b.trials) for(const line of [...b.trials,...b.key,...b.evidence]) lines.push('- '+line);
+  }
+  return lines.join('\n');
+}
+
+function htmlInformeFA(blocks){
+  const e=escaparHTML;
+  const paragraphs=items=>items.map(s=>'<p>'+e(s)+'</p>').join('');
+  return blocks.map(b=>{
+    let body=paragraphs(b.items);
+    if(b.doses?.length) body+='<table class="rx"><thead><tr><th>Fármaco</th><th>Dosis</th><th>Frecuencia</th><th>Ajuste y observaciones</th></tr></thead><tbody>'+
+      b.doses.map(row=>'<tr>'+row.map(s=>'<td>'+e(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    if(b.avk) body+='<p class="avk">'+e(b.avk)+'</p>';
+    if(b.trials) body=obtenerTablaComparativaHTMLParaImprimir()+paragraphs(b.evidence);
+    return '<section class="'+b.kind+'">'+(b.title?'<h2>'+e(b.title)+'</h2>':'')+body+'</section>';
+  }).join('');
+}
+
 function construirTextoCopiaRecomendaciones(texto, opciones = {}){
   const incluirDisclaimer = opciones.incluirDisclaimer !== false;
 
@@ -5118,15 +5242,14 @@ function construirTextoCopiaRecomendaciones(texto, opciones = {}){
 
   let cuerpo = texto
     ? limpiarTextoParaCopia(texto)
-    : construirCuerpoClinicoDesdeDOM(opciones.incluirDatos !== false);
+    : opciones.incluirDatos === false ? construirCuerpoClinicoDesdeDOM(false) : textoInformeFA(crearInformeFA());
 
   cuerpo = limpiarTextoParaCopia(cuerpo);
   cuerpo = eliminarDisclaimerDeTexto(cuerpo);
   cuerpo = quitarTituloInicialDuplicado(cuerpo, tituloEscenario);
 
   const salida = [
-    'IctusGPS | ' + nombrePagina + ' | Fecha: ' + fecha,
-    '____________________________________________________________',
+    ...(opciones.incluirDatos===false ? ['IctusGPS | ' + nombrePagina + ' | Fecha: ' + fecha,'____________________________________________________________'] : ['IctusGPS · Fecha: ' + fecha]),
     '',
     tituloEscenario,
     '',
@@ -5203,58 +5326,6 @@ function extraerPartesTextoCopia(texto){
   };
 }
 
-function convertirCuerpoRecomendacionAHTML(texto){
-  const lineas = String(texto || '').split('\n');
-  const tablaComparativaHTML = obtenerTablaComparativaHTMLParaImprimir();
-
-  let html = '';
-  let ulAbierta = false;
-  let dentroComparativa = false;
-
-  const cerrarUl = () => {
-    if (ulAbierta){
-      html += '</ul>';
-      ulAbierta = false;
-    }
-  };
-
-  lineas.forEach(lineaOriginal => {
-    const linea = cleanVisibleText(lineaOriginal);
-
-    if (!linea){
-      cerrarUl();
-      return;
-    }
-
-    if (/^-\s+/.test(linea)){
-      if (dentroComparativa && tablaComparativaHTML){
-        return;
-      }
-
-      if (!ulAbierta){
-        html += '<ul>';
-        ulAbierta = true;
-      }
-
-      html += '<li>' + escaparHTML(linea.replace(/^-\s+/, '')) + '</li>';
-      return;
-    }
-
-    cerrarUl();
-
-    const tituloSeccion = linea.toUpperCase();
-    dentroComparativa = /^COMPARATIVA DE ESTRATEGIAS$/.test(tituloSeccion);
-
-    html += '<h2 class="print-section-title">' + escaparHTML(tituloSeccion) + '</h2>';
-
-    if (dentroComparativa && tablaComparativaHTML){
-      html += tablaComparativaHTML;
-    }
-  });
-
-  cerrarUl();
-  return html;
-}
 
 function imprimirTextoRecomendacion(texto){
   if (!__lastReport){
@@ -5269,21 +5340,13 @@ function imprimirTextoRecomendacion(texto){
     return;
   }
 
-    const cuerpoHTML = convertirCuerpoRecomendacionAHTML(partes.cuerpo);
+  const cuerpoHTML = htmlInformeFA(crearInformeFA());
   const disclaimer = obtenerDisclaimerIctusGPS();
-
-  let logoIctusGPS = new URL("../img/topbar.png", window.location.href).href;
-  let iconoPagina = new URL("../iconos/anticoagulacion.png", window.location.href).href;
 
   const esAndroidCapacitor =
     window.Capacitor &&
     typeof window.Capacitor.getPlatform === "function" &&
     window.Capacitor.getPlatform() === "android";
-
-  if (esAndroidCapacitor) {
-    logoIctusGPS = "file:///android_asset/public/img/topbar.png";
-    iconoPagina = "file:///android_asset/public/iconos/anticoagulacion.png";
-  }
 
   const htmlImpresion = `<!doctype html>
 <html lang="es">
@@ -5609,6 +5672,39 @@ function imprimirTextoRecomendacion(texto){
     display:table-header-group;
   }
 }
+  body{font-size:10.5pt;line-height:1.24;color:#17283b}
+  .print-header{padding:7px 10px;margin-bottom:9px}
+  .print-scenario-title{font-size:13pt;padding-bottom:5px;margin:0 0 7px}
+  main h2{color:#143e69;font-size:11.5pt;margin:7px 0 4px;break-after:avoid}
+  main p{margin:2px 0;break-inside:avoid;overflow-wrap:anywhere}
+  .patient{font-weight:bold;margin:5px 0}
+  .decision{border-left:3px solid #185786;background:#f0f6fc;padding:6px 10px;margin:7px 0}
+  .decision h2{margin:0;font-size:9pt;letter-spacing:.04em;text-transform:uppercase}
+  .decision p:first-of-type{font-size:12pt;font-weight:bold}
+  .decision.urgent{border-color:#9c1c24;background:#fff2f1;color:#78141a}
+  .decision.review,.decision.choice{border-color:#a1620e;background:#fff7e8}
+  .decision.neutral{border-color:#516279;background:#f4f6f7}
+  .safety p,.risk p,section[class=""] p{padding-left:12px;text-indent:-12px}
+  .safety p:before,.risk p:before,section[class=""] p:before{content:"• ";color:#28567b}
+  .metrics{break-inside:avoid}
+  .metrics p{display:inline-block;width:25%;background:#eef5fb;text-align:center;padding:6px 0;font-weight:bold;color:#103e6b}
+  .doses{break-inside:avoid}
+  .doses:last-child,.avk{break-after:avoid}
+  .rx{width:100%;border-collapse:collapse;font-size:10.5pt}
+  .rx thead{display:table-header-group}
+  .rx tr,.avk{break-inside:avoid}
+  .rx td,.rx th{padding:4px 7px;border-bottom:1px solid #c7d7e5;text-align:left;vertical-align:top}
+  .rx th,.avk{background:#edf4fb;color:#123e65}
+  .rx td:nth-child(-n+2){font-weight:bold}
+  .rx td:nth-child(-n+3){white-space:nowrap}
+  .rx td:last-child{overflow-wrap:anywhere}
+  .avk{padding:5px 7px}
+  .annex{break-before:page;font-size:10pt}
+  .annex p{margin:6px 0}
+  .annex table{width:100%;table-layout:auto}
+  .annex th,.annex td{padding:4px 3px}
+  .print-disclaimer{margin-top:11px;padding:6px 8px;background:#f6f7f8;border:1px solid #c5cdd5}
+  .print-disclaimer strong,.print-disclaimer p{color:#435369;font-size:9pt;line-height:1.25}
 </style>
 </head>
 <body>
@@ -5618,11 +5714,8 @@ function imprimirTextoRecomendacion(texto){
         <td>
           <div class="print-wrap">
             <div class="print-header">
-              <div>
-                <img src="${logoIctusGPS}" class="print-logo" alt="IctusGPS">
-              </div>
+              <strong style="font-size:13pt">IctusGPS</strong>
               <div class="print-center">
-                <img src="${iconoPagina}" class="print-page-icon" alt="">
                 <span>${escaparHTML(partes.nombrePagina)}</span>
               </div>
               <div class="print-date">Fecha: ${escaparHTML(partes.fecha)}</div>
