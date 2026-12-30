@@ -1357,6 +1357,11 @@ body {
 #fa-entry .fa-context{display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:8px;border-top:1px solid #cedff0}
 #fa-entry .fa-context label{margin:0;font-size:.84rem}
 #fa-entry #afContext{background:transparent;color:#075b9d;cursor:pointer;font-size:.9rem;border:0;padding:6px 0;width:auto;max-width:100%}
+#fa-entry .va-ef{display:flex;align-items:center;gap:8px;margin:2px 0 7px 25px}
+#fa-entry .va-ef label{font-size:.87rem;margin:0;color:#355975}
+#fa-entry .va-ef select{font-size:.88rem;width:auto;max-width:100%;padding:5px 7px}
+#fa-entry #reviewEF{border:1px solid #aac9e6;background:#eef6ff;color:#104472;padding:6px 10px;border-radius:8px;font-size:.88rem;white-space:normal;cursor:pointer}
+#fa-summary .va-pending{font-size:.8rem;color:#824400;font-weight:bold}
 .fa-pair,.fa-safety{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #fa-entry .fa-pair .card{margin:0}
 #fa-entry .fa-bleed{background:#fff7f6;border-color:#be5459}
@@ -1573,6 +1578,10 @@ body {
 <label class="row" for="cDiab"><input
                 id="cDiab" type="checkbox"> Diabetes</label>
 <div class="row infoRow"><input type="checkbox" id="cCongest"><label class="infoLabel" for="cCongest">Insuficiencia cardiaca</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Insuficiencia cardiaca">i</button><span class="infoBubble" role="tooltip">Insuficiencia cardiaca clínica con cualquier FEVI o disfunción asintomática con FEVI ≤40 %</span></span></div>
+<div class="va-ef">
+  <label for="rateEF">FEVI</label>
+  <select id="rateEF"><option value="">Por confirmar</option><option value="low">≤40 %</option><option value="preserved">>40 %</option></select>
+</div>
 <div class="row infoRow"><input type="checkbox" id="cVasc"><label class="infoLabel" for="cVasc">Enfermedad vascular</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Enfermedad vascular">i</button><span class="infoBubble" role="tooltip">Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</span></span></div>
 <h3>Antecedentes embólicos</h3>
 <label class="row"><input id="cStroke" type="checkbox"> Ictus isquémico previo</label><div id="cStrokeDetails" hidden>
@@ -2060,9 +2069,8 @@ Obesidad de clase III (IMC ≥40 kg/m²)
       Diltiazem
     </label>
 <div id="rateDetails" hidden>
-<label for="rateEF">FEVI para verapamilo o diltiazem</label>
-<select id="rateEF"><option value="">Por confirmar</option><option value="low">≤40 %</option><option value="preserved">>40 %</option></select>
-<small class="muted">Una FEVI ≤40 % marca la disfunción ventricular. Al corregir la FEVI se recupera la selección anterior.</small>
+<button type="button" id="reviewEF" aria-controls="rateEF">Revisar FEVI</button>
+<small class="muted">La FEVI se registra en la escala embólica, junto a insuficiencia cardiaca.</small>
 </div>
 
     <label class="row">
@@ -2215,8 +2223,8 @@ Posaconazol/voriconazol sistémicos
         <div id="fa-summary" hidden>
           <section aria-labelledby="fa-embolic-title">
             <h3 id="fa-embolic-title">Riesgo embólico</h3>
-            <div class="fa-metric"><b>CHA₂DS₂-VA</b><strong id="scoreVA"></strong></div>
-            <p>CHA₂DS₂-VASc <b id="scoreVASc"></b></p>
+            <div class="fa-metric"><b>CHA₂DS₂-VA <span class="va-pending" hidden>(provisional)</span></b><strong id="scoreVA"></strong></div>
+            <p>CHA₂DS₂-VASc <b id="scoreVASc"></b> <span class="va-pending" hidden>(provisional)</span></p>
             <p class="fa-interpretation"><span id="fa-rate" hidden></span><span id="fa-cohort-caption"></span></p>
           </section>
           <section class="fa-haemorrhage" aria-labelledby="fa-bleeding-title">
@@ -4113,6 +4121,7 @@ childC: document.getElementById('condChildC').checked,
   noOACabs:    document.getElementById('condNoOACabs')?.checked  || false
 };
   special.provisionalHB = special.unclassifiedICH || Object.values(special.pendingHistory).some(Boolean);
+  special.provisionalVA = special.pendingHistory.stroke || special.pendingHistory.bp;
   const area = special.rheumatic ? document.getElementById('mitralArea').valueAsNumber : NaN;
   const knownArea = Number.isFinite(area) && area > 0;
   special.mitralByArea = knownArea && area <= 2;
@@ -4171,8 +4180,9 @@ special.glecaprevir = interactions.includes('glecaprevir');
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.otherICH || special.unclassifiedICH || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.procedure || vkaReview || special.valvular || highEmbolicOverride || special.hepaticCheck ||
     special.ichRisk || crcl < 30;
+  const lateStroke = !outsideModel && marked('incidentAF') && marked('cStroke') && marked('postBaselineStroke');
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
-marked('postBaselineStroke') ? 'Sin referencia FinACAF por ictus posterior al periodo basal.' :
+lateStroke ? 'Sin referencia FinACAF por ictus posterior al periodo basal.' :
     marked('cEmbolism') && !marked('cTIA') && !marked('cStroke') ? 'FinACAF no establece una tasa específica para embolia arterial extracraneal aislada.' :
     vasc.va >= 6 ? 'VA de 6 a 8. Se omite la tasa por la incertidumbre de estos estratos en FinACAF.' :
     !marked('incidentAF') || !marked('sameBaseline') || flags.hLabileINR ? 'Sin referencia FinACAF. Confirme los criterios de la cohorte y la puntuación basal tras revisar la edad y los factores actuales.' : '';
@@ -4186,6 +4196,7 @@ const vkaInteractionPresent = interactions.some(id => DRUG_INTERACTIONS[id]?.vka
       // Cabecera
       document.getElementById('scoreVA').textContent=vasc.va;
       document.getElementById('scoreVASc').textContent=vasc.vasc;
+  document.querySelectorAll('#fa-summary .va-pending').forEach(tag=>tag.hidden=!special.provisionalVA);
   document.getElementById('annualStroke').textContent = reference ? fmt(reference[0],1) : NDASH;
 document.getElementById('scoreHASBLED').textContent = hasbled;
   document.getElementById('hbStatus').textContent = special.provisionalHB
@@ -4213,16 +4224,18 @@ const report = {
   const afLabel = {acute:'FA clínica con desencadenante agudo',clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
   report.notes.push(afLabel[afContext] || 'Contexto de FA sin confirmar');
 const vaComponents = [
-  flags.cCongest && 'Insuficiencia cardíaca o disfunción ventricular (1)',
+  flags.cCongest && (document.getElementById('rateEF').value==='low'
+    ? 'Disfunción ventricular por FEVI ≤40 % (1)' : 'Insuficiencia cardíaca o disfunción ventricular (1)'),
   flags.cHTN && 'HTA (1)',
   age >= 75 ? 'Edad ≥75 años (2)' : age >= 65 && 'Edad 65–74 años (1)',
   flags.cDiab && 'Diabetes (1)',
   flags.cStroke && 'Ictus isquémico, AIT o embolia arterial (2 en conjunto)',
   flags.cVasc && 'Enfermedad vascular (1)'
 ].filter(Boolean);
-report.notes.push('Componentes de CHA₂DS₂-VA. ' + (vaComponents.join(' · ') || 'Sin factores puntuables') + '.');
+const emptyVA=special.provisionalVA ? 'Sin factores confirmados. Antecedentes pendientes de aclaración' : 'Sin factores puntuables';
+report.notes.push('Componentes de CHA₂DS₂-VA. ' + (vaComponents.join(' · ') || emptyVA) + '.');
 if (reference) report.notes.push('FinACAF. Primer diagnóstico entre 14 días y un año atrás, sin ACO desde el año previo al diagnóstico. Edad basal ≥20 años y puntuación basal coincidente. Sin ictus isquémico posterior al periodo basal.');
-else if (marked('postBaselineStroke')) report.notes.push('Ictus posterior al periodo basal. Se omite la referencia FinACAF.');
+else if (lateStroke) report.notes.push('Ictus posterior al periodo basal. Se omite la referencia FinACAF.');
 if (special.oncoGI) report.notes.push('Cáncer activo. Revisar localización, lesión residual, plaquetas, procedimientos e interacciones oncológicas. El cáncer puede modificar el riesgo embólico. Las tasas generales no son específicas de esta población.' +
   (special.activeBleed ? ' Priorizar el sangrado activo y reevaluar la lesión tras estabilizar al paciente.' :
   special.tumorRisk === 'clear' ? ' Riesgo significativo de sangrado mayor por la lesión descartado en la valoración actual. Reevaluar si cambia la situación.' : ''));
@@ -5103,8 +5116,9 @@ function construirCuerpoClinicoDesdeDOM(incluirDatos = true){
     if (input.obesityDetail) puntuaciones.push(input.obesityDetail);
   }
   if (__lastReport?.special?.transplant) puntuaciones.push('Trasplante renal');
-  if (scoreVA && scoreVA !== NDASH) puntuaciones.push('CHA2DS2-VA: ' + scoreVA);
-  if (scoreVASc && scoreVASc !== NDASH) puntuaciones.push('CHA2DS2-VASc: ' + scoreVASc);
+  const vaSuffix=__lastReport?.special?.provisionalVA ? ' (provisional)' : '';
+  if (scoreVA && scoreVA !== NDASH) puntuaciones.push('CHA2DS2-VA: ' + scoreVA + vaSuffix);
+  if (scoreVASc && scoreVASc !== NDASH) puntuaciones.push('CHA2DS2-VASc: ' + scoreVASc + vaSuffix);
   if (hasBled && hasBled !== NDASH) puntuaciones.push('HAS-BLED: ' + hasBled);
   if (crcl && crcl !== '-') puntuaciones.push('ClCr: ' + crcl + ' ml/min');
   if (scr && scr !== NDASH) puntuaciones.push('SCr: ' + scr + ' mg/dL');
@@ -5226,7 +5240,11 @@ function crearInformeFA(){
   for(const [status,names] of statuses) precautions.push(status+' · '+names.join(', '));
   section('Precauciones y seguimiento',precautions,'safety');
   const metrics=[['CHA₂DS₂-VA','scoreVA'],['CHA₂DS₂-VASc','scoreVASc'],['HAS-BLED','scoreHASBLED'],['ClCr','crcl']]
-    .filter(([,id])=>valid(val(id))).map(([label,id])=>label+' '+val(id)+(id==='crcl'?' mL/min':id==='scoreHASBLED' && __lastReport.special.provisionalHB?' (provisional)':''));
+    .filter(([,id])=>valid(val(id))).map(([label,id])=>{
+      const provisional = id==='scoreHASBLED' ? __lastReport.special.provisionalHB :
+        (id==='scoreVA'||id==='scoreVASc') && __lastReport.special.provisionalVA;
+      return label+' '+val(id)+(id==='crcl'?' mL/min':provisional?' (provisional)':'');
+    });
   section('Riesgo y función renal',metrics,'metrics');
   const stroke=val('annualStroke');
   section('',[
@@ -5977,7 +5995,6 @@ if (conflict) field.disabled = false;
 else syncMaternalField(field, available);
 
 }
-let priorLateStroke = false;
 let priorVkaFlag = '';
 let manualVkaFlag = '';
 let confirmLabile = false;
@@ -6028,15 +6045,9 @@ function syncCohortContext(){
   document.getElementById('cohortContext').hidden = !show;
   if (!show) document.getElementById('incidentAF').checked = false;
 const after = document.getElementById('postBaselineStroke');
-document.getElementById('postBaselineDetails').hidden = !show || (!marked('incidentAF') && !after.checked) || !marked('cStroke');
-if (!marked('cStroke')) {
-  if (after.checked) priorLateStroke = true;
-  after.checked = false;
-} else if (priorLateStroke) {
-  after.checked = true;
-  priorLateStroke = false;
-  document.getElementById('postBaselineDetails').hidden = !show;
-}
+  // La fecha relativa pertenece al episodio, no al siguiente ictus registrado.
+  if (!marked('cStroke')) after.checked=false;
+  document.getElementById('postBaselineDetails').hidden = !show || !marked('incidentAF') || !marked('cStroke');
   const baseline = document.getElementById('sameBaseline');
   baseline.disabled = !show || !marked('incidentAF') || after.checked;
   if (baseline.disabled) baseline.checked = false;
@@ -6054,6 +6065,11 @@ for (const [unitId, fieldId, label] of [['weightUnit','weight','el peso'],['scrU
   });
 }
 let autoCongest = false;
+document.getElementById('reviewEF').addEventListener('click',()=>{
+  const ef=document.getElementById('rateEF');
+  ef.focus({preventScroll:true});
+  ef.scrollIntoView({block:'center'});
+});
 function syncClinicalDetails(){
 const hcmDetails = document.getElementById('hcmDurationDetails');
 hcmDetails.hidden = fieldContext() !== 'subclinical' || !marked('hcmFA');
@@ -6067,9 +6083,12 @@ for (const [section, active] of [
   if (!active) panel.querySelector('select').selectedIndex = 0;
 }
 const rateActive = !!document.querySelector('.drug-int:is([value="verapamilo"],[value="diltiazem"]):checked');
-for (const id of ['cStroke','cTIA','cHTN','rate']) {
-const section = document.getElementById(id + 'Details');
-section.hidden = id === 'rate' ? !rateActive && document.getElementById('rateEF').value !== 'low' : !marked(id);
+document.getElementById('rateDetails').hidden=!rateActive;
+const ef=document.getElementById('rateEF');
+document.getElementById('reviewEF').textContent='Revisar FEVI · '+ef.selectedOptions[0].textContent;
+for (const id of ['cStroke','cTIA','cHTN']) {
+  const section = document.getElementById(id + 'Details');
+  section.hidden = !marked(id);
 if (section.hidden) section.querySelectorAll('select').forEach(el=>el.selectedIndex=0);
 }
 const lowEF = document.getElementById('rateEF').value === 'low';
@@ -6193,7 +6212,6 @@ syncClinicalDetails();
       ['afContext','age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
       syncObesity();
-priorLateStroke = false;
 priorVkaFlag = '';
 manualVkaFlag = '';
 confirmLabile=false;
@@ -7956,14 +7974,14 @@ window.decorarArticuloFA = decorarArticuloFA;
   search.addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.preventDefault()});
   function summary(id,keys){
     const target = byId(id);
-    target.textContent = Object.entries(keys).filter(([key])=>byId(key).checked).map(([,label])=>label).join(' · ');
+    target.textContent = Object.entries(keys).filter(([key,label])=>label && byId(key).checked).map(([,label])=>label).join(' · ');
     target.hidden = !target.textContent;
   }
   function refresh(ev){
     if(ev?.target.id==='condICHrisk') autoCheckByInputs();
     if(ev?.target.id==='amyloidICH' || !byId('hemStroke').checked)
       byId('fa-amyloid-note').hidden = byId('amyloidICH').checked || !byId('hemStroke').checked;
-    summary('fa-va-auto',{cAge65:'Edad 65–74 años (+1)',cAge75:'Edad ≥75 años (+2)',cSc:'Sexo femenino (+1 solo en VASc)'});
+    summary('fa-va-auto',{cCongest:byId('rateEF').value==='low'?'FEVI ≤40 % · Disfunción ventricular (+1)':'',cAge65:'Edad 65–74 años (+1)',cAge75:'Edad ≥75 años (+2)',cSc:'Sexo femenino (+1 solo en VASc)'});
     summary('fa-hb-auto',{hElder:'Edad >65 años (+1)',hRenal:'Disfunción renal (+1)',hStroke:byId('hStroke').disabled?'Ictus previo (+1)':''});
     const stroke = byId('hStroke');
     stroke.closest('label').hidden = stroke.disabled;
