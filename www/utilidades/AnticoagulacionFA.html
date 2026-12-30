@@ -1408,6 +1408,33 @@ body {
 
 
 </style>
+<style>
+/* Resumen de resultados */
+#resultCard > h2{font-size:1.22rem;margin:0 0 15px;color:#10243e}
+#fa-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:0 0 20px}
+#fa-summary[hidden],#fa-summary [hidden]{display:none!important}
+#fa-summary section{
+  --ink:#165482;--fill:#f0f7ff;--edge:#bfdbf4;
+  padding:15px 16px;background:var(--fill);border:1px solid var(--edge);
+  border-radius:12px;color:#142d49;overflow-wrap:anywhere;line-height:1.4
+}
+#fa-summary .fa-haemorrhage{--ink:#90394d;--fill:#fff6f6;--edge:#efd2d6}
+#fa-summary .fa-kidney{--ink:#116560;--fill:#f0faf9;--edge:#bfe4df}
+#fa-summary h3{font-size:.92rem;color:var(--ink);margin:0 0 7px}
+#fa-summary .fa-metric{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:39px;flex-wrap:wrap}
+#fa-summary strong{font-size:1.8rem;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}
+#fa-summary strong small{font-size:.78rem;letter-spacing:0}
+#fa-summary p{margin:0;font-size:.82rem;line-height:1.5;color:#40566c;text-align:left}
+#fa-summary .fa-interpretation{border-top:1px solid var(--edge);margin-top:11px;padding-top:9px;font-size:.79rem}
+#fa-summary #fa-rate{color:var(--ink);font-weight:bold;display:block;margin-bottom:4px}
+#fa-summary #fa-renal-caption{white-space:pre-line}
+@media(max-width:820px){
+  #fa-summary{grid-template-columns:1fr;gap:10px}
+  #fa-summary section{padding:12px}
+  #fa-summary h3{margin-bottom:0}
+  #fa-summary .fa-interpretation{margin-top:7px;padding-top:7px}
+}
+</style>
 </head>
   <body>
     <!-- SAFE-TOP -->
@@ -2115,30 +2142,33 @@ Posaconazol/voriconazol sistémicos
       <!-- Resultados -->
       <div class="card-result sticky-result result-anchor"
         id="resultCard">
-        <h2 style="margin:0 0 8px;">📊Resultados</h2>
-        <div class="grid g-3">
-          <div>
-            <div><b>CHA<sub>2</sub>DS<sub>2</sub>-VA</b>: <span
-                class="pill ok" id="scoreVA">–</span></div>
-            <div><b>HAS-BLED</b>: <span class="pill ok"
-                id="scoreHASBLED">–</span></div>
-            <div class="muted"><small>CHA<sub>2</sub>DS<sub>2</sub>-VASc:
-
-                <span id="scoreVASc">–</span></small></div>
-            <div><b>ClCr:</b> <span id="crcl">–</span> ml/min</div>
-<div class="muted"><small id="renalDetail"></small></div>
-            <div class="muted"><small>(SCr: <span id="scrConv">–</span>
-                mg/dL)</small></div>
-          </div>
-          <div>
-            <div><b>RI: <span class="pill okr"><span id="annualStroke">–</span></span></b>
-<span class="muted"><small>Ictus isquémico por 100 personas-año sin ACO (cohorte)</small></span></div>
-            <div><b>RS: <span class="pill okr"><span id="annualBleed">–</span></span></b>
-<span class="muted"><small>Sangrado mayor individual sin estimación validada</small></span></div>
-          </div>
+        <h2>Resultados</h2>
+        <div id="fa-summary" hidden>
+          <section aria-labelledby="fa-embolic-title">
+            <h3 id="fa-embolic-title">Riesgo embólico</h3>
+            <div class="fa-metric"><b>CHA₂DS₂-VA</b><strong id="scoreVA"></strong></div>
+            <p>CHA₂DS₂-VASc <b id="scoreVASc"></b></p>
+            <p class="fa-interpretation"><span id="fa-rate" hidden></span><span id="fa-cohort-caption"></span></p>
+          </section>
+          <section class="fa-haemorrhage" aria-labelledby="fa-bleeding-title">
+            <h3 id="fa-bleeding-title">Riesgo hemorrágico</h3>
+            <div class="fa-metric"><b>HAS-BLED</b><strong id="scoreHASBLED"></strong></div>
+            <p>Revisar factores de sangrado</p>
+            <p class="fa-interpretation">La puntuación no proporciona un porcentaje individual validado de sangrado mayor.</p>
+          </section>
+          <section class="fa-kidney" aria-labelledby="fa-renal-title">
+            <h3 id="fa-renal-title">Función renal</h3>
+            <div class="fa-metric"><b>ClCr</b><strong id="fa-renal-value"><span id="fa-clearance"></span> <small>mL/min</small></strong><b id="fa-renal-unavailable" hidden>Sin estimación</b></div>
+            <p>Creatinina <b><span id="fa-creatinine"></span> mg/dL</b></p>
+            <p class="fa-interpretation" id="fa-renal-caption"></p>
+          </section>
         </div>
-<div class="muted" id="riskDetail"></div>
-        <div class="sep"></div>
+        <!-- Valores originales para que los informes conserven formato y precisión. -->
+        <div hidden>
+          <span id="annualStroke"></span><span id="annualBleed"></span>
+          <span id="crcl"></span><span id="scrConv"></span>
+          <span id="renalDetail"></span><span id="riskDetail"></span>
+        </div>
         <div class="comparison-heading">
           <h3 id="comparisonTitle">Comparativa de estrategias</h3>
           <p id="strategyOrder">Los ACOD se muestran por <strong>orden alfabético</strong> dentro de cada grupo de disponibilidad. La posición no indica preferencia clínica.</p>
@@ -3265,11 +3295,32 @@ document.getElementById('comparisonClose').addEventListener('click',()=>document
     /* ===== Estado para informe ===== */
     let __lastReport=null;
 
+// Mostrar únicamente valores ya calculados, conservando los signos de los umbrales.
+function renderResultSummary(reference, outsideModel, cohortLimit){
+  const field = id => document.getElementById(id);
+  const decimal = value => String(value).replace('.', ',');
+  const rate = field('fa-rate');
+  rate.hidden = !reference;
+  rate.textContent = reference
+    ? 'Ictus isquémico sin ACO · ' + decimal(field('annualStroke').textContent) + ' por 100 personas-año (IC 95 % ' +
+      decimal(fmt(reference[1],1)) + '–' + decimal(fmt(reference[2],1)) + ').' : '';
+  field('fa-cohort-caption').textContent = reference
+    ? 'FinACAF 2017–2018 · FA de nuevo diagnóstico, del día 14 hasta un año. Tasa poblacional, sin valor predictivo individual ni indicación de cuándo iniciar el tratamiento.'
+    : outsideModel ? field('riskDetail').textContent : cohortLimit;
+  const clearance = field('crcl').textContent;
+  field('fa-renal-value').hidden = clearance === NDASH;
+  field('fa-renal-unavailable').hidden = clearance !== NDASH;
+  field('fa-clearance').textContent = decimal(clearance);
+  field('fa-creatinine').textContent = decimal(field('scrConv').textContent);
+  field('fa-renal-caption').textContent = field('renalDetail').textContent.replace(' · ', '\n');
+  field('fa-summary').hidden = false;
+}
 function clearResults(){
   resetFeedbackConfirmation();
   document.getElementById('feedbackEmail').value = '';
   document.getElementById('feedbackReason').selectedIndex = 0;
   document.getElementById('feedbackMessage').value = '';
+      document.getElementById('fa-summary').hidden = true;
       ['scoreVA','scoreVASc','annualStroke','scoreHASBLED','annualBleed','crcl','scrConv'].forEach(id=>{document.getElementById(id).textContent=NDASH;});
       document.querySelector('#comparative tbody').innerHTML='';
   document.getElementById('comparative').style.display = '';
@@ -3753,6 +3804,7 @@ document.getElementById('renalDetail').textContent = special.dialysis ? 'Diális
     (reference ? 'FinACAF 2017–2018. FA de nuevo diagnóstico, sin ACO. Desde el día 14 hasta un máximo de un año desde el diagnóstico. IC del 95 % de la tasa por 100 personas-año (' +
       fmt(reference[1],1) + '–' + fmt(reference[2],1) + '). No es una probabilidad individual ni una pauta de inicio.' : cohortLimit) +
     ' HAS-BLED orienta la revisión de factores de sangrado, sin asignar un porcentaje personal.';
+  renderResultSummary(reference, outsideModel, cohortLimit);
 const report = {
   ts:new Date().toISOString(), inputs:{age,sex,weight,weightUnit:wUnit,scr,scrUnit,weightKg},
   renal:{crcl:unreliableCrCl ? null : crcl,scr_mgdl}, scores:{va:vasc.va,vasc:vasc.vasc,hasbled},
