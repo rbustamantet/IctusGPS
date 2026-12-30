@@ -1410,12 +1410,29 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
 <select id="afContext">
 <option value="">Selecciona el contexto…</option>
 <option value="clinical">FA clínica confirmada</option>
+<option value="acute">FA clínica con desencadenante agudo (p. ej., sepsis)</option>
 <option value="subclinical">FA subclínica detectada por dispositivo</option>
 <option value="pending">Detección pendiente de confirmar</option>
 </select>
 
 <label class="row"><input id="ablationFA" type="checkbox"> Ablación de FA prevista o realizada en los últimos dos meses</label>
+<div id="ablationDetails" hidden>
+<label for="ablationPhase">Situación de la ablación</label>
+<select id="ablationPhase">
+  <option value="">Fase por confirmar</option>
+  <option value="planned">Programada</option>
+  <option value="recent">Ya realizada</option>
+</select>
+</div>
 <label class="row"><input id="cardioversionFA" type="checkbox"> Cardioversión prevista o realizada en las últimas cuatro semanas</label>
+<div id="cardioversionDetails" hidden>
+<label for="cardioversionPhase">Situación de la cardioversión</label>
+<select id="cardioversionPhase">
+  <option value="">Fase por confirmar</option>
+  <option value="planned">Programada</option>
+  <option value="recent">Ya realizada</option>
+</select>
+</div>
 <label class="row"><input id="otherOAC" type="checkbox"> Otra indicación vigente de anticoagulación o plan específico en curso</label>
 <label class="row"><input id="stableVKA" type="checkbox"> Tratamiento estable con AVK y buen control del INR</label>
         <div class="sep"></div>
@@ -1615,6 +1632,23 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
 
 <div>
 <label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas &gt;2 veces el límite superior normal (revisión de dabigatrán, independiente de HAS-BLED)</label>
+<div id="liverDetails" hidden>
+  <div id="liverTypeWrap">
+    <label for="liverType">Valoración hepática</label>
+    <select id="liverType">
+      <option value="">Causa o gravedad pendiente</option>
+      <option value="labs">Alteración analítica aislada, sin cirrosis ni insuficiencia hepática</option>
+      <option value="A">Cirrosis Child-Pugh A</option>
+    </select>
+    <small class="muted">Para Child-Pugh B o C, marque la casilla correspondiente arriba.</small>
+  </div>
+  <label for="liverCoag">Coagulopatía hepática con riesgo hemorrágico clínicamente relevante</label>
+  <select id="liverCoag">
+    <option value="">Pendiente de valoración</option>
+    <option value="yes">Presente</option>
+    <option value="no">Descartada</option>
+  </select>
+</div>
 <label class="row" for="condActiveBleed"><input id="condActiveBleed" type="checkbox"> Sangrado mayor activo o no controlado</label>
 <div class="muted" id="urgentBleed" role="alert" hidden>⚠️ Sangrado mayor activo. Atención urgente. No esperar al cálculo para actuar.</div>
 <div class="row infoRow">
@@ -2017,6 +2051,7 @@ Posaconazol/voriconazol sistémicos
 
 <div class="feedback-form-wrap" id="feedbackFormWrap">
   <h3 style="margin:0 0 10px;">Comunicar resultado no adecuado</h3>
+<small class="muted">Al cambiar los datos del paciente o recalcular se borrará este borrador.</small>
 
   <div class="feedback-form-grid">
     <div>
@@ -2104,6 +2139,19 @@ function closeFeedbackForm(){
     preview.innerHTML = '';
   }
 }
+
+function resetFeedbackConfirmation(){
+  document.getElementById('feedbackConsent').checked = false;
+  const preview = document.getElementById('feedbackPreview');
+  preview.classList.remove('show');
+  preview.replaceChildren();
+}
+for (const id of ['feedbackEmail','feedbackReason','feedbackMessage']) {
+  for (const event of ['input','change']) document.getElementById(id).addEventListener(event,resetFeedbackConfirmation);
+}
+document.getElementById('feedbackConsent').addEventListener('change',event=>{
+  if (!event.target.checked) resetFeedbackConfirmation();
+});
 
 function validateFeedbackForm(){
   const email = document.getElementById('feedbackEmail')?.value.trim() || '';
@@ -2356,7 +2404,7 @@ const trialEffects = {
   const scrMicromol = scrUnit === 'umol' ? scr : scr * 88.4;
   field('hRenal').checked = field('condDialysis').checked || field('condTransplant').checked ||
     (Number.isFinite(scrMicromol) && scrMicromol > 200);
-  const hepatic = field('condChildB').checked || field('condChildC').checked;
+  const hepatic = field('condChildB').checked || field('condChildC').checked || field('liverType').value === 'A';
   field('hLiver').checked = hepatic || manualLiver;
   field('hLiver').disabled = hepatic;
   field('urgentBleed').hidden = !field('condActiveBleed').checked;
@@ -3019,6 +3067,10 @@ if (!isAvoided("Dabigatrán")) {
     let __lastReport=null;
 
 function clearResults(){
+  resetFeedbackConfirmation();
+  document.getElementById('feedbackEmail').value = '';
+  document.getElementById('feedbackReason').selectedIndex = 0;
+  document.getElementById('feedbackMessage').value = '';
       ['scoreVA','scoreVASc','annualStroke','scoreHASBLED','annualBleed','crcl','scrConv'].forEach(id=>{document.getElementById(id).textContent=NDASH;});
       document.querySelector('#comparative tbody').innerHTML='';
   document.getElementById('comparative').style.display = '';
@@ -3076,6 +3128,14 @@ function concurrentAlerts(drugs, special) {
     if (selected('ciclosporina')) alerts.push('Evitar tacrólimus y ciclosporina simultáneos por riesgo de nefrotoxicidad.');
     if (alerts.length) alerts.push('Revisar de inmediato con el equipo responsable del inmunosupresor o trasplante. Comprobar niveles y función renal. No suspender el inmunosupresor por cuenta propia.');
   }
+  if (selected('ciclosporina')) {
+    const inhibitors = names(['ritonavir','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
+    const reducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital']);
+    if (selected('hypericum')) alerts.push('Ciclosporina e hipérico (hierba de San Juan). Combinación contraindicada por descenso de la exposición a ciclosporina y riesgo de rechazo en trasplante.');
+    if (inhibitors) alerts.push('Ciclosporina. Posible aumento de niveles y toxicidad con ' + inhibitors + '.');
+    if (reducers) alerts.push('Ciclosporina. Riesgo de pérdida de eficacia con ' + reducers + '.');
+    if (selected('hypericum') || inhibitors || reducers) alerts.push('Revisión inmediata con el equipo de trasplante o el prescriptor de ciclosporina. Comprobar niveles y función renal. No modificar la medicación por cuenta propia.');
+  }
   if (selected('dronedarona')) {
     const conflicts = names(['amiodarona','quinidina','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
     if (special.dronedaroneReasons.length) alerts.push('Dronedarona contraindicada por ' + special.dronedaroneReasons.join(' y ') + '. Revisar con el prescriptor y recalcular la pauta tras confirmar la medicación vigente.');
@@ -3108,6 +3168,8 @@ function showSafetyStop(report) {
     special.childC ? 'Child-Pugh C. Sin pauta oral estándar' :
     special.dialysis ? 'Diálisis. Valoración especializada' :
   special.drugAlerts.length ? 'Revisión prioritaria de la medicación' :
+    special.liverHold ? 'Revisión hepática antes de elegir la pauta' :
+    afReview === 'acute' ? 'FA con desencadenante agudo. Valoración individualizada' :
   special.mitralReview ? 'Confirmar la valoración mitral' :
   special.procedure ? 'Revisar la indicación y el plan de anticoagulación' :
     special.apsReview ? 'SAF en valoración por Hematología' :
@@ -3122,9 +3184,25 @@ function showSafetyStop(report) {
       ' atención urgente, interrumpir temporalmente el anticoagulante en curso (AVK o ACOD), controlar el foco y valorar reversión según gravedad, fármaco, última dosis y protocolo local.');
     parts.push('Reevaluar el inicio o reinicio solo tras controlar la causa y valorar los riesgos con el equipo especialista.');
   }
+  if (special.atrialClot) parts.push('El trombo auricular izquierdo contraindica la ablación de FA por catéter. Aplazar cualquier ablación electiva hasta confirmar por imagen la resolución del trombo.');
   if (special.procedure) {
-    if (special.ablation) parts.push('Ablación de FA. Seguir el protocolo periprocedimiento. Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.');
-    if (special.cardioversion) parts.push('Cardioversión. Verificar la protección antes del procedimiento. Después se recomiendan al menos cuatro semanas en la mayoría de los pacientes. Revisar las excepciones con Cardiología según duración de la FA y riesgo embólico.');
+    const protection = 'Comprobar la adherencia al ACOD o el INR en rango terapéutico con AVK durante todo el periodo. Si hay dudas, revisar con Cardiología antes de proceder.';
+    if (special.ablation) {
+      const phase = special.ablationPhase;
+      parts.push(phase === 'recent' ? 'Ablación de FA reciente.' : phase === 'planned' ? 'Ablación de FA programada.' : 'Ablación de FA. Confirmar si está pendiente o ya se realizó.');
+      if (phase !== 'recent' && !special.atrialClot) parts.push('Antes de la ablación por catéter, si hay riesgo embólico elevado, verificar al menos tres semanas completas de anticoagulación terapéutica. ' + protection);
+      parts.push('Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.');
+    }
+    if (special.cardioversion) {
+      const phase = special.cardioversionPhase;
+      parts.push(phase === 'recent' ? 'Cardioversión reciente.' : phase === 'planned' ? 'Cardioversión programada.' : 'Cardioversión. Confirmar si está pendiente o ya se realizó.');
+      if (phase !== 'recent') {
+        parts.push('Ante inestabilidad hemodinámica por FA, no demorar la cardioversión eléctrica urgente.');
+        if (special.atrialClot) parts.push('Aplazar la cardioversión electiva hasta confirmar la resolución del trombo.');
+        else parts.push('Para cardioversión electiva con FA de más de 24 horas o duración incierta, verificar al menos tres semanas de anticoagulación terapéutica o descartar trombo mediante ecocardiografía transesofágica. ' + protection);
+      }
+      parts.push('Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes. Revisar las excepciones con Cardiología según duración de la FA y riesgo embólico.');
+    }
     if (special.otherOAC) parts.push('Otra indicación vigente. Confirmar el motivo, tratamiento y duración con el equipo responsable.');
     parts.push(noOAC_byHighBleed ? 'La seguridad hemorrágica tiene prioridad sobre el plan habitual. Reevaluarlo con el equipo responsable.' :
       'La escala de FA por sí sola no determina la suspensión. Confirmar el plan y reevaluar por separado la prevención a largo plazo.');
@@ -3134,6 +3212,12 @@ function showSafetyStop(report) {
     parts.push('Confirmar la administración simultánea y revisar de forma prioritaria con el prescriptor antes de seleccionar una pauta. La alerta no anula otras indicaciones de anticoagulación.');
   }
   if (special.mitralReview) parts.push('Estenosis mitral reumática. Confirmar el área y la gravedad con Cardiología antes de elegir el anticoagulante. Un área superior a 2 cm² no confirma por sí sola la idoneidad de un ACOD.');
+  if (special.poorINR) parts.push('Dificultad de seguimiento del INR. Si se requiere AVK, asegurar un circuito de monitorización antes de decidir.');
+  if (afReview === 'acute') parts.push('Tratar el desencadenante agudo. En la sepsis aguda el balance entre beneficio y riesgo de anticoagular por FA es incierto. Tras corregir el desencadenante, reevaluar con el paciente la prevención a largo plazo según riesgo embólico, recurrencia, sangrado y preferencias.');
+  if (special.liverHold) parts.push(special.liverCoag === 'yes'
+    ? 'Coagulopatía hepática con riesgo hemorrágico clínicamente relevante. Evitar ACOD y revisar con el especialista la seguridad de cualquier anticoagulación.'
+    : 'Antes de proponer dosis, distinguir alteración analítica aislada y cirrosis, precisar Child-Pugh si procede y descartar coagulopatía hepática con riesgo hemorrágico clínicamente relevante.');
+  if (special.childB) parts.push('Child-Pugh B. Evitar rivaroxabán.');
   if (special.renalUnstable) parts.push('Posible lesión renal aguda o función renal incierta. No utilizar Cockcroft-Gault para dosificar. Revisar de inmediato el tratamiento y la evolución renal antes de decidir la pauta.');
   if (special.pregnancy) parts.push('Embarazo actual o posible. Confirmar la gestación. Los ACOD están contraindicados durante el embarazo. El umbral CHA₂DS₂-VA ≥2 no está validado en gestantes. Individualizar la indicación, la pauta y la duración con Obstetricia y Cardiología.');
   if (special.lactation) parts.push('Lactancia actual. Comprobar la compatibilidad de cada fármaco con el equipo especialista. Edoxabán está contraindicado.');
@@ -3163,7 +3247,7 @@ function showSafetyStop(report) {
     '. Con FA clínica se indican AVK si se puede anticoagular. Revisar con Cardiología.'));
   if (special.mitralEmbolic) parts.push('Con estenosis mitral y trombo auricular izquierdo o embolia sistémica previa, evaluar de forma prioritaria la indicación independiente de la FA. En la estenosis reumática puede estar indicada la anticoagulación incluso en ritmo sinusal.');
   if (special.dialysis) parts.push('En diálisis, Cockcroft-Gault no guía la dosis. El beneficio neto es incierto. Individualizar la decisión con Nefrología.');
-  if (special.childC) parts.push('La hepatopatía Child-Pugh C requiere valoración especializada. No se establece una jerarquía terapéutica.');
+  if (special.childC) parts.push('La hepatopatía Child-Pugh C requiere valoración especializada. El acenocumarol está contraindicado en insuficiencia hepática grave. No se establece una jerarquía terapéutica.');
 
   parts.push('No se propone ningún fármaco ni dosis de forma automática.');
   document.getElementById('clinicalBannerZone').innerHTML = '<div class="clinicalBanner">⚠️ ' + title + '</div>';
@@ -3208,6 +3292,8 @@ function displayMeasure(value, decimals, thresholds){
   dialysis: document.getElementById('condDialysis').checked,
   transplant: document.getElementById('condTransplant').checked,
     ablation: marked('ablationFA'), cardioversion: marked('cardioversionFA'), otherOAC: marked('otherOAC'),
+    ablationPhase: document.getElementById('ablationPhase').value,
+    cardioversionPhase: document.getElementById('cardioversionPhase').value,
     stableVKA: marked('stableVKA'),
   activeBleed: document.getElementById('condActiveBleed').checked,
   dysphagia:   document.getElementById('condDysphagia')?.checked || false,
@@ -3255,6 +3341,9 @@ childC: document.getElementById('condChildC').checked,
   const afContext = fieldContext();
   special.afReview = afContext === 'clinical' ? '' : afContext || 'pending';
   special.hepaticCheck = flags.hLiver || marked('hepaticEnzymes');
+  const liverType = special.childC ? 'C' : special.childB ? 'B' : document.getElementById('liverType').value;
+  special.liverCoag = document.getElementById('liverCoag').value;
+  special.liverHold = special.hepaticCheck && !special.childC && (!liverType || special.liverCoag !== 'no');
 const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ichPrev;
   special.procedure = special.ablation || special.cardioversion || special.otherOAC;
   const useScore = !special.procedure && !special.afReview && !special.valvular && !highEmbolicOverride;
@@ -3273,9 +3362,9 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
     special.childC && 'insuficiencia hepática grave'].filter(Boolean);
   const dabRestriction = dabigatranRestriction(interactions, crcl, !unreliableCrCl, special);
   special.drugAlerts = concurrentAlerts(interactions, special);
-  const blocked = special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
+  const blocked = special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.renalReview || Boolean(special.afReview);
-  const outsideModel = blocked || special.stableVKA || special.valvular || highEmbolicOverride || special.childB ||
+  const outsideModel = blocked || special.stableVKA || special.valvular || highEmbolicOverride || special.hepaticCheck ||
     special.ichRisk || crcl < 30;
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
     marked('cEmbolism') && !marked('cTIA') && !marked('cStroke') ? 'FinACAF no establece una tasa específica para embolia arterial extracraneal aislada.' :
@@ -3312,8 +3401,13 @@ const report = {
   special,interactions,noOAC_byLowRisk,noOAC_byHighBleed,considerOAC_byBorderline,
   notes:interactions.map(id=>DRUG_INTERACTIONS[id]?.vkaNote).filter(Boolean)
 };
-  const afLabel = {clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
+  const afLabel = {acute:'FA clínica con desencadenante agudo',clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
   report.notes.push(afLabel[afContext] || 'Contexto de FA sin confirmar');
+  if (special.hepaticCheck && !special.childC) {
+    if (liverType === 'A') report.notes.push('Cirrosis Child-Pugh A. Revisar la función hepática y utilizar con precaución los ACOD elegibles.');
+    if (liverType === 'labs') report.notes.push('Alteración analítica aislada sin cirrosis ni insuficiencia hepática.');
+    if (special.liverCoag === 'no') report.notes.push('Coagulopatía hepática con riesgo hemorrágico relevante descartada.');
+  }
   if (weightKg > 120) report.notes.push('Peso superior a 120 kg. Revisar el peso empleado en el cálculo renal y la evidencia en pesos extremos.');
   if (marked('cStroke')) report.notes.push('Ictus isquémico. La indicación a largo plazo no fija el momento de inicio. Si es reciente, individualizar según tamaño, gravedad, neuroimagen y transformación hemorrágica.');
   const bleedingActions = {
@@ -3333,9 +3427,13 @@ const report = {
     'Área mitral de ' + String(area).replace('.', ',') + ' cm².' : 'Área mitral no confirmada.'));
   if (dabRestriction.text) report.notes.push(dabRestriction.text);
   if (special.cycloDose > 0) report.notes.push('Ciclosporina estable, ' + special.cycloDose + ' mg/día. Revisar la combinación con glecaprevir/pibrentasvir y vigilar la función hepática.');
-  if (special.stableVKA && !special.pregnancy && !noOAC_byHighBleed && !special.drugAlerts.length) report.notes.push('AVK estable con buen control del INR. Revisar el tiempo en rango y el beneficio de mantenerlo antes de plantear un cambio.');
-  if (age >= 75 && special.polypharm && !special.valvular && !special.pregnancy && !noOAC_byHighBleed && !special.drugAlerts.length)
-    report.notes.push('Polimedicación a partir de 75 años. Valorar fragilidad. Si hay fragilidad y buen control estable con AVK, considerar mantenerlo tras revisar interacciones. La preferencia al iniciar no implica cambiar un AVK estable.');
+  const reviewStableVKA = !blocked && !special.valvular && !special.hepaticCheck && !special.ichRisk &&
+    !special.congenital && !special.atrialClot && !special.obstetricAPS && !flags.hLabileINR &&
+    !special.poorINR && !noOAC_byLowRisk;
+  if (reviewStableVKA && special.stableVKA) report.notes.push('AVK estable con buen control del INR. Revisar el tiempo en rango y el beneficio de mantenerlo antes de plantear un cambio.');
+  if (age >= 75 && special.polypharm && reviewStableVKA)
+    report.notes.push('Polimedicación a partir de 75 años. Valorar fragilidad e interacciones.' +
+      (special.stableVKA ? ' Si hay fragilidad y buen control estable con AVK, considerar mantenerlo tras revisar interacciones. La preferencia al iniciar no implica cambiar un AVK estable.' : ''));
   if (marked('hepaticEnzymes')) report.notes.push('Enzimas hepáticas elevadas. Este dato aislado no suma un punto en HAS-BLED.');
 const contextLabels = {
   cStroke:'Ictus isquémico previo', cTIA:'AIT previo', cEmbolism:'Embolia arterial sistémica',
@@ -3361,7 +3459,7 @@ if (blocked) {
     report.notes.push('Si la contraindicación es persistente, valorar alternativas en un centro especializado tras estudiar el mecanismo embólico y las demás indicaciones de anticoagulación.');
 };
 if (blocked) return showSafetyStop(report);
-  const deferPreference = special.stableVKA || (age >= 75 && special.polypharm) || special.childB || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
+  const deferPreference = special.stableVKA || (age >= 75 && special.polypharm) || special.hepaticCheck || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
 const noOAC = noOAC_byLowRisk;
 
 
@@ -4792,6 +4890,18 @@ for (const [unitId, fieldId, label] of [['weightUnit','weight','el peso'],['scrU
     showToast('Introduce de nuevo ' + label + ' en ' + selector.selectedOptions[0].textContent + '.', 'warn');
   });
 }
+function syncClinicalDetails(){
+  for (const id of ['ablation','cardioversion']) {
+    const active = marked(id + 'FA');
+    document.getElementById(id + 'Details').hidden = !active;
+    if (!active) document.getElementById(id + 'Phase').selectedIndex = 0;
+  }
+  const hepatic = (marked('hLiver') || marked('hepaticEnzymes')) && !marked('condChildC');
+  document.getElementById('liverDetails').hidden = !hepatic;
+  document.getElementById('liverTypeWrap').hidden = marked('condChildB');
+  if (!hepatic || marked('condChildB')) document.getElementById('liverType').selectedIndex = 0;
+  if (!hepatic) document.getElementById('liverCoag').selectedIndex = 0;
+}
 function onPatientEdit(event){
   if (__lastReport) clearResults();
   document.getElementById('calcMsg').textContent = '';
@@ -4810,13 +4920,20 @@ function onPatientEdit(event){
   if (event.target.checked && apsInputs.includes(id)) {
     for (const other of apsInputs) if (other !== id) document.getElementById(other).checked = false;
   }
+  if (['hLiver','hepaticEnzymes','condChildB','condChildC'].includes(id)) {
+    document.getElementById('liverType').selectedIndex = 0;
+    document.getElementById('liverCoag').selectedIndex = 0;
+  }
+  if (id === 'liverType') document.getElementById('liverCoag').selectedIndex = 0;
   if (['age','sex','weight','weightUnit','scr','scrUnit','condDialysis','condTransplant',
-       'cStroke','hStroke','hemStroke','condGIbleed','condICHprev','cHTN','hHTN','hBleed',
-       'condChildB','condChildC','condActiveBleed','hLiver'].includes(id)) autoCheckByInputs();
+      'cStroke','hStroke','hemStroke','condGIbleed','condICHprev','cHTN','hHTN','hBleed',
+      'condChildB','condChildC','condActiveBleed','hLiver','hepaticEnzymes','liverType'].includes(id)) autoCheckByInputs();
+  syncClinicalDetails();
 }
 patientForm.addEventListener('input', onPatientEdit);
 patientForm.addEventListener('change', onPatientEdit);
 readPatient();
+syncClinicalDetails();
 
     document.getElementById('btnCalc').addEventListener('click',e=>{
   e.preventDefault();
@@ -4836,11 +4953,11 @@ readPatient();
   syncObstetricHistory();
       clearResults();
       readPatient();
-document.getElementById('feedbackReason').selectedIndex = 0;
-document.getElementById('feedbackMessage').value = '';
-document.getElementById('feedbackConsent').checked = false;
+  document.getElementById('liverType').selectedIndex = 0;
+  document.getElementById('liverCoag').selectedIndex = 0;
+  syncClinicalDetails();
 
-      manualBleed = false;
+  manualBleed = false;
       manualLiver = false;
       autoCheckByInputs();
 
