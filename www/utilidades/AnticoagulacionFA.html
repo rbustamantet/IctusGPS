@@ -1631,7 +1631,9 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
 </div>
 
 <div>
-<label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas &gt;2 veces el límite superior normal (revisión de dabigatrán, independiente de HAS-BLED)</label>
+<label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas (incluidas ALT o AST) &gt;2 veces el límite superior normal</label>
+<label class="row"><input id="liverBilirubin" type="checkbox"> Bilirrubina total ≥1,5 veces el límite superior normal</label>
+<small class="muted">Revise por separado los criterios hepáticos de HAS-BLED. Un valor aislado no suma un punto.</small>
 <div id="liverDetails" hidden>
   <div id="liverTypeWrap">
     <label for="liverType">Valoración hepática</label>
@@ -1877,6 +1879,10 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
       <input type="checkbox" class="drug-int" value="dronedarona">
       Dronedarona
     </label>
+<div id="dronedaroneDetails" hidden>
+  <label class="row"><input type="checkbox" id="permanentAF"> FA permanente de al menos 6 meses o duración desconocida sin intención de restaurar el ritmo sinusal</label>
+  <small class="muted">La dronedarona está contraindicada en esta situación.</small>
+</div>
 
     <label class="row">
       <input type="checkbox" class="drug-int" value="quinidina">
@@ -3122,20 +3128,31 @@ function concurrentAlerts(drugs, special) {
   ).join(', ');
   const inducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital','hypericum']);
   if (selected('tacrolimus')) {
-    const inhibitors = names(['ritonavir','claritromicina','ketoconazol','itraconazol','otrosAzoles']);
+    const inhibitors = names(['ritonavir','eritromicina','claritromicina','ketoconazol','itraconazol','otrosAzoles']);
     if (inhibitors) alerts.push('Tacrólimus. Evitar el uso simultáneo con ' + inhibitors + ' por riesgo de toxicidad grave.');
+    if (selected('eritromicina')) alerts.push('Eritromicina puede elevar rápidamente el tacrólimus. Si la asociación es imprescindible, coordinar monitorización estrecha de niveles y función renal con el especialista.');
+    const monitor = names(['amiodarona','fluconazol','diltiazem','verapamilo','dronedarona']);
+    if (monitor) special.monitoring.push('Tacrólimus. Posible aumento de niveles con ' + monitor + '. Coordinar monitorización estrecha de concentraciones y función renal con el prescriptor.');
     if (inducers) alerts.push('Tacrólimus. Evitar el uso simultáneo con ' + inducers + ' por descenso de la exposición y riesgo de rechazo en trasplante.');
     if (selected('ciclosporina')) alerts.push('Evitar tacrólimus y ciclosporina simultáneos por riesgo de nefrotoxicidad.');
     if (alerts.length) alerts.push('Revisar de inmediato con el equipo responsable del inmunosupresor o trasplante. Comprobar niveles y función renal. No suspender el inmunosupresor por cuenta propia.');
   }
   if (selected('ciclosporina')) {
-    const inhibitors = names(['ritonavir','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
+    const inhibitors = names(['amiodarona','fluconazol','ritonavir','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
+    const monitor = names(['diltiazem','dronedarona']);
+    if (monitor) special.monitoring.push('Ciclosporina. Posible aumento de niveles con ' + monitor + '. Coordinar monitorización estrecha de concentraciones y función renal con el equipo responsable.');
     const reducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital']);
     if (selected('hypericum')) alerts.push('Ciclosporina e hipérico (hierba de San Juan). Combinación contraindicada por descenso de la exposición a ciclosporina y riesgo de rechazo en trasplante.');
     if (inhibitors) alerts.push('Ciclosporina. Posible aumento de niveles y toxicidad con ' + inhibitors + '.');
+    if (selected('fluconazol')) alerts.push('Fluconazol puede más que duplicar la exposición a ciclosporina. Coordinar controles estrechos con el especialista.');
     if (reducers) alerts.push('Ciclosporina. Riesgo de pérdida de eficacia con ' + reducers + '.');
     if (selected('hypericum') || inhibitors || reducers) alerts.push('Revisión inmediata con el equipo de trasplante o el prescriptor de ciclosporina. Comprobar niveles y función renal. No modificar la medicación por cuenta propia.');
   }
+  if (selected('amiodarona') && selected('quinidina'))
+    alerts.push('Amiodarona y quinidina. Combinación contraindicada por riesgo de torsades de pointes. Revisión prioritaria por Cardiología.');
+  const antiarrhythmics = names(['amiodarona','quinidina']);
+  if (selected('ritonavir') && antiarrhythmics)
+    alerts.push('Confirmar el potenciador. Ritonavir está contraindicado con ' + antiarrhythmics + ' por riesgo de arritmias graves. Si es cobicistat, verificar la ficha de la combinación concreta antes de decidir.');
   if (selected('dronedarona')) {
     const conflicts = names(['amiodarona','quinidina','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
     if (special.dronedaroneReasons.length) alerts.push('Dronedarona contraindicada por ' + special.dronedaroneReasons.join(' y ') + '. Revisar con el prescriptor y recalcular la pauta tras confirmar la medicación vigente.');
@@ -3214,6 +3231,10 @@ function showSafetyStop(report) {
   if (special.mitralReview) parts.push('Estenosis mitral reumática. Confirmar el área y la gravedad con Cardiología antes de elegir el anticoagulante. Un área superior a 2 cm² no confirma por sí sola la idoneidad de un ACOD.');
   if (special.poorINR) parts.push('Dificultad de seguimiento del INR. Si se requiere AVK, asegurar un circuito de monitorización antes de decidir.');
   if (afReview === 'acute') parts.push('Tratar el desencadenante agudo. En la sepsis aguda el balance entre beneficio y riesgo de anticoagular por FA es incierto. Tras corregir el desencadenante, reevaluar con el paciente la prevención a largo plazo según riesgo embólico, recurrencia, sangrado y preferencias.');
+  if (afReview === 'acute' && (marked('hcmFA') || marked('amyloidFA'))) {
+    const conditions = ['hcmFA','amyloidFA'].filter(marked).map(id=>structuralFactors[id]).join(' y ');
+    parts.push(conditions + '. Con FA clínica confirmada, tras la estabilización existe indicación de anticoagulación a largo plazo independiente de CHA₂DS₂-VA. Valorar con Cardiología la seguridad, las contraindicaciones y el momento de inicio.');
+  }
   if (special.liverHold) parts.push(special.liverCoag === 'yes'
     ? 'Coagulopatía hepática con riesgo hemorrágico clínicamente relevante. Evitar ACOD y revisar con el especialista la seguridad de cualquier anticoagulación.'
     : 'Antes de proponer dosis, distinguir alteración analítica aislada y cirrosis, precisar Child-Pugh si procede y descartar coagulopatía hepática con riesgo hemorrágico clínicamente relevante.');
@@ -3237,7 +3258,7 @@ function showSafetyStop(report) {
   }
   if (afReview === 'subclinical') parts.push('Confirmar el trazado y valorar la duración y carga de los episodios, el riesgo embólico y el sangrado. La escala aislada no establece la indicación de anticoagulación en FA subclínica.');
   if (afReview === 'pending') parts.push('Revisar el trazado con un profesional antes de aplicar las recomendaciones de FA clínica.');
-  if (!special.activeBleed && afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. No modificar tratamientos existentes basándose en esta detección.');
+  if (!special.activeBleed && afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. Confirmar la pauta con el equipo responsable.');
   if (special.hemStroke) parts.push('Antes de iniciar o reiniciar anticoagulación, revisar con Neurología la fecha, localización, causa, neuroimagen y riesgo de recurrencia. El antecedente aislado no implica una contraindicación permanente.');
   if (special.renalReview) parts.push('ClCr inferior a 15 mL/min. Evitar ACOD y valorar con Nefrología la indicación y los riesgos de un AVK.');
   if (special.mechanical) parts.push(special.pregnancy ? 'Prótesis valvular mecánica. Mantiene una indicación independiente de anticoagulación. Revisión urgente de la pauta con el equipo de embarazo de alto riesgo.' : 'La prótesis valvular mecánica mantiene la indicación crónica de AVK independientemente de la FA o el SAF. Valorar con Cardiología la seguridad y el momento del tratamiento.');
@@ -3340,7 +3361,7 @@ childC: document.getElementById('condChildC').checked,
 
   const afContext = fieldContext();
   special.afReview = afContext === 'clinical' ? '' : afContext || 'pending';
-  special.hepaticCheck = flags.hLiver || marked('hepaticEnzymes');
+  special.hepaticCheck = flags.hLiver || marked('hepaticEnzymes') || marked('liverBilirubin');
   const liverType = special.childC ? 'C' : special.childB ? 'B' : document.getElementById('liverType').value;
   special.liverCoag = document.getElementById('liverCoag').value;
   special.liverHold = special.hepaticCheck && !special.childC && (!liverType || special.liverCoag !== 'no');
@@ -3358,9 +3379,11 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   special.cycloDose = interactions.includes('glecaprevir') && interactions.includes('ciclosporina')
     ? document.getElementById('cycloDose').valueAsNumber : null;
   special.dronedaroneReasons = [flags.cCongest && 'insuficiencia cardiaca o disfunción sistólica ventricular izquierda',
+    interactions.includes('dronedarona') && marked('permanentAF') && 'FA permanente de al menos seis meses o duración desconocida sin intención de restaurar el ritmo sinusal',
     (special.dialysis || (!unreliableCrCl && crcl < 30)) && 'insuficiencia renal grave (ClCr inferior a 30 mL/min)',
     special.childC && 'insuficiencia hepática grave'].filter(Boolean);
   const dabRestriction = dabigatranRestriction(interactions, crcl, !unreliableCrCl, special);
+  special.monitoring = [];
   special.drugAlerts = concurrentAlerts(interactions, special);
   const blocked = special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.renalReview || Boolean(special.afReview);
@@ -3403,6 +3426,13 @@ const report = {
 };
   const afLabel = {acute:'FA clínica con desencadenante agudo',clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
   report.notes.push(afLabel[afContext] || 'Contexto de FA sin confirmar');
+  report.notes.push(...special.monitoring);
+  if (interactions.includes('dronedarona') && !marked('permanentAF'))
+    report.notes.push('Dronedarona. Descartar FA permanente de al menos seis meses o duración desconocida sin intención de restaurar el ritmo sinusal. En ese caso está contraindicada.');
+  if (marked('liverBilirubin')) report.notes.push('Bilirrubina total ≥1,5 veces el límite superior normal.');
+  const liverCaution = liverType === 'A' || liverType === 'labs' || marked('hepaticEnzymes') || marked('liverBilirubin');
+  if (liverCaution && !special.childC && special.liverCoag !== 'yes')
+    report.notes.push('Apixabán y edoxabán. Precaución en Child-Pugh A o B y con ALT o AST >2 veces o bilirrubina total ≥1,5 veces el límite superior normal. Verificar los valores y las contraindicaciones antes de decidir.');
   if (special.hepaticCheck && !special.childC) {
     if (liverType === 'A') report.notes.push('Cirrosis Child-Pugh A. Revisar la función hepática y utilizar con precaución los ACOD elegibles.');
     if (liverType === 'labs') report.notes.push('Alteración analítica aislada sin cirrosis ni insuficiencia hepática.');
@@ -3484,7 +3514,7 @@ const rows=[];
 
   STRATS.forEach(name=>{
     const dose = doseByName.get(name);
-    const trial = !outsideModel && !noOAC && dose && !noDoseEstimate.has(name) ? trialData[name] : null;
+    const trial = !(name === 'Edoxabán' && crcl > 95) && !outsideModel && !noOAC && dose && !noDoseEstimate.has(name) ? trialData[name] : null;
 const hasAvoid = avoid?.[name] && avoid[name].size > 0;
 
 
@@ -3623,7 +3653,7 @@ if (
   addCondition({
     label: "Precaución",
     cls: "tagConsider",
-    tooltip: "ClCr >95 mL/min: posible menor eficacia relativa según advertencia FDA; valorar individualmente y preferir otra opción si es adecuada"
+    tooltip: "ClCr >95 mL/min. Verificar peso, unidades y función renal. En España, evaluar individualmente el riesgo tromboembólico y hemorrágico. Se omiten las tasas globales de ENGAGE AF porque no estiman el efecto en este subgrupo."
   });
 }
 
@@ -3828,6 +3858,8 @@ if (
       age >= 80 && (special.giBleed || special.oncoGI || hasbled >= 3 || (crcl >= 30 && crcl <= 50))) {
     addCondition({label:'Precaución',cls:'tagConsider',tooltip:'A partir de los 80 años se recomienda reducir la dosis. Revisar la función renal, el riesgo hemorrágico y las interacciones.'});
   }
+    if (liverCaution && !special.valvular && !noOAC && !hasAvoid && ['Apixabán','Edoxabán'].includes(name))
+      addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Revisión hepática. Comprobar Child-Pugh, ALT/AST y bilirrubina antes de decidir.'});
   if (hasAvoid) {
     addCondition({label:'Evitar', cls:'tagAvoid', tooltip:Array.from(avoid[name]).join(' · ')});
   }
@@ -4896,7 +4928,10 @@ function syncClinicalDetails(){
     document.getElementById(id + 'Details').hidden = !active;
     if (!active) document.getElementById(id + 'Phase').selectedIndex = 0;
   }
-  const hepatic = (marked('hLiver') || marked('hepaticEnzymes')) && !marked('condChildC');
+  const dronedarone = document.querySelector('.drug-int[value="dronedarona"]').checked;
+  document.getElementById('dronedaroneDetails').hidden = !dronedarone;
+  if (!dronedarone) document.getElementById('permanentAF').checked = false;
+  const hepatic = (marked('hLiver') || marked('hepaticEnzymes') || marked('liverBilirubin')) && !marked('condChildC');
   document.getElementById('liverDetails').hidden = !hepatic;
   document.getElementById('liverTypeWrap').hidden = marked('condChildB');
   if (!hepatic || marked('condChildB')) document.getElementById('liverType').selectedIndex = 0;
@@ -4920,8 +4955,10 @@ function onPatientEdit(event){
   if (event.target.checked && apsInputs.includes(id)) {
     for (const other of apsInputs) if (other !== id) document.getElementById(other).checked = false;
   }
-  if (['hLiver','hepaticEnzymes','condChildB','condChildC'].includes(id)) {
-    document.getElementById('liverType').selectedIndex = 0;
+  if (['hLiver','hepaticEnzymes','liverBilirubin','condChildB','condChildC'].includes(id)) {
+    // Cambiar la analítica no revoca un diagnóstico de cirrosis.
+    const type = document.getElementById('liverType');
+    if (type.value !== 'A' || id === 'condChildB' || id === 'condChildC') type.selectedIndex = 0;
     document.getElementById('liverCoag').selectedIndex = 0;
   }
   if (id === 'liverType') document.getElementById('liverCoag').selectedIndex = 0;
