@@ -1432,6 +1432,7 @@ body {
 </style>
 <style>
 /* Resumen de resultados */
+#resultCard[hidden],#feedbackLaunchBox[hidden]{display:none!important}
 #resultCard > h2{font-size:1.22rem;margin:0 0 15px;color:#10243e}
 #fa-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:0 0 20px}
 #fa-summary[hidden],#fa-summary [hidden]{display:none!important}
@@ -2092,7 +2093,7 @@ Posaconazol/voriconazol sistémicos
 </form>
       <!-- Resultados -->
       <div class="card-result sticky-result result-anchor"
-        id="resultCard">
+        id="resultCard" hidden>
         <h2>Resultados</h2>
         <div id="fa-summary" hidden>
           <section aria-labelledby="fa-embolic-title">
@@ -2192,7 +2193,7 @@ Posaconazol/voriconazol sistémicos
       <app-disclaimer data-target="#resultCard" data-position="after"
   data-when="visible" data-version="1.0" data-context="Fibrilación auricular - Anticoagulación"> </app-disclaimer>
 
-<div class="feedback-launch" id="feedbackLaunchBox">
+<div class="feedback-launch" id="feedbackLaunchBox" hidden>
   <p><b>¿Considera que la recomendación no se ajusta a la práctica clínica?</b><br>
   Por favor, comuníquelo para revisar y mejorar la herramienta. No empleará más de 1 minuto.</p>
   <button type="button" class="ghost" id="btnOpenFeedback" disabled="disabled">Comunicar resultado no adecuado</button>
@@ -3441,7 +3442,12 @@ function renderResultSummary(reference, outsideModel, cohortLimit){
   field('fa-renal-caption').textContent = field('renalDetail').textContent.replace(' · ', '\n');
   field('fa-summary').hidden = false;
 }
+function setResultPanelsVisible(visible){
+  document.getElementById('resultCard').hidden = !visible;
+  document.getElementById('feedbackLaunchBox').hidden = !visible;
+}
 function clearResults(){
+  setResultPanelsVisible(false);
   resetFeedbackConfirmation();
   document.getElementById('feedbackEmail').value = '';
   document.getElementById('feedbackReason').selectedIndex = 0;
@@ -3599,6 +3605,7 @@ function presentAdvice(report, view){
 }
 
 function enableReport(){
+  setResultPanelsVisible(true);
 const btnPrint = document.getElementById('btnPrint');
 if (btnPrint) {
   btnPrint.disabled = false;
@@ -7628,7 +7635,7 @@ document.getElementById('exampleWeight').addEventListener('change',function(){
           const tgt=this._getTarget(); if(!tgt) return;
           this._mo && this._mo.disconnect();
           this._mo=new MutationObserver(()=>this._evaluateVisibility());
-          this._mo.observe(tgt,{attributes:true,attributeFilter:["class","style","aria-hidden"],subtree:false});
+          this._mo.observe(tgt,{attributes:true,attributeFilter:["class","style","aria-hidden","hidden"],subtree:false});
           this._contentMO && this._contentMO.disconnect();
           this._contentMO=new MutationObserver(()=>this._evaluateVisibility());
           const recList=document.querySelector("#recList"); if(recList) this._contentMO.observe(recList,{childList:true,subtree:false});
