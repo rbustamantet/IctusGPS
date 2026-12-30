@@ -1434,10 +1434,10 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
 </select>
 </div>
 <label class="row"><input id="otherOAC" type="checkbox"> Otra indicación vigente de anticoagulación o plan específico en curso</label>
-<label class="row"><input id="stableVKA" type="checkbox"> Tratamiento estable con AVK y buen control del INR</label>
+<label class="row"><input id="stableVKA" type="checkbox"> <span id="stableCaption">Tratamiento estable con AVK y buen control del INR</span></label>
 <div id="vkaControl">
-<label for="vkaRange">Control del INR con AVK durante los últimos 6 meses o más</label>
-<select id="vkaRange"><option value="">Sin datos adicionales</option><option value="partial">Periodo insuficiente o no evaluable</option><option value="low">Rosendaal · TRT <60 %</option><option value="mid">Rosendaal · TRT 60 a <70 %</option><option value="good">Rosendaal · TRT ≥70 %</option><option value="directLow">Directo · <60 % de controles en rango</option><option value="directGood">Directo · ≥60 % de controles en rango</option></select>
+<label for="vkaRange">Inicio de anticoagulación o revisión de AVK (control del INR en los últimos 6 meses o más)</label>
+<select id="vkaRange"><option value="">Sin datos adicionales</option><option value="initial">Inicio de anticoagulación sin AVK previo</option><option value="review">Revisión de AVK sin datos del periodo</option><option value="partial">Periodo insuficiente o no evaluable</option><option value="low">Rosendaal · TRT &lt;60 %</option><option value="mid">Rosendaal · TRT 60 a &lt;70 %</option><option value="good">Rosendaal · TRT ≥70 %</option><option value="directLow">Directo · &lt;60 % de controles en rango</option><option value="directGood">Directo · ≥60 % de controles en rango</option></select>
 <small class="muted" id="vkaHelp" hidden>Excluir el ajuste inicial del primer mes y las interrupciones por procedimientos. Usar el método directo solo si no hay Rosendaal. Solo un TRT &lt;60 % marca automáticamente INR lábil en HAS-BLED.</small>
 </div>
         <div class="sep"></div>
@@ -1902,6 +1902,11 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
 
     </div>
 <label class="row"><input id="hcmFA" type="checkbox"> Miocardiopatía hipertrófica</label>
+<div id="hcmDurationDetails" hidden>
+<label for="hcmDuration">Duración del episodio individual más largo de FA subclínica confirmado en el trazado</label>
+<select id="hcmDuration"><option value="">Trazado o duración pendientes de confirmar</option><option value="short">Hasta 5 minutos</option><option value="middle">Más de 5 minutos y menos de 24 horas</option><option value="exact">Exactamente 24 horas</option><option value="long">Más de 24 horas</option></select>
+<small class="muted">No sumar episodios separados. Confirmar el registro con Cardiología.</small>
+</div>
 <label class="row"><input id="amyloidFA" type="checkbox"> Amiloidosis cardíaca</label>
 <label class="row"><input id="congenitalFA" type="checkbox"> Cardiopatía congénita compleja con indicación confirmada</label>
 <label class="row"><input id="atrialClot" type="checkbox"> Trombo en aurícula u orejuela izquierdas</label>
@@ -1994,6 +1999,11 @@ Posaconazol/voriconazol sistémicos
 <div id="boosterDetails" hidden>
   <label for="boosterType">Potenciador del tratamiento antiviral</label>
   <select id="boosterType"><option value="">Por confirmar</option><option value="rtv">Ritonavir</option><option value="cobi">Cobicistat</option></select>
+<div id="rtvDetails" hidden>
+<label for="rtvRegimen">Pauta que contiene ritonavir</label>
+<select id="rtvRegimen"><option value="">Pauta o dosis por confirmar</option><option value="pax">Nirmatrelvir/ritonavir (Paxlovid)</option><option value="boost">Otra pauta con 100 mg de ritonavir cada 12 h</option><option value="high">Otra pauta con ≥400 mg de ritonavir cada 12 h</option><option value="other">Otra pauta o frecuencia</option></select>
+<small class="muted">Confirmar la dosis, la indicación y los inductores retirados recientemente.</small>
+</div>
 </div>
 <label class="row">
   <input type="checkbox" class="drug-int" value="glecaprevir">
@@ -3270,12 +3280,36 @@ if (selected('ritonavir') && booster === 'cobi') special.monitoring.push('Cobici
   const strongInducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital']);
   if (selected('ritonavir') && strongInducers && booster !== 'rtv')
     alerts.push((booster ? '' : 'Confirmar el potenciador. ') + 'Cobicistat está contraindicado con ' + strongInducers + ' por riesgo de pérdida de eficacia antiviral. Revisar de forma prioritaria la pauta antiviral completa.');
+const regimen = document.getElementById('rtvRegimen');
+const pax = booster === 'rtv' && regimen.value === 'pax';
+if (selected('ritonavir') && booster === 'rtv') {
+  special.monitoring.push('Ritonavir. ' + regimen.selectedOptions[0].textContent + '.');
+  if (pax) special.monitoring.push('Paxlovid. Verificar los tratamientos actuales y recientes. La inducción puede persistir tras retirar el inductor. No interrumpir medicación por cuenta propia.');
+  if (strongInducers) {
+    if (pax) alerts.push('Paxlovid con ' + strongInducers + '. Asociación contraindicada por riesgo de pérdida de eficacia antiviral. Revisar de inmediato con el prescriptor.');
+    else if (!regimen.value) alerts.push('Confirmar la pauta de ritonavir. Si es nirmatrelvir/ritonavir (Paxlovid), la asociación con ' + strongInducers + ' está contraindicada. La inducción puede persistir tras retirar el inductor.');
+    else alerts.push('Revisar con el especialista la pauta antiviral completa y la interacción con ' + strongInducers + ' antes de decidir. La clasificación depende del régimen concreto.');
+  }
+}
+if (selected('ritonavir') && !booster && strongInducers)
+  alerts.push('Si la pauta es Paxlovid, la asociación con ' + strongInducers + ' está contraindicada. Revisar también los inductores retirados recientemente.');
+if (selected('ritonavir') && (azole === 'vori' || azole === '')) {
+  if (!azole) alerts.push('Identificar el azol y la pauta antiviral antes de decidir. Voriconazol requiere una revisión específica con ritonavir o cobicistat.');
+  else if (booster === 'cobi') alerts.push('Voriconazol y cobicistat. Exposición imprevisible al antifúngico. Evitar salvo que el beneficio justifique el riesgo tras revisión especializada.');
+  else if (booster === 'rtv' && regimen.value === 'high') alerts.push('Voriconazol con ritonavir ≥400 mg cada 12 h. Asociación contraindicada por reducción de la exposición al antifúngico.');
+  else if (booster === 'rtv' && regimen.value === 'boost') alerts.push('Voriconazol con ritonavir 100 mg cada 12 h. Evitar salvo justificación individual del beneficio frente al riesgo por pérdida de exposición al antifúngico.');
+  else alerts.push('Voriconazol. Confirmar el potenciador y su dosis. Con ritonavir ≥400 mg cada 12 h la combinación está contraindicada. Con 100 mg cada 12 h evitar salvo justificación individual. Revisar otras pautas con el especialista.' + (!booster ? ' Con cobicistat la exposición es imprevisible.' : ''));
+}
+if (selected('fluconazol') && (azole === 'vori' || azole === ''))
+  special.monitoring.push((azole ? '' : 'Confirmar si el azol es voriconazol. ') + 'Fluconazol y voriconazol. Confirmar vía, solapamiento y fechas. La administración oral conjunta puede aumentar la exposición a voriconazol. Vigilar reacciones adversas también al pasar de fluconazol a voriconazol. Revisar con el prescriptor sin ajustar automáticamente la dosis.');
   if (selected('amiodarona') && selected('eritromicina')) {
     if (route === 'iv') alerts.push('Amiodarona y eritromicina intravenosa. Combinación contraindicada por riesgo de torsades de pointes.');
     else if (!route) alerts.push('Confirmar la vía de la eritromicina. La vía intravenosa está contraindicada con amiodarona por riesgo de torsades de pointes.');
     else special.monitoring.push('Eritromicina oral con amiodarona. Revisar la prolongación del QT, los electrolitos y las alternativas con el prescriptor.');
   }
   const rateDrugs = names(['verapamilo','diltiazem']);
+if (rateDrugs && selected('ritonavir'))
+  special.monitoring.push(boosterName + ' con ' + rateDrugs + '. Puede aumentar la exposición al antagonista del calcio. Vigilar tensión arterial, frecuencia cardíaca, mareo, hipotensión y bradicardia. Revisar la conducción y la pauta con el prescriptor según el caso.');
 if (rateDrugs) {
 const ef = document.getElementById('rateEF').value;
 const message = rateDrugs + '. Para el control de frecuencia en FA se requiere FEVI >40 %. ';
@@ -3319,6 +3353,7 @@ alerts.push('Claritromicina y quinidina. Riesgo de prolongación del QT y torsad
   if (selected('glecaprevir')) {
     if (selected('ritonavir')) {
       const partner = document.getElementById('antiviralPartner').value;
+if (pax && ['lopinavir','darunavir','atazanavir'].includes(partner)) alerts.push('Verificar si las pautas antivirales declaradas se administran simultáneamente y revisar todos los componentes con el especialista.');
       if (partner === 'atazanavir') alerts.push('Glecaprevir/pibrentasvir con atazanavir. Asociación contraindicada por riesgo de elevación de ALT.');
       else if (partner === 'darunavir') alerts.push('Glecaprevir/pibrentasvir con darunavir. Asociación no recomendada por aumento de la exposición a glecaprevir.');
 else if (partner === 'lopinavir') alerts.push('Glecaprevir/pibrentasvir con lopinavir/ritonavir. Asociación no recomendada por aumento de la exposición a glecaprevir.' + (booster === 'cobi' ? ' Pauta discordante con cobicistat. Verificar la medicación.' : ''));
@@ -3383,12 +3418,19 @@ if (special.oncoGI && !special.activeBleed) {
   if (special.procedure) {
     if (marked('permanentAF') && ((special.cardioversion && special.cardioversionPhase === 'planned') || (special.ablation && special.ablationPhase === 'planned')))
       parts.push('Datos discordantes. Se ha indicado FA permanente sin intención de restaurar el ritmo sinusal y un procedimiento de control del ritmo programado. Confirmar con Cardiología la estrategia vigente antes del procedimiento electivo.');
-    const protection = 'Comprobar la adherencia al ACOD o el INR en rango terapéutico con AVK durante todo el periodo. Si hay dudas, revisar con Cardiología antes de proceder.';
+const restrictedPlan = noOAC_byHighBleed || special.cancerReview || special.liverHold || special.childC || special.pregnancy || special.lactation || special.dialysis || special.renalReview || special.renalUnstable || special.drugAlerts.length || special.mitralReview || special.apsPending || special.apsReview || special.maternalConflict || special.hemStroke || special.otherICH || special.unclassifiedICH;
+const protection = special.valvular
+  ? 'Verificar AVK e INR en rango durante todo el periodo, con objetivo individualizado según la indicación. Si recibe un ACOD, solicitar revisión prioritaria antes de proceder.'
+  : restrictedPlan
+  ? 'Confirmar con el equipo responsable que la estrategia es segura y que la protección es adecuada antes de proceder.'
+  : 'Comprobar la adherencia al ACOD o el INR en rango terapéutico con AVK durante todo el periodo. Si hay dudas, revisar con Cardiología antes de proceder.';
+if (restrictedPlan && (special.ablation || special.cardioversion))
+  parts.push('Condicionar el procedimiento electivo y la aplicación de los plazos habituales a un plan de anticoagulación seguro acordado con el equipo especialista.');
     if (special.ablation) {
       const phase = special.ablationPhase;
       parts.push(phase === 'recent' ? 'Ablación de FA reciente.' : phase === 'planned' ? 'Ablación de FA programada.' : 'Ablación de FA. Confirmar si está pendiente o ya se realizó.');
       if (phase !== 'recent' && !special.atrialClot) parts.push('Antes de la ablación por catéter, si hay riesgo embólico elevado, verificar al menos tres semanas completas de anticoagulación terapéutica. ' + protection);
-      parts.push('Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.');
+      parts.push((restrictedPlan ? 'Si el equipo confirma que es seguro anticoagular, aplicar el plan individualizado. ' : '') + 'Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.');
     }
     if (special.cardioversion) {
       const phase = special.cardioversionPhase;
@@ -3398,10 +3440,10 @@ if (special.oncoGI && !special.activeBleed) {
         if (special.atrialClot) parts.push('Aplazar la cardioversión electiva hasta confirmar la resolución del trombo.');
         else parts.push('Para cardioversión electiva con FA de más de 24 horas o duración incierta, verificar al menos tres semanas de anticoagulación terapéutica o descartar trombo mediante ecocardiografía transesofágica. ' + protection);
       }
-      parts.push('Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes. Revisar las excepciones con Cardiología según duración de la FA y riesgo embólico.');
+      parts.push((restrictedPlan ? 'Si el equipo confirma que es seguro anticoagular, aplicar el plan individualizado. ' : '') + 'Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes. Revisar las excepciones con Cardiología según duración de la FA y riesgo embólico.');
     }
     if (special.otherOAC) parts.push('Otra indicación vigente. Confirmar el motivo, tratamiento y duración con el equipo responsable.');
-    parts.push(noOAC_byHighBleed ? 'La seguridad hemorrágica tiene prioridad sobre el plan habitual. Reevaluarlo con el equipo responsable.' :
+    parts.push((noOAC_byHighBleed || special.tumorRisk === 'high') ? 'La seguridad hemorrágica tiene prioridad sobre el plan habitual. Reevaluarlo con el equipo responsable.' :
       'La escala de FA por sí sola no determina la suspensión. Confirmar el plan y reevaluar por separado la prevención a largo plazo.');
   }
   if (special.drugAlerts.length) {
@@ -3441,6 +3483,17 @@ if (special.maternalConflict) parts.push('Antecedente de SAF obstétrico en conf
   if (special.afConflict) parts.push('Datos discordantes. Se registra FA permanente y una detección pendiente o subclínica. Confirmar si existe FA clínica previa documentada y si ambos datos describen el mismo episodio. Si se confirma el antecedente, seleccionar FA clínica y reevaluar. No decidir por la detección aislada.');
   else if (afReview === 'subclinical') parts.push('Confirmar el trazado y valorar la duración y carga de los episodios, el riesgo embólico y el sangrado. La escala aislada no establece la indicación de anticoagulación en FA subclínica.');
   else if (afReview === 'pending') parts.push('Revisar el trazado con un profesional antes de aplicar las recomendaciones de FA clínica.');
+if (afReview === 'subclinical' && marked('hcmFA') && !special.afConflict) {
+  const episode = document.getElementById('hcmDuration');
+  parts.push('Miocardiopatía hipertrófica y FA subclínica. Episodio individual más largo según el registro. ' + episode.selectedOptions[0].textContent + '.');
+  const guidance = {
+    long:'Según AHA/ACC 2024, un episodio confirmado de más de 24 horas establece indicación de anticoagulación independientemente de CHA₂DS₂-VASc. Revisar con Cardiología la seguridad, las contraindicaciones y el momento de inicio.',
+    middle:'Según AHA/ACC 2024, con más de 5 minutos y menos de 24 horas la anticoagulación puede ser beneficiosa. Individualizar según duración, carga total, riesgo embólico y sangrado.',
+    exact:'En el límite exacto de 24 horas, verificar la duración y valorar individualmente con Cardiología sin redondear el episodio.',
+    short:'Un episodio de hasta 5 minutos requiere revisar el registro y las demás indicaciones antes de decidir con Cardiología.'
+  };
+  parts.push(guidance[episode.value] || 'Confirmar el episodio y su duración con Cardiología. No sumar episodios aislados para aplicar el umbral.');
+}
   if (!special.activeBleed && afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. Confirmar la pauta con el equipo responsable.');
   if (special.amyloidICH) parts.push('Hemorragia intracerebral atribuida a angiopatía amiloide cerebral. Evitar la anticoagulación oral de forma general. Valoración neurovascular especializada antes de decidir, incluso sin otros marcadores de recurrencia.');
   else if (special.hemStroke || special.otherICH) parts.push('Antes de iniciar o reiniciar anticoagulación, revisar con Neurología la fecha, localización, causa, neuroimagen y riesgo de recurrencia.' + (special.ichPrev || noOAC_byHighBleed ? '' : ' El antecedente aislado no implica una contraindicación permanente.'));
@@ -3481,6 +3534,7 @@ function displayMeasure(value, decimals, thresholds){
     /* ===== Compute principal ===== */
     function compute(){
       autoCheckByInputs();
+  const {range,review:vkaReview} = syncVkaRange();
 
       const {age,sex,weight,wUnit,scr,scrUnit,kg:weightKg} = readPatient();
 
@@ -3503,7 +3557,7 @@ function displayMeasure(value, decimals, thresholds){
     ablation: marked('ablationFA'), cardioversion: marked('cardioversionFA'), otherOAC: marked('otherOAC'),
     ablationPhase: document.getElementById('ablationPhase').value,
     cardioversionPhase: document.getElementById('cardioversionPhase').value,
-    stableVKA: marked('stableVKA'),
+    stableVKA: marked('stableVKA') && !['partial','review'].includes(range),
   activeBleed: document.getElementById('condActiveBleed').checked,
   dysphagia:   document.getElementById('condDysphagia')?.checked || false,
   upperGI:     document.getElementById('condUpperGI')?.checked   || false,
@@ -3581,7 +3635,7 @@ special.glecaprevir = interactions.includes('glecaprevir');
   special.drugAlerts = concurrentAlerts(interactions, special);
   const blocked = special.cancerReview || special.apsPending || special.maternalConflict || special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.otherICH || special.unclassifiedICH || special.renalReview || Boolean(special.afReview);
-  const outsideModel = blocked || special.stableVKA || special.valvular || highEmbolicOverride || special.hepaticCheck ||
+  const outsideModel = blocked || vkaReview || special.valvular || highEmbolicOverride || special.hepaticCheck ||
     special.ichRisk || crcl < 30;
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
 marked('postBaselineStroke') ? 'Sin referencia FinACAF por ictus posterior al periodo basal.' :
@@ -3608,7 +3662,7 @@ document.getElementById('renalDetail').textContent = special.dialysis ? 'Diális
   'Cockcroft-Gault · ' + (crcl < 15 ? '<15' : crcl < 30 ? '≥15 y <30' : crcl < 50 ? '≥30 y <50' :
     crcl === 50 ? '=50' : crcl <= 95 ? '>50 y ≤95' : '>95') + ' mL/min';
   document.getElementById('riskDetail').textContent = outsideModel ?
-    'No se estiman tasas anuales ni beneficio neto en este escenario especial.' :
+    (vkaReview && !blocked ? 'Revisión de AVK. Las tasas poblacionales no estiman el efecto individual de un cambio de tratamiento.' : 'No se estiman tasas anuales ni beneficio neto en este escenario especial.') :
     (reference ? 'FinACAF 2017–2018. FA de nuevo diagnóstico, sin ACO. Desde el día 14 hasta un máximo de un año desde el diagnóstico. IC del 95 % de la tasa por 100 personas-año (' +
       fmt(reference[1],1) + '–' + fmt(reference[2],1) + '). No es una probabilidad individual ni una pauta de inicio.' : cohortLimit) +
     ' HAS-BLED orienta la revisión de factores de sangrado, sin asignar un porcentaje personal.';
@@ -3687,18 +3741,25 @@ if (flags.cHTN) report.notes.push('Necesidad de tratamiento farmacológico de la
   const reviewStableVKA = !blocked && !special.valvular && !special.hepaticCheck && !special.ichRisk &&
     !special.congenital && !special.atrialClot && !special.obstetricAPS && !flags.hLabileINR &&
     !special.poorINR && !noOAC_byLowRisk;
-const range = detailValue('vkaRange');
-if (range) report.notes.push('Control con AVK. ' + detailText('vkaRange') +
-  (range === 'partial' ? '. Completar el periodo y revisar interrupciones antes de clasificar el control.' :
+if (range === 'initial') report.notes.push('Inicio de anticoagulación sin AVK previo declarado.');
+if (vkaReview) report.notes.push('Revisión de AVK. Se omiten FinACAF y las tasas de los ensayos porque no estiman el beneficio individual de cambiar un AVK ya pautado.');
+const uncertainControl = ['partial','review'].includes(range);
+if (uncertainControl && marked('stableVKA')) report.notes.push('Buen control histórico con AVK. La estabilidad actual está por confirmar.');
+if (['good','directGood'].includes(range) && !special.stableVKA && !flags.hLabileINR)
+  report.notes.push('Control favorable según el método registrado. Confirmar la estabilidad clínica antes de plantear un cambio de AVK.');
+const conflictingINR = range === 'directGood' && flags.hLabileINR;
+if (conflictingINR) report.notes.push('Porcentaje directo favorable e INR lábil declarado. Aclarar método, periodo y TRT antes de clasificar el control o cambiar de tratamiento. El criterio de HAS-BLED procede del antecedente manual.');
+if (range && vkaReview) report.notes.push('Control con AVK. ' + detailText('vkaRange') +
+  (uncertainControl ? '. Completar el periodo y revisar interrupciones antes de clasificar el control.' :
    '. Periodo evaluado de al menos seis meses, excluyendo el ajuste inicial y las interrupciones por procedimientos.') +
   (range.startsWith('direct') ? ' El porcentaje directo no determina por sí solo el punto de INR lábil en HAS-BLED.' : ''));
 if (special.stableVKA && !reviewStableVKA) report.notes.push('Buen control previo del INR con AVK registrado. Evaluar por separado la seguridad y la viabilidad del seguimiento actual.');
-if (['low','mid','directLow'].includes(range) || flags.hLabileINR)
+if (['low','mid','directLow'].includes(range) || (flags.hLabileINR && !conflictingINR && !uncertainControl))
   report.notes.push('Control subóptimo del INR. Revisar adherencia, interacciones y causas corregibles.' +
     (!blocked && !special.valvular && !noOAC_byLowRisk && !special.hepaticCheck && !interactions.length ? ' Si persiste y existe elegibilidad, valorar el cambio a un ACOD.' :
       ' Revisar la elegibilidad antes de plantear un cambio y preservar las indicaciones independientes de AVK.'));
   if (reviewStableVKA && special.stableVKA) report.notes.push('AVK estable con buen control del INR. Revisar el tiempo en rango y el beneficio de mantenerlo antes de plantear un cambio.');
-  if (age >= 75 && special.polypharm && reviewStableVKA)
+  if (age >= 75 && special.polypharm && reviewStableVKA && !uncertainControl)
     report.notes.push('Polimedicación a partir de 75 años. Valorar fragilidad e interacciones.' +
       (special.stableVKA ? ' Si hay fragilidad y buen control estable con AVK, considerar mantenerlo tras revisar interacciones. La preferencia al iniciar no implica cambiar un AVK estable.' : ''));
   if (marked('hepaticEnzymes')) report.notes.push('Enzimas hepáticas elevadas. Este dato aislado no suma un punto en HAS-BLED.');
@@ -3729,7 +3790,7 @@ if (blocked) {
     report.notes.push('Si la contraindicación es persistente, valorar alternativas en un centro especializado tras estudiar el mecanismo embólico y las demás indicaciones de anticoagulación.');
 };
 if (blocked) return showSafetyStop(report);
-  const deferPreference = special.stableVKA || (age >= 75 && special.polypharm) || special.hepaticCheck || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
+  const deferPreference = vkaReview || (age >= 75 && special.polypharm) || special.hepaticCheck || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
 const noOAC = noOAC_byLowRisk;
 
 
@@ -5236,24 +5297,36 @@ else syncMaternalField(field, available);
 }
 let priorLateStroke = false;
 let priorVkaFlag = '';
-let manualVkaFlags = null;
-function syncVkaRange() {
-  const range = document.getElementById('vkaRange').value;
+let manualVkaFlag = '';
+// Conservar la elección manual separada del valor derivado del método.
+function syncVkaRange(target) {
+  const selector = document.getElementById('vkaRange');
   const stable = document.getElementById('stableVKA');
   const labile = document.getElementById('hLabileINR');
-  document.getElementById('vkaHelp').hidden = !range;
-  if (manualVkaFlags) {
-    stable.checked = manualVkaFlags.stable;
-    labile.checked = manualVkaFlags.labile;
+  if (target && !target.disabled && (target === stable || target === labile)) {
+    if (target.checked && manualVkaFlag !== target.id) {
+      priorVkaFlag = manualVkaFlag;
+      manualVkaFlag = target.id;
+    } else if (!target.checked && manualVkaFlag === target.id) {
+      manualVkaFlag = priorVkaFlag;
+      priorVkaFlag = '';
+    }
   }
-  manualVkaFlags = range ? {stable:stable.checked, labile:labile.checked} : null;
-  labile.disabled = ['low','mid','good'].includes(range);
-  stable.disabled = ['low','mid','directLow'].includes(range);
-  if (labile.disabled) labile.checked = range === 'low';
-  if (stable.disabled) stable.checked = false;
+  const range = selector.value;
+  const initial = range === 'initial';
+  document.getElementById('vkaHelp').hidden = !range || initial;
+  document.getElementById('stableCaption').textContent = range === 'partial' || range === 'review'
+    ? 'Antecedente de buen control con AVK (situación actual sin evaluar)'
+    : 'Tratamiento estable con AVK y buen control del INR';
+  labile.disabled = initial || ['low','mid','good'].includes(range);
+  stable.disabled = initial || ['low','mid','directLow'].includes(range);
+  labile.checked = labile.disabled ? range === 'low' : manualVkaFlag === labile.id;
+  stable.checked = !stable.disabled && manualVkaFlag === stable.id;
+  return {range,review:!initial && !!(range || stable.checked || labile.checked)};
+
 }
 function syncCohortContext(){
-  const show = fieldContext() === 'clinical' && !document.getElementById('vkaRange').value && !marked('hLabileINR') && !marked('stableVKA');
+  const show = fieldContext() === 'clinical' && !syncVkaRange().review;
   document.getElementById('cohortContext').hidden = !show;
   if (!show) document.getElementById('incidentAF').checked = false;
 const after = document.getElementById('postBaselineStroke');
@@ -5284,6 +5357,9 @@ for (const [unitId, fieldId, label] of [['weightUnit','weight','el peso'],['scrU
 }
 let autoCongest = false;
 function syncClinicalDetails(){
+const hcmDetails = document.getElementById('hcmDurationDetails');
+hcmDetails.hidden = fieldContext() !== 'subclinical' || !marked('hcmFA');
+if (hcmDetails.hidden) document.getElementById('hcmDuration').selectedIndex = 0;
 for (const [section, active] of [
   ['tumorDetails', marked('condOncoGI')], ['giHistory', marked('condGIbleed')],
   ['azoleDetails', document.querySelector('.drug-int[value="otrosAzoles"]').checked]
@@ -5321,6 +5397,9 @@ congest.disabled = lowEF;
   document.getElementById('boosterDetails').hidden = !document.querySelector('.drug-int[value="ritonavir"]').checked;
   if (document.getElementById('erythroDetails').hidden) document.getElementById('erythroRoute').selectedIndex = 0;
   if (document.getElementById('boosterDetails').hidden) document.getElementById('boosterType').selectedIndex = 0;
+const rtvDetails = document.getElementById('rtvDetails');
+rtvDetails.hidden = document.getElementById('boosterType').value !== 'rtv';
+if (rtvDetails.hidden) document.getElementById('rtvRegimen').selectedIndex = 0;
   const partner = document.getElementById('antiviralPartner');
   const paired = !document.getElementById('boosterDetails').hidden && document.querySelector('.drug-int[value="glecaprevir"]').checked;
   document.getElementById('antiviralDetails').hidden = !paired;
@@ -5344,26 +5423,12 @@ function onPatientEdit(event){
 if (['postBaselineStroke','cStroke'].includes(id)) syncCohortContext();
   if (id === 'sex') syncObstetricHistory();
   if (event.target.classList.contains('drug-int')) syncCycloDose();
-if (id === 'vkaRange') {
-  syncVkaRange();
-  syncCohortContext();
-}
-if (id === 'stableVKA' || id === 'hLabileINR') {
-  const other = id === 'stableVKA' ? 'hLabileINR' : 'stableVKA';
-  if (event.target.checked && marked(other)) {
-    priorVkaFlag = other;
-    document.getElementById(other).checked = false;
-  } else if (!event.target.checked && priorVkaFlag === other) {
-    document.getElementById(other).checked = true;
-    priorVkaFlag = '';
+  if (['stableVKA','hLabileINR','vkaRange'].includes(id)) {
+    syncVkaRange(event.target);
+    syncCohortContext();
   }
-  if (manualVkaFlags) {
-    manualVkaFlags[id === 'stableVKA' ? 'stable' : 'labile'] = event.target.checked;
-    if (event.target.checked) manualVkaFlags[id === 'stableVKA' ? 'labile' : 'stable'] = false;
-  }
-}
 
-  if (id === 'afContext' || id === 'stableVKA' || id === 'hLabileINR' || id === 'incidentAF') syncCohortContext();
+  if (id === 'afContext' || id === 'incidentAF') syncCohortContext();
   if (id === 'hLiver') manualLiver = event.target.checked;
   if (id === 'boosterType') document.getElementById('antiviralPartner').selectedIndex = 0;
   if (id === 'rheumaticMS') syncMitralArea();
@@ -5427,7 +5492,7 @@ syncClinicalDetails();
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
 priorLateStroke = false;
 priorVkaFlag = '';
-manualVkaFlags = null;
+manualVkaFlag = '';
 document.getElementById('vkaRange').selectedIndex = 0;
 syncVkaRange();
 savedMaternal.clear();
@@ -5595,6 +5660,7 @@ document.addEventListener("keydown", function(e){
 
       <div style="margin:14px 0; padding:14px 16px; background:linear-gradient(135deg,#f8fbff,#ffffff); border:1px solid #d9e4f2; border-left:5px solid #0f3d83; border-radius:14px; box-shadow:0 2px 8px rgba(15,61,131,0.08);">
         <p style="margin:0;">En pacientes portadores de marcapasos, desfibrilador o resincronizador, la detección automática de episodios auriculares de alta frecuencia (AHRE) no equivale siempre a FA clínica. Debe revisarse el electrograma intracavitario para confirmar que el episodio corresponde a FA real y no a artefacto, sobresensado, ruido o taquicardia auricular organizada. Las guías actuales estratifican la indicación de anticoagulación en estos hallazgos subclínicos en función de la duración del episodio y del riesgo embólico global del paciente. Los episodios menores de <b>5 minutos</b> no justifican por sí solos iniciar anticoagulación si no existe otra indicación. En episodios entre <b>5 minutos y 24 horas</b>, la anticoagulación puede considerarse si el riesgo embólico es muy alto, especialmente con CHA<sub>2</sub>DS<sub>2</sub>-VASc de 3 o más, o riesgo equivalente valorado clínicamente. En episodios de <b>24 horas o más</b>, el inicio de anticoagulación es razonable si el riesgo embólico es elevado, especialmente con CHA<sub>2</sub>DS<sub>2</sub>-VASc de 2 o más, o riesgo equivalente, y el riesgo hemorrágico no es prohibitivo.</p>
+<p>En miocardiopatía hipertrófica, seguir los criterios específicos de la <a href="https://www.ahajournals.org/doi/10.1161/CIR.0000000000001250">guía AHA/ACC 2024</a>. Con FA subclínica confirmada en un episodio individual de más de 24 horas se recomienda anticoagulación independientemente de la puntuación. Con más de 5 minutos y menos de 24 horas puede ser beneficiosa tras valorar duración, carga, riesgo embólico y sangrado. Verificar los casos limítrofes y las contraindicaciones con Cardiología.</p>
       </div>
 
       <p>En pacientes portadores de ILR (Holter insertable), la detección también debe confirmarse mediante revisión del trazado. El ILR registra una señal subcutánea y puede detectar irregularidad compatible con FA, pero también puede generar falsos positivos por ruido, extrasistolia o alteraciones de detección. El umbral de 30 segundos puede ser útil para documentar FA en un registro electrocardiográfico, pero en episodios subclínicos aislados de 1-2 minutos no debe convertirse de forma automática en indicación de anticoagulación. En ausencia de FA clínica previa u otra indicación de ACO, estos episodios deben motivar seguimiento, cuantificación de carga arrítmica y reevaluación si aparecen episodios repetidos o más prolongados.</p>
@@ -5673,7 +5739,7 @@ document.addEventListener("keydown", function(e){
 
       <p>La miocardiopatía hipertrófica es una de las excepciones más claras. La hipertrofia ventricular, la disfunción diastólica, la elevación crónica de presiones de llenado, la dilatación auricular y la fibrosis auricular generan un sustrato especialmente trombogénico. Cuando aparece FA, incluso paroxística, el riesgo embólico es suficientemente alto como para indicar anticoagulación oral independientemente del CHA<sub>2</sub>DS<sub>2</sub>-VA, dado que la evidencia asume que estos pacientes presentan un riesgo tromboembólico basal equivalente a una puntuación de 3 en las escalas tradicionales.</p>
 
-      <p>En estos pacientes, la anticoagulación debe mantenerse mientras exista FA documentada, sin exigir una puntuación mínima en las escalas convencionales. En ausencia de prótesis valvular mecánica o estenosis mitral moderada-grave o reumática con área ≤2,0 cm², pueden utilizarse ACOD o AVK, con preferencia práctica por ACOD si no existen contraindicaciones, interacciones relevantes o limitaciones por función renal o hepática. La ESC 2024 recomienda anticoagulación en todos los pacientes con FA y miocardiopatía hipertrófica con independencia del CHA<sub>2</sub>DS<sub>2</sub>-VA.</p>
+      <p>En estos pacientes con FA clínica, la anticoagulación debe mantenerse mientras exista FA documentada, sin exigir una puntuación mínima en las escalas convencionales. En ausencia de prótesis valvular mecánica o estenosis mitral moderada-grave o reumática con área ≤2,0 cm², pueden utilizarse ACOD o AVK, con preferencia práctica por ACOD si no existen contraindicaciones, interacciones relevantes o limitaciones por función renal o hepática. La ESC 2024 recomienda anticoagulación en todos los pacientes con FA y miocardiopatía hipertrófica con independencia del CHA<sub>2</sub>DS<sub>2</sub>-VA.</p>
 
       <hr class="details-divider">
 
@@ -6307,6 +6373,7 @@ document.addEventListener("keydown", function(e){
       <p>Con <b>dabigatrán</b>, la combinación no se recomienda por posible afectación de P-gp y ausencia de datos clínicos suficientes.</p>
 
       <p>Con <b>edoxabán</b> no se ha estudiado suficientemente el uso con inhibidores de proteasa del VIH, y la ficha técnica advierte que no se ha evaluado con otros inhibidores de P-gp, incluidos los inhibidores de proteasa del VIH.</p>
+<p>Antes de valorar la pauta, identificar el potenciador, la dosis y los demás componentes. Con <a href="https://cima.aemps.es/cima/dochtml/ft/1221625001/FT_1221625001.html">Paxlovid</a>, comprobar inductores actuales o recientemente retirados. Revisar la exposición a verapamilo o diltiazem y las restricciones del <a href="https://cima.aemps.es/cima/dochtml/ft/80199/FT_80199.html">voriconazol</a> con ritonavir o <a href="https://cima.aemps.es/cima/dochtml/ft/113872001/FT_113872001.html">cobicistat</a>.</p>
 
       <p><b>Si el antirretroviral o el potenciador farmacológico es imprescindible, suele preferirse un AVK</b> con monitorización muy estrecha, aceptando que el INR puede ser altamente variable.</p>
 
@@ -6525,7 +6592,7 @@ document.addEventListener("keydown", function(e){
   <div class="details-card" style="border-top:4px solid #166534;">
     <div class="details-card-header">Conclusiones</div>
     <div class="details-card-body" align="justify">
-      <p>La anticoagulación en la fibrilación auricular debe abordarse como una decisión estructurada, dinámica y reevaluable. El primer paso es confirmar adecuadamente la FA y diferenciar la FA clínica de los episodios subclínicos detectados por dispositivos, en los que la indicación depende de la duración del episodio y del riesgo embólico global: los episodios menores de 5 minutos no justifican anticoagulación por sí solos, los episodios entre 5 minutos y 24 horas solo permiten considerarla en pacientes de riesgo muy alto, y los episodios de 24 horas o más apoyan anticoagulación cuando el riesgo embólico es elevado y el riesgo hemorrágico no es prohibitivo. Después deben integrarse el riesgo embólico, el riesgo hemorrágico, las cardiopatías que convierten la FA en una situación de alto riesgo, las contraindicaciones y las condiciones que obligan a AVK.</p>
+      <p>La anticoagulación en la fibrilación auricular debe abordarse como una decisión estructurada, dinámica y reevaluable. El primer paso es confirmar adecuadamente la FA y diferenciar la FA clínica de los episodios subclínicos detectados por dispositivos, en los que, salvo criterios específicos como los de miocardiopatía hipertrófica, la indicación depende de la duración del episodio y del riesgo embólico global: los episodios menores de 5 minutos no justifican anticoagulación por sí solos, los episodios entre 5 minutos y 24 horas solo permiten considerarla en pacientes de riesgo muy alto, y los episodios de 24 horas o más apoyan anticoagulación cuando el riesgo embólico es elevado y el riesgo hemorrágico no es prohibitivo. Después deben integrarse el riesgo embólico, el riesgo hemorrágico, las cardiopatías que convierten la FA en una situación de alto riesgo, las contraindicaciones y las condiciones que obligan a AVK.</p>
 
       <p>Los ACOD son preferibles en la mayoría de los pacientes con FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-grave o reumática con área ≤2,0 cm², fundamentalmente por su menor riesgo de hemorragia intracraneal (la complicación más letal de la terapia) y su perfil global de eficacia y seguridad. Sin embargo, no son fármacos intercambiables. La elección entre apixabán, dabigatrán, rivaroxabán y edoxabán debe individualizarse según edad, peso, ClCr calculado exclusivamente por Cockcroft-Gault, función hepática, antecedente hemorrágico, interacciones, vía de administración, adherencia y posibilidad de seguimiento.</p>
 
