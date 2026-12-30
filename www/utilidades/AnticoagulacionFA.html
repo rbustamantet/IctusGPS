@@ -1453,7 +1453,11 @@ type="checkbox"> Insuficiencia cardiaca clínica con cualquier FEVI o disfunció
 <label class="row" for="cDiab"><input
                 id="cDiab" type="checkbox"> Diabetes</label> <label
               class="row" for="cVasc"><input id="cVasc" type="checkbox">
-Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</label> </div>
+Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</label>
+<div id="coronaryDetails" hidden>
+  <label for="coronaryHistory">¿Incluye enfermedad coronaria? (solo para contextualizar RE-LY)</label>
+  <select id="coronaryHistory"><option value="">Por confirmar</option><option value="yes">Sí</option><option value="no">Solo enfermedad periférica o placa aórtica</option></select>
+</div></div>
           <div> <label>HAS-BLED</label> <label class="row" for="hHTN"><input
                 id="hHTN" type="checkbox"> HTA (TAS&gt;160 mmHg)</label>
 <div id="htnClarify" hidden><label class="row"><input id="isolatedBP" type="checkbox"> TAS elevada aislada, sin HTA confirmada ni tratamiento antihipertensivo</label></div>
@@ -1508,7 +1512,11 @@ Riesgo intracraneal por imagen, fragilidad o caídas
 </div>
 <label class="row"><input type="checkbox" id="otherICH"> Hemorragia intracraneal mayor previa distinta de un ictus hemorrágico</label>
 <label class="row"><input type="checkbox" id="amyloidICH"> Hemorragia intracerebral previa atribuida a angiopatía amiloide cerebral (confirmada o probable)</label>
-<small class="muted">Para otros ictus hemorrágicos, marque «Ictus hemorrágico previo» en HAS-BLED. Las microhemorragias aisladas no cuentan como ictus.</small>
+<div id="ichReview" hidden>
+  <label class="row"><input id="unclassifiedICH" type="checkbox"> Hemorragia intracraneal previa pendiente de clasificar</label>
+  <small class="muted">Confirme «Ictus hemorrágico previo» en HAS-BLED u «Otra hemorragia intracraneal» arriba. Desmarque el antecedente pendiente solo si no ocurrió.</small>
+</div>
+<small class="muted">Retirar la atribución a angiopatía amiloide conserva el ictus. Si fue un error, desmarque también «Ictus hemorrágico previo» en HAS-BLED. Las microhemorragias aisladas no cuentan como ictus.</small>
 <div class="row infoRow">
   <input id="condICHprev" type="checkbox">
 
@@ -1940,6 +1948,15 @@ Posaconazol/voriconazol sistémicos
   <input type="checkbox" class="drug-int" value="glecaprevir">
   Glecaprevir/Pibrentasvir
 </label>
+<div id="antiviralDetails" hidden>
+  <label for="antiviralPartner">Tratamiento asociado al potenciador</label>
+  <select id="antiviralPartner">
+    <option value="">Pauta completa por confirmar</option>
+    <option value="atazanavir">Incluye atazanavir</option>
+    <option value="darunavir">Incluye darunavir, sin atazanavir</option>
+    <option value="other">Otra pauta. Revisar todas las interacciones</option>
+  </select>
+</div>
 <label class="row">
       <input type="checkbox" class="drug-int" value="ciclosporina">
       Ciclosporina
@@ -2034,7 +2051,7 @@ Posaconazol/voriconazol sistémicos
 <td class="subtle" colspan="10">1 ARISTOTLE · 2 RE-LY (150 mg) · 3 ENGAGE AF (régimen alto) · 4 ROCKET AF. <b>E</b> ictus o embolia sistémica, <b>S</b> sangrado mayor. Tasas por 100 personas-año de cada ensayo frente a su propio control con warfarina (AVK). Δ indica ACOD menos control, sin inferir significación. Intervalos de toma en horas.</td>
             </tr>
             <tr>
-<td class="subtle2" colspan="10" id="modelNote">Datos poblacionales de ensayos diferentes. El asterisco (*) señala diferencias con los criterios del ensayo según los datos registrados. No se verifica la elegibilidad completa. Comparar solo dentro de cada fila frente a warfarina. Las diferencias de tasas son descriptivas y no predicen el beneficio individual. El guion indica un dato omitido o no aplicable.</td>
+<td class="subtle2" colspan="10" id="modelNote">Datos poblacionales de ensayos diferentes. El asterisco (*) indica diferencias de población o pauta, o datos pendientes de confirmar. No se verifica la elegibilidad completa. Comparar solo dentro de cada fila frente a warfarina. Las diferencias de tasas son descriptivas y no predicen el beneficio individual. El guion indica un dato omitido o no aplicable.</td>
             </tr>
           </tfoot>
         </table>
@@ -2431,12 +2448,18 @@ const trialEffects = {
   // HAS-BLED (ESC, tabla 10). Un ictus hemorrágico cuenta en S y en B.
   field('hemStroke').checked = manualHemStroke || marked('amyloidICH');
   field('hemStroke').disabled = marked('amyloidICH');
+  // Conservar un sangrado documentado aunque se revise el riesgo de recurrencia.
+  const unclassified = field('unclassifiedICH');
+  if (marked('hemStroke') || marked('otherICH')) unclassified.checked = false;
+  else if (marked('condICHprev')) unclassified.checked = true;
+  unclassified.disabled = marked('condICHprev');
+  field('ichReview').hidden = !unclassified.checked;
   const stroke = field('hStroke');
   if (strokeKnown()) stroke.checked = true;
   else if (stroke.disabled) stroke.checked = false;
   stroke.disabled = strokeKnown();
   field('strokeClarify').hidden = !stroke.checked || stroke.disabled;
-  const priorBleeding = marked('hemStroke') || marked('otherICH') || marked('condGIbleed') || marked('condICHprev');
+  const priorBleeding = marked('hemStroke') || marked('otherICH') || unclassified.checked || marked('condGIbleed') || marked('condICHprev');
   field('hBleed').checked = manualBleed || priorBleeding;
   field('hBleed').disabled = priorBleeding;
   field('bleedInfo').hidden = !priorBleeding;
@@ -3169,6 +3192,9 @@ function concurrentAlerts(drugs, special) {
   const boosterName = booster === 'rtv' ? 'Ritonavir' : booster === 'cobi' ? 'Cobicistat' : 'Ritonavir o cobicistat';
   if (selected('ritonavir') && selected('hypericum'))
     alerts.push((booster ? '' : 'Confirmar el potenciador. ') + boosterName + ' con hipérico. Combinación contraindicada por riesgo de pérdida de eficacia antiviral. Revisión prioritaria por el equipo responsable del antiviral.');
+  const strongInducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital']);
+  if (selected('ritonavir') && strongInducers && booster !== 'rtv')
+    alerts.push((booster ? '' : 'Confirmar el potenciador. ') + 'Cobicistat está contraindicado con ' + strongInducers + ' por riesgo de pérdida de eficacia antiviral. Revisar de forma prioritaria la pauta antiviral completa.');
   if (selected('amiodarona') && selected('eritromicina')) {
     if (route === 'iv') alerts.push('Amiodarona y eritromicina intravenosa. Combinación contraindicada por riesgo de torsades de pointes.');
     else if (!route) alerts.push('Confirmar la vía de la eritromicina. La vía intravenosa está contraindicada con amiodarona por riesgo de torsades de pointes.');
@@ -3183,8 +3209,8 @@ function concurrentAlerts(drugs, special) {
     alerts.push('Amiodarona y quinidina. Combinación contraindicada por riesgo de torsades de pointes. Revisión prioritaria por Cardiología.');
   const antiarrhythmics = names(['amiodarona','quinidina']);
   if (selected('ritonavir') && antiarrhythmics)
-    alerts.push(booster === 'cobi' ? 'Cobicistat con ' + antiarrhythmics + '. Revisar de forma prioritaria la ficha del régimen antiviral por riesgo de arritmias.' :
-      (booster ? '' : 'Confirmar el potenciador. ') + 'Ritonavir está contraindicado con ' + antiarrhythmics + ' por riesgo de arritmias graves.' + (booster ? '' : ' Si es cobicistat, verificar la ficha de la combinación concreta antes de decidir.'));
+    alerts.push(booster === 'cobi' ? 'Cobicistat está contraindicado con ' + antiarrhythmics + ' por riesgo de arritmias graves. Revisión prioritaria del tratamiento antiviral y antiarrítmico.' :
+      (booster ? '' : 'Confirmar el potenciador. ') + 'Ritonavir está contraindicado con ' + antiarrhythmics + ' por riesgo de arritmias graves.' + (booster ? '' : ' Con cobicistat la asociación también está contraindicada.'));
   if (selected('dronedarona')) {
     const conflicts = names(['amiodarona','quinidina','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
     if (special.dronedaroneReasons.length) alerts.push('Dronedarona contraindicada por ' + special.dronedaroneReasons.join(' y ') + '. Revisar con el prescriptor y recalcular la pauta tras confirmar la medicación vigente.');
@@ -3194,6 +3220,13 @@ function concurrentAlerts(drugs, special) {
     if (selected('ritonavir')) alerts.push(booster === 'cobi' ? 'Dronedarona y cobicistat. Revisar la inhibición potente de CYP3A4 antes de decidir.' : booster === 'rtv' ? 'Ritonavir está contraindicado con dronedarona.' : 'Dronedarona. Confirmar el potenciador. Ritonavir está contraindicado y debe revisarse la inhibición potente de CYP3A4 con cobicistat.');
   }
   if (selected('glecaprevir')) {
+    if (selected('ritonavir')) {
+      const partner = document.getElementById('antiviralPartner').value;
+      if (partner === 'atazanavir') alerts.push('Glecaprevir/pibrentasvir con atazanavir. Asociación contraindicada por riesgo de elevación de ALT.');
+      else if (partner === 'darunavir') alerts.push('Glecaprevir/pibrentasvir con darunavir. Asociación no recomendada por aumento de la exposición a glecaprevir.');
+      else if (!partner) alerts.push('Confirmar el tratamiento antiviral completo. Glecaprevir/pibrentasvir está contraindicado con atazanavir y no se recomienda con darunavir. El potenciador por sí solo no identifica la pauta.');
+      else special.monitoring.push('Glecaprevir/pibrentasvir y otra pauta potenciada. Verificar los componentes y sus interacciones con el especialista antes de decidir.');
+    }
     if (selected('tacrolimus')) special.monitoring.push('Glecaprevir/pibrentasvir aumenta la exposición al tacrólimus. Coordinar con el equipo de trasplante o el prescriptor el control de concentraciones y función renal y el ajuste según niveles.');
     if (special.childC) alerts.push('Glecaprevir/pibrentasvir contraindicado en Child-Pugh C.');
     else if (special.childB) alerts.push('Glecaprevir/pibrentasvir no recomendado en Child-Pugh B.');
@@ -3219,6 +3252,7 @@ function showSafetyStop(report) {
     special.dialysis ? 'Diálisis. Valoración especializada' :
   special.drugAlerts.length ? 'Revisión prioritaria de la medicación' :
     special.liverHold ? 'Revisión hepática antes de elegir la pauta' :
+    special.afConflict ? 'Confirmar el antecedente de FA clínica' :
     afReview === 'acute' ? 'FA con desencadenante agudo. Valoración individualizada' :
   special.mitralReview ? 'Confirmar la valoración mitral' :
   special.procedure ? 'Revisar la indicación y el plan de anticoagulación' :
@@ -3226,6 +3260,7 @@ function showSafetyStop(report) {
 
     special.hemStroke ? 'Ictus hemorrágico previo. Valoración neurovascular' :
     special.otherICH ? 'Hemorragia intracraneal previa. Valoración neurovascular' :
+    special.unclassifiedICH ? 'Clasificar la hemorragia intracraneal previa' :
     special.renalReview ? 'ClCr inferior a 15 mL/min. Valoración por Nefrología' :
     afReview === 'subclinical' ? 'FA subclínica. Decisión individualizada' : 'Confirmar el diagnóstico de FA';
   const parts = [];
@@ -3277,8 +3312,8 @@ function showSafetyStop(report) {
   if (special.childB) parts.push('Child-Pugh B. Evitar rivaroxabán.');
   if (special.renalUnstable) parts.push('Posible lesión renal aguda o función renal incierta. No utilizar Cockcroft-Gault para dosificar. Revisar de inmediato el tratamiento y la evolución renal antes de decidir la pauta.');
   if (special.pregnancy) parts.push('Embarazo actual o posible. Confirmar la gestación. Los ACOD están contraindicados durante el embarazo. El umbral CHA₂DS₂-VA ≥2 no está validado en gestantes. Individualizar la indicación, la pauta y la duración con Obstetricia y Cardiología.');
-  if (special.lactation) parts.push('Lactancia actual. Comprobar la compatibilidad de cada fármaco con el equipo especialista. Edoxabán está contraindicado.');
-  const complexDecision = special.dialysis || special.renalReview || special.childC || special.hemStroke || special.otherICH ||
+  if (special.lactation) parts.push('Lactancia actual. Edoxabán está contraindicado. Rivaroxabán también está contraindicado durante la lactancia. Dabigatrán requiere interrumpir la lactancia natural durante el tratamiento. Con apixabán, valorar si interrumpir la lactancia o el tratamiento según el beneficio para el lactante y la madre. Acordar la decisión con el equipo especialista antes de realizar cambios.');
+  const complexDecision = special.dialysis || special.renalReview || special.childC || special.hemStroke || special.otherICH || special.unclassifiedICH ||
     special.pregnancy || special.mitralReview || noOAC_byHighBleed;
   if (!afReview && !special.valvular && special.highEmbolicFA) {
     if (!complexDecision && !special.atrialClot) parts.push('Existe indicación de anticoagulación por la cardiopatía documentada. Validar la pauta con el equipo especialista.');
@@ -3292,11 +3327,13 @@ function showSafetyStop(report) {
       parts.push('La puntuación actual no justifica por sí sola anticoagular por FA. Revisar otras indicaciones por separado.');
     }
   }
-  if (afReview === 'subclinical') parts.push('Confirmar el trazado y valorar la duración y carga de los episodios, el riesgo embólico y el sangrado. La escala aislada no establece la indicación de anticoagulación en FA subclínica.');
-  if (afReview === 'pending') parts.push('Revisar el trazado con un profesional antes de aplicar las recomendaciones de FA clínica.');
+  if (special.afConflict) parts.push('Datos discordantes. Se registra FA permanente y una detección pendiente o subclínica. Confirmar si existe FA clínica previa documentada y si ambos datos describen el mismo episodio. Si se confirma el antecedente, seleccionar FA clínica y reevaluar. No decidir por la detección aislada.');
+  else if (afReview === 'subclinical') parts.push('Confirmar el trazado y valorar la duración y carga de los episodios, el riesgo embólico y el sangrado. La escala aislada no establece la indicación de anticoagulación en FA subclínica.');
+  else if (afReview === 'pending') parts.push('Revisar el trazado con un profesional antes de aplicar las recomendaciones de FA clínica.');
   if (!special.activeBleed && afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. Confirmar la pauta con el equipo responsable.');
   if (special.amyloidICH) parts.push('Hemorragia intracerebral atribuida a angiopatía amiloide cerebral. Evitar la anticoagulación oral de forma general. Valoración neurovascular especializada antes de decidir, incluso sin otros marcadores de recurrencia.');
   else if (special.hemStroke || special.otherICH) parts.push('Antes de iniciar o reiniciar anticoagulación, revisar con Neurología la fecha, localización, causa, neuroimagen y riesgo de recurrencia.' + (special.ichPrev || noOAC_byHighBleed ? '' : ' El antecedente aislado no implica una contraindicación permanente.'));
+  if (special.unclassifiedICH) parts.push('Hemorragia intracraneal pendiente de clasificar. HAS-BLED provisional. Confirmar con Neurología si fue un ictus hemorrágico antes de decidir la pauta.');
   if (special.renalReview) parts.push('ClCr inferior a 15 mL/min. Evitar ACOD y valorar con Nefrología la indicación y los riesgos de un AVK.');
   if (special.mechanical) parts.push(special.pregnancy ? 'Prótesis valvular mecánica. Mantiene una indicación independiente de anticoagulación. Revisión urgente de la pauta con el equipo de embarazo de alto riesgo.' : 'La prótesis valvular mecánica mantiene la indicación crónica de AVK independientemente de la FA o el SAF. Valorar con Cardiología la seguridad y el momento del tratamiento.');
   if (special.aps) parts.push(special.pregnancy ? 'SAF trombótico con indicación independiente de anticoagulación. Adaptar el tratamiento a la gestación con Hematología.' : 'SAF trombótico de alto riesgo con indicación independiente de AVK confirmada. Coordinar con Hematología.');
@@ -3348,6 +3385,7 @@ function displayMeasure(value, decimals, thresholds){
     lactation: sex === 'F' && marked('lactation'),
     hemStroke: marked('hemStroke'),
     amyloidICH: marked('amyloidICH'), otherICH: marked('otherICH'),
+    unclassifiedICH: marked('unclassifiedICH'),
   dialysis: document.getElementById('condDialysis').checked,
   transplant: document.getElementById('condTransplant').checked,
     ablation: marked('ablationFA'), cardioversion: marked('cardioversionFA'), otherOAC: marked('otherOAC'),
@@ -3399,6 +3437,7 @@ childC: document.getElementById('condChildC').checked,
 
   const afContext = fieldContext();
   special.afReview = afContext === 'clinical' ? '' : afContext || 'pending';
+  special.afConflict = marked('permanentAF') && ['pending','subclinical'].includes(afContext);
   special.hepaticCheck = document.getElementById('liverCoag').value === 'yes' || flags.hLiver || marked('hepaticEnzymes') || marked('liverBilirubin');
   const liverType = special.childC ? 'C' : special.childB ? 'B' : document.getElementById('liverType').value;
   special.liverCoag = document.getElementById('liverCoag').value;
@@ -3424,7 +3463,7 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   special.monitoring = [];
   special.drugAlerts = concurrentAlerts(interactions, special);
   const blocked = special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
-    special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.otherICH || special.renalReview || Boolean(special.afReview);
+    special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.otherICH || special.unclassifiedICH || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.stableVKA || special.valvular || highEmbolicOverride || special.hepaticCheck ||
     special.ichRisk || crcl < 30;
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
@@ -3510,6 +3549,7 @@ const contextLabels = {
   hemStroke:'Ictus hemorrágico previo', condICHprev:'Hemorragia intracraneal previa con riesgo de recurrencia inaceptable',
   condGIbleed:'Hemorragia digestiva severa previa', condICHrisk:'Riesgo intracraneal por imagen, fragilidad o caídas',
     otherICH:'Otra hemorragia intracraneal mayor previa', amyloidICH:'Hemorragia intracerebral por angiopatía amiloide cerebral',
+    unclassifiedICH:'Hemorragia intracraneal de tipo pendiente',
     permanentAF:'FA permanente sin intención de restaurar el ritmo sinusal',
   condActiveBleed:'Sangrado mayor activo o no controlado', condNoOACabs:'Contraindicación a ACO o riesgo hemorrágico inaceptable declarado',
   condOncoGI:'Neoplasia gastrointestinal o genitourinaria activa', condChildB:'Hepatopatía Child-Pugh B',
@@ -3558,11 +3598,18 @@ const rows=[];
   const embolicEvent = cerebralEvent || marked('cEmbolism');
   const chads2 = Number(flags.cCongest) + Number(flags.cHTN) + Number(age >= 75) +
     Number(flags.cDiab) + 2 * Number(cerebralEvent);
+  const coronary = document.getElementById('coronaryHistory').value;
+  const needsCoronary = age >= 65 && age < 75 && !embolicEvent && !flags.cCongest && !flags.cHTN && !flags.cDiab;
+  const protocolDrugs = ['verapamilo','quinidina'].filter(id=>interactions.includes(id));
+  const combineGaps = reasons => reasons.filter(Boolean).join(' · ');
   const studyGaps = {
-    'Apixabán': !embolicEvent && chads2 === 0 && 'sin factor adicional de entrada registrado',
-    'Dabigatrán': !embolicEvent && !flags.cCongest && age < 75 &&
-      (age < 65 || !(flags.cHTN || flags.cDiab || flags.cVasc)) && 'sin factor adicional de entrada registrado',
-    'Edoxabán': (age < 21 || chads2 < 2) && [age < 21 && 'edad inferior a 21 años',chads2 < 2 && 'CHADS₂ inferior a 2'].filter(Boolean).join(' y '),
+    'Apixabán': combineGaps([!embolicEvent && chads2 === 0 && 'sin factor adicional de entrada registrado',
+      scr_mgdl > 2.5 && 'creatinina superior a 2,5 mg/dl, criterio de exclusión de ARISTOTLE']),
+    'Dabigatrán': needsCoronary && flags.cVasc && !coronary ? 'criterio coronario pendiente de confirmar' :
+      !embolicEvent && !flags.cCongest && age < 75 &&
+      (age < 65 || !(flags.cHTN || flags.cDiab || (flags.cVasc && coronary === 'yes'))) && 'sin factor adicional de entrada registrado',
+    'Edoxabán': combineGaps([age < 21 && 'edad inferior a 21 años', chads2 < 2 && 'CHADS₂ inferior a 2',
+      protocolDrugs.length && 'pauta distinta con ' + protocolDrugs.join(' y ') + '. ENGAGE AF redujo la dosis a la mitad. La ficha española no exige reducirla solo por esta interacción']),
     'Rivaroxabán': !embolicEvent && chads2 < 2 && 'sin embolia previa y con menos de dos factores de entrada registrados'
   };
 
@@ -4048,7 +4095,12 @@ if (offer && !singleIndication) {
       notes.push('Referencia educativa frente a warfarina. No se comprueba la inclusión en los ensayos. Eficacia por intención de tratar y seguridad según cada ensayo. IC del 95 % salvo indicación distinta. Si el intervalo incluye 1, no se demuestra una diferencia para ese efecto.');
     for (const drug of studies) {
       const row = available.find(r=>r.name === drug).tr;
-      if (row.dataset.gap) notes.push('* ' + row.dataset.study + ' · ' + row.dataset.gap + '. Cifras educativas de otra población. Esto no excluye el medicamento.');
+      if (row.dataset.gap) {
+        const caveat = row.dataset.gap.includes('pauta distinta') ? 'Las tasas globales no estiman el efecto de la pauta individual.' :
+          row.dataset.gap.includes('pendiente de confirmar') ? 'La enfermedad periférica o aórtica aislada no acredita enfermedad coronaria.' :
+          'Cifras educativas de otra población. Esto no excluye el medicamento.';
+        notes.push('* ' + row.dataset.study + ' · ' + row.dataset.gap + '. ' + caveat);
+      }
       notes.push(trialEffects[drug]);
     }
     }
@@ -4997,6 +5049,12 @@ function syncClinicalDetails(){
   document.getElementById('boosterDetails').hidden = !document.querySelector('.drug-int[value="ritonavir"]').checked;
   if (document.getElementById('erythroDetails').hidden) document.getElementById('erythroRoute').selectedIndex = 0;
   if (document.getElementById('boosterDetails').hidden) document.getElementById('boosterType').selectedIndex = 0;
+  const partner = document.getElementById('antiviralPartner');
+  const paired = !document.getElementById('boosterDetails').hidden && document.querySelector('.drug-int[value="glecaprevir"]').checked;
+  document.getElementById('antiviralDetails').hidden = !paired;
+  if (!paired) partner.selectedIndex = 0;
+  document.getElementById('coronaryDetails').hidden = !marked('cVasc');
+  if (!marked('cVasc')) document.getElementById('coronaryHistory').selectedIndex = 0;
   const coag = document.getElementById('liverCoag');
   const hepatic = coag.value === 'yes' || ((marked('hLiver') || marked('hepaticEnzymes') || marked('liverBilirubin')) && !marked('condChildC'));
   document.getElementById('liverDetails').hidden = !hepatic;
@@ -5017,9 +5075,11 @@ function onPatientEdit(event){
     document.getElementById(id === 'stableVKA' ? 'hLabileINR' : 'stableVKA').checked = false;
   if (id === 'afContext' || id === 'stableVKA' || id === 'hLabileINR' || id === 'incidentAF') syncCohortContext();
   if (id === 'hLiver') manualLiver = event.target.checked;
+  if (id === 'boosterType') document.getElementById('antiviralPartner').selectedIndex = 0;
   if (id === 'rheumaticMS') syncMitralArea();
   if (id === 'hBleed' && !event.target.disabled) manualBleed = event.target.checked;
   if (id === 'hemStroke' && !event.target.disabled) manualHemStroke = event.target.checked;
+  if (id === 'amyloidICH' && event.target.checked) manualHemStroke = true;
   if (event.target.checked && apsInputs.includes(id)) {
     for (const other of apsInputs) if (other !== id) document.getElementById(other).checked = false;
   }
@@ -5032,7 +5092,7 @@ function onPatientEdit(event){
   const coag = document.getElementById('liverCoag');
   if (['liverType','hLiver','hepaticEnzymes','liverBilirubin','condChildB','condChildC'].includes(id) && coag.value !== 'yes') coag.selectedIndex = 0;
   if (['age','sex','weight','weightUnit','scr','scrUnit','condDialysis','condTransplant',
-      'cStroke','hStroke','hemStroke','amyloidICH','otherICH','condGIbleed','condICHprev','cHTN','hHTN','hBleed',
+      'cStroke','hStroke','hemStroke','amyloidICH','otherICH','unclassifiedICH','condGIbleed','condICHprev','cHTN','hHTN','hBleed',
       'condChildB','condChildC','condActiveBleed','hLiver','hepaticEnzymes','liverType'].includes(id)) autoCheckByInputs();
   syncClinicalDetails();
 }
@@ -6242,7 +6302,7 @@ document.addEventListener("keydown", function(e){
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/24251359/">ENGAGE AF-TIMI 48</a> · edoxabán, régimen alto. <a href="https://www.medicines.org.uk/emc/product/6905/smpc">Tasas por intención de tratar</a>.</li>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/21830957/">ROCKET AF</a> · rivaroxabán.</li>
 </ol>
-<p>Los pacientes, los criterios de valoración y el control del INR difieren entre ensayos. Comparar únicamente cada brazo con su propio control. El asterisco identifica diferencias de edad o de factores de entrada con la población estudiada. CHADS₂ se usa únicamente para contextualizar ensayos. La ausencia de asterisco no demuestra elegibilidad. No se extrapolan tasas a pautas reducidas, dosis pendientes de decisión, estrategias excluidas ni situaciones especiales. La fila VKA no tiene una tasa común a todos los controles.</p>
+<p>Los pacientes, los criterios de valoración y el control del INR difieren entre ensayos. Comparar únicamente cada brazo con su propio control. El asterisco identifica diferencias de población, criterios pendientes de confirmar o pautas distintas del protocolo del ensayo. CHADS₂ se usa únicamente para contextualizar ensayos. La ausencia de asterisco no demuestra elegibilidad. No se extrapolan tasas a pautas reducidas, dosis pendientes de decisión, estrategias excluidas ni situaciones especiales. La fila VKA no tiene una tasa común a todos los controles.</p>
 <p><b>Simulación educativa de beneficio neto.</b> Ejemplo hipotético para 100 personas durante un año, independiente del formulario y de los ensayos. Si se evitan dos ictus y aparecen tres sangrados mayores adicionales, el balance equivale a 2 − 3 × peso del sangrado. Cambiar ese peso puede invertir el signo. Estos supuestos no determinan la elección del tratamiento.</p>
 <label for="exampleWeight">Peso hipotético de un sangrado respecto a un ictus</label>
 <select id="exampleWeight"><option value="0.25">0,25</option><option value="0.5" selected>0,50</option><option value="1">1,00</option></select>
