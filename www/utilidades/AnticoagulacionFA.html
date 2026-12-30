@@ -3498,12 +3498,16 @@ const restrictedPlan = special.atrialClot || noOAC_byHighBleed || special.cancer
   }
   if (special.cardioversion) {
     if (!special.cardioversionPhase && !special.atrialClot) parts.push('Confirmar si la cardioversión está pendiente o ya se realizó.');
-    const showException = scores.va === 0 && !special.afReview && !special.valvular &&
-      !special.highEmbolicFA && !special.otherOAC && !special.ablation && !special.provisionalVA &&
-      !special.mitralReview && !special.apsReview && !special.apsPending;
+    // Un riesgo hemorrágico tumoral descartado no descarta riesgo embólico adicional.
+    const extraRisk = special.oncoGI || special.obstetricAPS;
+    const showException = scores.va === 0 && !special.provisionalVA && !special.afReview &&
+      !special.valvular && !special.highEmbolicFA && !special.otherOAC && !special.ablation &&
+      !extraRisk && !restrictedPlan && !marked('permanentAF');
     parts.push((restrictedPlan
       ? 'Tras la cardioversión, solo si el equipo especialista confirma que es seguro anticoagular, se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes.'
-      : 'Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes.') +
+      : extraRisk
+        ? 'Tras la cardioversión, si es seguro anticoagular, se recomienda mantener la anticoagulación durante al menos cuatro semanas.'
+        : 'Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes.') +
       (showException ? ' La excepción solo se contempla sin factores de riesgo embólico y si se restablece el ritmo sinusal antes de 24 horas desde un inicio de FA conocido.' : ''));
   }
   if (special.otherOAC) parts.push('Otra indicación vigente. Confirmar el motivo, tratamiento y duración con el equipo responsable.');
@@ -3522,7 +3526,12 @@ const restrictedPlan = special.atrialClot || noOAC_byHighBleed || special.cancer
     parts.push('La escala de FA por sí sola no determina la suspensión. Confirmar el plan y reevaluar por separado la prevención a largo plazo.');
   } else {
     parts.push('Prevención a largo plazo · CHA₂DS₂-VA de ' + scores.va + (scores.va === 1 ? ' punto.' : ' puntos.'));
-    if (restrictedPlan || (special.oncoGI && !scores.va)) {
+    if (special.cardioversion && scores.va === 0 && (special.oncoGI || special.obstetricAPS)) {
+      const team = special.obstetricAPS ? 'Cardiología y Hematología' : 'Cardiología y el equipo oncológico';
+      parts.push('Individualizar la continuidad y la seguridad del tratamiento con ' + team + ' antes de decidir.');
+      if (special.oncoGI) parts.push('El CHA₂DS₂-VA puede infravalorar el riesgo embólico asociado al cáncer activo.');
+      if (special.obstetricAPS) parts.push('Valorar el perfil antifosfolípido y el riesgo trombótico global.');
+    } else if (restrictedPlan || (special.oncoGI && !scores.va)) {
       parts.push('Individualizar la continuidad y la seguridad del tratamiento con el equipo especialista antes de decidir.');
     } else if (scores.va >= 2 || (special.cardioversion && scores.va === 1)) {
       parts.push('Se recomienda mantener la anticoagulación a largo plazo aunque se recupere el ritmo sinusal, salvo contraindicación. Reevaluar periódicamente.');
@@ -3940,7 +3949,9 @@ const context = Object.keys(contextLabels).filter(marked).map(id=>contextLabels[
 if (special.pendingHistory.ich) context.push(contextLabels.unclassifiedICH);
 if (context.length) report.notes.unshift('Antecedentes y condiciones relevantes: ' + context.join(' · ') + '.');
   if (special.apsReview) report.notes.push('SAF en estudio. Hematología debe valorar el historial trombótico y el perfil de anticuerpos. El estudio del SAF no modifica otras indicaciones confirmadas de AVK.');
-  if (special.obstetricAPS) report.notes.push('Antecedente de SAF exclusivamente obstétrico. Por sí solo no establece una indicación crónica de AVK. Evaluar por separado el riesgo trombótico, la FA y las demás indicaciones con Hematología.');
+  if (special.obstetricAPS) report.notes.push(special.cardioversion
+    ? 'El SAF exclusivamente obstétrico por sí solo no indica anticoagulación crónica. Revisar con Hematología el riesgo trombótico y las demás indicaciones.'
+    : 'Antecedente de SAF exclusivamente obstétrico. Por sí solo no establece una indicación crónica de AVK. Evaluar por separado el riesgo trombótico, la FA y las demás indicaciones con Hematología.');
   if (special.atrialClot && !special.procedure) report.notes.push(atrialClotPlan(special));
   if (special.congenital) report.notes.push('Cardiopatía congénita compleja. Antes de elegir el anticoagulante, revisar con el equipo de cardiopatías congénitas la anatomía, las intervenciones, las prótesis, la circulación de Fontan o cianosis y la función hepática y renal. La indicación confirmada no determina por sí sola el fármaco.');
 if (blocked) {
@@ -6096,7 +6107,8 @@ document.addEventListener('focusin', event => {
 <div class="guide-body"><p class="guide-lead">Distinga el periodo de protección del procedimiento y la prevención a largo plazo. Si hay restricciones, confirme antes la seguridad con el equipo responsable.</p>
 <h4>Ablación de FA</h4><p>Con riesgo embólico elevado, compruebe al menos tres semanas de anticoagulación terapéutica previa. Tras la ablación, si es seguro, se recomiendan al menos dos meses con independencia de la escala. Después se reevalúan el riesgo embólico y las indicaciones independientes.</p>
 <h4>Cardioversión</h4><p>No demore una cardioversión eléctrica urgente por inestabilidad hemodinámica. Si es electiva y la FA supera 24 horas o es de duración incierta, compruebe tres semanas de anticoagulación terapéutica o descarte trombo mediante ecocardiografía transesofágica.</p>
-<h4>Después de la cardioversión</h4><p>Si es seguro, se recomiendan al menos cuatro semanas en la mayoría. La excepción solo se contempla sin factores embólicos y si se restablece el ritmo sinusal antes de 24 horas desde un inicio conocido. La página omite esta excepción si hay una indicación independiente de anticoagulación. Si coinciden ambos procedimientos, cuente desde sus fechas respectivas.</p>
+<h4>Después de la cardioversión</h4><p>Si es seguro, se recomiendan al menos cuatro semanas en la mayoría. La excepción solo se contempla sin factores embólicos y si se restablece el ritmo sinusal antes de 24 horas desde un inicio conocido. Si coinciden ambos procedimientos, cuente desde sus fechas respectivas.</p>
+<h4>Cuándo se omite la excepción</h4><p>La herramienta la omite si existe otra indicación de anticoagulación, una restricción de seguridad pendiente o factores adicionales como cáncer GI/GU activo o SAF exclusivamente obstétrico. El cáncer puede aumentar el riesgo embólico incluso si se descarta un riesgo hemorrágico tumoral significativo. En el SAF obstétrico, valore con Cardiología y Hematología el perfil antifosfolípido y el riesgo global. Este antecedente por sí solo no indica anticoagulación crónica.</p>
 <h4>Trombo en aurícula u orejuela izquierdas</h4><p>Aplace el procedimiento electivo pendiente hasta documentar resolución por imagen. Antes de cardioversión, si se puede anticoagular, repita la ecocardiografía transesofágica tras al menos cuatro semanas de tratamiento terapéutico. Si ya se realizó, revise prioritariamente el trombo y el tratamiento actual.</p>
 <h4>Seguimiento alejado</h4><p>ALONE-AF observó menos eventos compuestos al retirar la anticoagulación en pacientes seleccionados sin recurrencia documentada durante al menos un año. OCEAN no demostró superioridad de rivaroxabán sobre aspirina en su desenlace principal tras ablación exitosa alejada. No extrapole al periodo inmediato ni sustituya automáticamente la anticoagulación por aspirina.</p>
 <div class="guide-links"><a href="https://academic.oup.com/eurheartj/article/45/36/3314/7738779">ESC 2024 · FA</a> <a href="https://pubmed.ncbi.nlm.nih.gov/40886309/">ALONE-AF</a> <a href="https://pubmed.ncbi.nlm.nih.gov/41211931/">OCEAN</a></div>
