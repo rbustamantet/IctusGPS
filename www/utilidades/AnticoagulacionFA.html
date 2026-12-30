@@ -1766,6 +1766,12 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
   </span>
   <label class="infoLabel" for="condMitral">Estenosis mitral moderada o grave</label>
 </div>
+<label class="row"><input id="rheumaticMS" type="checkbox"> Estenosis mitral reumática (cualquier grado)</label>
+<div id="mitralDetails" hidden>
+<label for="mitralArea">Área mitral por ecocardiografía (cm²)</label>
+<input id="mitralArea" type="number" step="any" min="0" inputmode="decimal" placeholder="p. ej. 1,8" disabled>
+<small class="muted">Si no se conoce, dejar en blanco. Con área ≤2,0 cm² se evitan los ACOD. Marcar también el grado moderado o grave si está documentado.</small>
+</div>
 <div class="row infoRow">
   <input id="condAPS" type="checkbox">
   <span class="infoTip">
@@ -1809,6 +1815,7 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
         <div class="sep"></div>
 <h3 style="margin:0 0 6px;">Interacciones farmacocinéticas</h3>
 
+<small class="muted">Marcar solo tratamientos concomitantes. En cambios de medicación, confirmar el solapamiento y los efectos residuales con el prescriptor.</small>
 <div class="grid g-2">
 
   <div>
@@ -2295,14 +2302,14 @@ const strokeCohort = [[0.5,0.2,1.0],[1.5,1.0,2.1],[2.9,2.2,3.8],
 // Nunca se encadenan estimadores ni se atribuyen los datos agregados a una dosis individual.
 const trialData = {
   'Apixabán':    ['ARISTOTLE',1,1.27,1.60,2.13,3.09],
-  'Dabigatrán':  ['RE-LY 150 mg',2,1.11,1.71,3.32,3.57],
+  'Dabigatrán':  ['RE-LY 150 mg',2,1.12,1.72,3.40,3.61],
   'Edoxabán':    ['ENGAGE AF régimen alto',3,1.57,1.80,2.75,3.43],
   'Rivaroxabán': ['ROCKET AF',4,2.1,2.4,3.6,3.4]
 };
 // Eficacia por intención de tratar, seguridad según el análisis de cada estudio.
 const trialEffects = {
   'Apixabán':'ARISTOTLE. Ictus o embolia HR 0,79 (0,66–0,95). Sangrado mayor HR 0,69 (0,60–0,80).',
-  'Dabigatrán':'RE-LY 150 mg. Ictus o embolia RR 0,65 (0,52–0,81). Sangrado mayor RR 0,93 (0,81–1,07).',
+  'Dabigatrán':'RE-LY 150 mg. Ictus o embolia RR 0,65 (0,52–0,81). Sangrado mayor RR 0,94 (0,82–1,08).',
   'Edoxabán':'ENGAGE AF. Ictus o embolia HR 0,87 (IC 97,5 % 0,73–1,04). Sangrado mayor HR 0,80 (0,71–0,91).',
   'Rivaroxabán':'ROCKET AF. Ictus o embolia HR 0,88 (0,74–1,03). Sangrado mayor HR 1,04 (0,90–1,20).'
 };
@@ -2542,6 +2549,8 @@ fluconazol: {
   },
 
 glecaprevir: {
+  vkaAffectsINR: true,
+  vkaNote: "Glecaprevir/pibrentasvir con AVK. Monitorizar estrechamente el INR durante el tratamiento antiviral por posibles cambios de la función hepática.",
   pgpInhibitor: true,
 
   avoid: {
@@ -2779,7 +2788,7 @@ if (special.highEmbolicFA && !special.valvular){
 
 
 
-    notes.push("Neoplasia gastrointestinal o genitourinaria activa. Valorar el riesgo de sangrado de la lesión con el equipo tratante.");
+    notes.push("Neoplasia gastrointestinal o genitourinaria activa. Antes de elegir dosis, descartar con el equipo tratante que la lesión suponga un riesgo significativo de sangrado mayor que contraindique la anticoagulación.");
 }
 
 
@@ -2922,7 +2931,7 @@ if (!isAvoided("Dabigatrán")) {
         crcl >= 30 && crcl <= 50 && 'ClCr 30–50 mL/min',
         age >= 75 && age < 80 && 'edad de 75 a 79 años',
         special.upperGI && 'gastritis, esofagitis o reflujo',
-        (hasbled >= 3 || special.giBleed || special.ichRisk) && 'riesgo hemorrágico aumentado'
+        (hasbled >= 3 || special.bleedingReview || special.oncoGI || special.giBleed || special.ichRisk) && 'riesgo hemorrágico aumentado'
       ].filter(Boolean);
       out.push({
         name: "Dabigatrán",
@@ -2931,7 +2940,7 @@ if (!isAvoided("Dabigatrán")) {
         why: reduce
           ? [age >= 80 && 'edad ≥80 años', special.dabigatranReduce && 'verapamilo (administrar simultáneamente)', ...reasons].filter(Boolean).join(', ')
           : reasons.length
-            ? reasons.join(', ') + '. Valorar 110 mg cada 12 h según el balance individual de riesgos tromboembólico y hemorrágico.'
+            ? reasons.join(', ') + '. Sin criterio obligatorio de reducción. Valorar 110 mg cada 12 h según el balance individual de riesgos tromboembólico y hemorrágico.'
             : 'Sin criterios de reducción'
       });
   }
@@ -3016,6 +3025,27 @@ function appendClinicalNote(text, label = '') {
   document.getElementById('recList').append(li);
 }
 
+// Revisar también los medicamentos entre sí antes de ofrecer una pauta de anticoagulación.
+function concurrentAlerts(drugs, special) {
+  const alerts = [];
+  const selected = id => drugs.includes(id);
+  const names = ids => ids.filter(selected).map(id =>
+    document.querySelector('.drug-int[value="' + id + '"]').closest('label').textContent.trim()
+  ).join(', ');
+  if (selected('dronedarona')) {
+    const conflicts = names(['amiodarona','quinidina','claritromicina','eritromicina','ketoconazol','otrosAzoles']);
+    if (conflicts) alerts.push('Dronedarona. Combinación contraindicada con ' + conflicts + '.');
+    if (selected('ritonavir')) alerts.push('Dronedarona. Confirmar el potenciador. Ritonavir está contraindicado y debe revisarse la inhibición potente de CYP3A4 con cobicistat.');
+  }
+  if (selected('glecaprevir')) {
+    if (special.childC) alerts.push('Glecaprevir/pibrentasvir contraindicado en Child-Pugh C.');
+    else if (special.childB) alerts.push('Glecaprevir/pibrentasvir no recomendado en Child-Pugh B.');
+    const inducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital','hypericum']);
+    if (inducers) alerts.push('Glecaprevir/pibrentasvir contraindicado con ' + inducers + '.');
+  }
+  return alerts;
+}
+
 function showSafetyStop(report) {
   const {special, noOAC_byHighBleed} = report;
   const afReview = special.afReview;
@@ -3027,6 +3057,8 @@ function showSafetyStop(report) {
   special.renalUnstable ? 'Función renal inestable o incierta' :
     special.childC ? 'Child-Pugh C. Sin pauta oral estándar' :
     special.dialysis ? 'Diálisis. Valoración especializada' :
+  special.drugAlerts.length ? 'Revisión prioritaria de la medicación' :
+  special.mitralReview ? 'Confirmar la valoración mitral' :
     special.apsReview ? 'SAF en valoración por Hematología' :
 
     special.hemStroke ? 'Ictus hemorrágico previo. Valoración neurovascular' :
@@ -3039,11 +3071,21 @@ function showSafetyStop(report) {
       ' atención urgente, interrumpir temporalmente el anticoagulante en curso (AVK o ACOD), controlar el foco y valorar reversión según gravedad, fármaco, última dosis y protocolo local.');
     parts.push('Reevaluar el inicio o reinicio solo tras controlar la causa y valorar los riesgos con el equipo especialista.');
   }
+  if (special.drugAlerts.length) {
+    parts.push(...special.drugAlerts);
+    parts.push('Confirmar la administración simultánea y revisar de forma prioritaria con el prescriptor antes de seleccionar una pauta. La alerta no anula otras indicaciones de anticoagulación.');
+  }
+  if (special.mitralReview) parts.push('Estenosis mitral reumática. Confirmar el área y la gravedad con Cardiología antes de elegir el anticoagulante. Un área superior a 2 cm² no confirma por sí sola la idoneidad de un ACOD.');
   if (special.renalUnstable) parts.push('Posible lesión renal aguda o función renal incierta. No utilizar Cockcroft-Gault para dosificar. Revisar de inmediato el tratamiento y la evolución renal antes de decidir la pauta.');
-  if (special.pregnancy) parts.push('Embarazo actual o posible. Los ACOD no se recomiendan durante la gestación. Confirmar la situación y coordinar la elección con Obstetricia y Cardiología.');
+  if (special.pregnancy) parts.push('Embarazo actual o posible. Confirmar la gestación. Los ACOD están contraindicados durante el embarazo. El umbral CHA₂DS₂-VA ≥2 no está validado en gestantes. Individualizar la indicación, la pauta y la duración con Obstetricia y Cardiología.');
   if (special.lactation) parts.push('Lactancia actual. Comprobar la compatibilidad de cada fármaco con el equipo especialista. Edoxabán está contraindicado.');
-  if (!afReview && !special.valvular && (special.apsReview || special.renalUnstable || special.pregnancy || special.lactation)) {
-    if (special.highEmbolicFA || report.scores.va >= 2) {
+  const complexDecision = special.dialysis || special.renalReview || special.childC || special.hemStroke ||
+    special.pregnancy || special.mitralReview || noOAC_byHighBleed;
+  if (!afReview && !special.valvular && special.highEmbolicFA) {
+    if (!complexDecision && !special.atrialClot) parts.push('Existe indicación de anticoagulación por la cardiopatía documentada. Validar la pauta con el equipo especialista.');
+    else parts.push('Valorar de forma prioritaria el riesgo embólico independiente de la escala, la seguridad y la duración del tratamiento.');
+  } else if (!afReview && !special.valvular && !complexDecision && (special.apsReview || special.renalUnstable || special.lactation || special.drugAlerts.length)) {
+    if (report.scores.va >= 2) {
       parts.push('Existe indicación de anticoagulación a largo plazo por el riesgo embólico. La seguridad, el momento y la elección del tratamiento requieren valoración especializada.');
     } else if (report.scores.va === 1) {
       parts.push('Por la FA clínica, considerar anticoagulación mediante decisión compartida tras la valoración especializada.');
@@ -3058,8 +3100,11 @@ function showSafetyStop(report) {
   if (special.renalReview) parts.push('ClCr inferior a 15 mL/min. Evitar ACOD y valorar con Nefrología la indicación y los riesgos de un AVK.');
   if (special.mechanical) parts.push(special.pregnancy ? 'Prótesis valvular mecánica. Mantiene una indicación independiente de anticoagulación. Revisión urgente de la pauta con el equipo de embarazo de alto riesgo.' : 'La prótesis valvular mecánica mantiene la indicación crónica de AVK independientemente de la FA o el SAF. Valorar con Cardiología la seguridad y el momento del tratamiento.');
   if (special.aps) parts.push(special.pregnancy ? 'SAF trombótico con indicación independiente de anticoagulación. Adaptar el tratamiento a la gestación con Hematología.' : 'SAF trombótico de alto riesgo con indicación independiente de AVK confirmada. Coordinar con Hematología.');
-  if (special.mitral) parts.push(special.pregnancy ? 'Estenosis mitral moderada o grave. Valorar la indicación y la pauta específica durante la gestación con Cardiología.' : 'Estenosis mitral moderada o grave. Con FA clínica se indican AVK si se puede anticoagular. Revisar con Cardiología.');
-  if (special.dialysis) parts.push('En diálisis, Cockcroft-Gault no guía la dosis. Individualizar la decisión con Nefrología.');
+  if (special.mitral) parts.push((special.mitralByArea ? 'Estenosis mitral reumática con área ≤2,0 cm²' : 'Estenosis mitral moderada o grave') + (special.pregnancy ?
+    '. Valorar la indicación y la pauta específica durante la gestación con Cardiología.' :
+    '. Con FA clínica se indican AVK si se puede anticoagular. Revisar con Cardiología.'));
+  if (special.mitralEmbolic) parts.push('Con estenosis mitral y trombo auricular izquierdo o embolia sistémica previa, evaluar de forma prioritaria la indicación independiente de la FA. En la estenosis reumática puede estar indicada la anticoagulación incluso en ritmo sinusal.');
+  if (special.dialysis) parts.push('En diálisis, Cockcroft-Gault no guía la dosis. El beneficio neto es incierto. Individualizar la decisión con Nefrología.');
   if (special.childC) parts.push('La hepatopatía Child-Pugh C requiere valoración especializada. No se establece una jerarquía terapéutica.');
 
   parts.push('No se propone ningún fármaco ni dosis de forma automática.');
@@ -3096,6 +3141,8 @@ function displayMeasure(value, decimals, thresholds){
   const structural = Object.keys(structuralFactors).filter(marked).map(id=>structuralFactors[id]);
 
   const special = {
+    bleedingReview: flags.hBleed || flags.hDrugs,
+    rheumatic: marked('rheumaticMS'),
     renalUnstable: marked('renalUnstable'),
     pregnancy: sex === 'F' && marked('pregnancy'),
     lactation: sex === 'F' && marked('lactation'),
@@ -3124,9 +3171,15 @@ childC: document.getElementById('condChildC').checked,
   qd:          document.getElementById('condQD')?.checked        || false,
   noOACabs:    document.getElementById('condNoOACabs')?.checked  || false
 };
+  const area = special.rheumatic ? document.getElementById('mitralArea').valueAsNumber : NaN;
+  const knownArea = Number.isFinite(area) && area > 0;
+  special.mitralByArea = knownArea && area <= 2;
+  special.mitral = special.mitral || special.mitralByArea;
+  special.mitralReview = special.rheumatic && !special.mitral;
+  special.mitralEmbolic = (special.rheumatic || special.mitral) && (special.atrialClot || marked('cEmbolism'));
       special.vkaReason = [
         special.mechanical && 'Prótesis valvular mecánica',
-        special.mitral && 'Estenosis mitral moderada o grave',
+    special.mitral && (special.mitralByArea ? 'Estenosis mitral reumática con área ≤2,0 cm²' : 'Estenosis mitral moderada o grave'),
     special.aps && 'SAF trombótico de alto riesgo con indicación confirmada de AVK'
       ].filter(Boolean).join(' · ');
       special.valvular = Boolean(special.vkaReason);
@@ -3151,8 +3204,10 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   special.renalReview = !unreliableCrCl && Number.isFinite(crcl) && crcl < 15;
   // El estudio de SAF no anula una indicación independiente de AVK.
   const needsAPSReview = special.apsReview && !special.valvular;
+  const interactions = getSelectedInteractions();
+  special.drugAlerts = concurrentAlerts(interactions, special);
   const blocked = noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
-    special.hemStroke || special.renalReview || Boolean(special.afReview);
+    special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.valvular || highEmbolicOverride || special.childB ||
     special.ichRisk || crcl < 30;
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
@@ -3162,7 +3217,7 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   const reference = outsideModel || cohortLimit ? null : strokeCohort[vasc.va];
 
 
-const interactions = getSelectedInteractions();
+
 
 const vkaInteractionPresent = interactions.some(id => DRUG_INTERACTIONS[id]?.vkaAffectsINR);
 
@@ -3207,6 +3262,8 @@ const report = {
   };
   const actions = Object.entries(bleedingActions).filter(([id])=>flags[id]).map(([,action])=>action);
   if (actions.length) report.notes.push('Factores HAS-BLED. ' + actions.join(' '));
+  if (special.rheumatic) report.notes.push('Estenosis mitral reumática. ' + (knownArea ?
+    'Área mitral de ' + String(area).replace('.', ',') + ' cm².' : 'Área mitral no confirmada.'));
   if (interactions.includes('dronedarona')) {
     const reasons = [flags.cCongest && 'insuficiencia cardiaca o disfunción sistólica ventricular izquierda',
       (special.dialysis || (!unreliableCrCl && crcl < 30)) && 'insuficiencia renal grave (ClCr inferior a 30 mL/min)',
@@ -3599,6 +3656,9 @@ if (
 
     }
 
+  }
+  if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular && special.bleedingReview) {
+    addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Revisar el riesgo de sangrado, las contraindicaciones y la dosis individual. No reducir de forma automática por un antecedente hemorrágico o medicación concomitante.'});
   }
   if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular &&
       age >= 80 && (special.giBleed || special.oncoGI || hasbled >= 3 || (crcl >= 30 && crcl <= 50))) {
@@ -4616,6 +4676,14 @@ async function copyReport(){
 const patientForm = document.getElementById('age').form;
 const scoreInputs = new Set(['age','cAge65','cAge75','cCongest','cHTN','cDiab','cVasc','cStroke','cTIA','cEmbolism']);
 const apsInputs = ['condAPS','apsReview','obstetricAPS'];
+function syncMitralArea(){
+  const show = marked('rheumaticMS');
+  const input = document.getElementById('mitralArea');
+  document.getElementById('mitralDetails').hidden = !show;
+  input.disabled = !show;
+  if (!show) input.value = '';
+}
+syncMitralArea();
 function syncObstetricHistory(){
   const available = document.getElementById('sex').value === 'F';
   document.getElementById('maternalContext').hidden = !available;
@@ -4659,6 +4727,7 @@ function onPatientEdit(event){
   if (id === 'sex') syncObstetricHistory();
   if (id === 'afContext' || id === 'hLabileINR' || id === 'incidentAF') syncCohortContext();
   if (id === 'hLiver') manualLiver = event.target.checked;
+  if (id === 'rheumaticMS') syncMitralArea();
   if (id === 'hBleed' && !event.target.disabled) manualBleed = event.target.checked;
   if (event.target.checked && apsInputs.includes(id)) {
     for (const other of apsInputs) if (other !== id) document.getElementById(other).checked = false;
@@ -4683,6 +4752,7 @@ readPatient();
       e.preventDefault();
       ['afContext','age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+  syncMitralArea();
   syncCohortContext();
   syncObstetricHistory();
       clearResults();
@@ -4793,7 +4863,7 @@ document.addEventListener("keydown", function(e){
         <p style="margin:0;">La anticoagulación oral es la medida fundamental para prevenir ictus isquémico y embolia sistémica en pacientes con fibrilación auricular y riesgo tromboembólico significativo. La decisión exige confirmar adecuadamente la FA, distinguir entre FA clínica y episodios subclínicos detectados por dispositivos, y valorar el riesgo embólico, el riesgo hemorrágico, las contraindicaciones, la función renal y hepática, las interacciones farmacológicas, la adherencia esperable, la vía de administración y las preferencias del paciente. Las guías ESC 2024 recomiendan anticoagulación oral cuando CHA<sub>2</sub>DS<sub>2</sub>-VA es 2 o más, y consideran anticoagulación cuando CHA<sub>2</sub>DS<sub>2</sub>-VA es 1, aunque determinadas cardiopatías convierten la FA en una situación de alto riesgo embólico independientemente de las escalas convencionales.</p>
       </div>
 
-      <p>En la mayoría de los pacientes con FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-severa, los <b>ACOD son preferibles a los AVK</b> por su perfil global de eficacia y seguridad, especialmente por menor riesgo de hemorragia intracraneal. Sin embargo, los <b>ACOD no son intercambiables sin análisis clínico</b>. La elección entre apixabán, dabigatrán, edoxabán, rivaroxabán o AVK debe individualizarse según edad, peso, ClCr por Cockcroft-Gault, función hepática, antecedente de HIC o HDA, angiopatía amiloide, neoplasia digestiva o genitourinaria, disfagia, obesidad extrema, polimedicación, interacciones y posibilidad de seguimiento. La dosis debe ajustarse por criterios autorizados y no por impresión subjetiva de fragilidad.</p>
+      <p>En la mayoría de los pacientes con FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-grave o reumática con área ≤2,0 cm², los <b>ACOD son preferibles a los AVK</b> por su perfil global de eficacia y seguridad, especialmente por menor riesgo de hemorragia intracraneal. Sin embargo, los <b>ACOD no son intercambiables sin análisis clínico</b>. La elección entre apixabán, dabigatrán, edoxabán, rivaroxabán o AVK debe individualizarse según edad, peso, ClCr por Cockcroft-Gault, función hepática, antecedente de HIC o HDA, angiopatía amiloide, neoplasia digestiva o genitourinaria, disfagia, obesidad extrema, polimedicación, interacciones y posibilidad de seguimiento. La dosis debe ajustarse por criterios autorizados y no por impresión subjetiva de fragilidad.</p>
     </div>
   </div>
 </details>
@@ -4854,10 +4924,11 @@ document.addEventListener("keydown", function(e){
 
       <p>La decisión debe apoyarse en una estimación estructurada del riesgo tromboembólico y del riesgo hemorrágico. El primero orienta la necesidad de anticoagulación; el segundo ayuda a identificar factores modificables y a definir la seguridad del tratamiento. Ambos aspectos deben integrarse, pero no tienen el mismo significado clínico: un riesgo embólico elevado favorece anticoagular, mientras que un riesgo hemorrágico alto (evaluado con escalas como HAS-BLED) no debe utilizarse de forma aislada para excluir al paciente de la anticoagulación, sino que obliga a optimizar el tratamiento, corregir factores reversibles y estrechar el seguimiento.</p>
 
-      <p>En FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-severa, los <b>ACOD son preferibles a los AVK</b> en la mayoría de los pacientes por su perfil global de eficacia y seguridad, asociándose de forma muy significativa a un menor riesgo de hemorragia intracraneal. No obstante, la elección del anticoagulante debe individualizarse según función renal, función hepática, edad, peso, antecedente de sangrado, interacciones farmacológicas, adherencia, vía de administración y posibilidad de seguimiento.</p>
+<p>En <a href="https://academic.oup.com/eurheartj/article/46/43/4462/8234487">embarazo</a>, el umbral CHA₂DS₂-VA ≥2 no está validado y los ACOD están contraindicados. En diálisis, individualizar el balance con Nefrología. Ante estenosis mitral reumática, revisar el área valvular antes de aplicar las recomendaciones generales.</p>
+      <p>En FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-grave o reumática con área ≤2,0 cm², los <b>ACOD son preferibles a los AVK</b> en la mayoría de los pacientes por su perfil global de eficacia y seguridad, asociándose de forma muy significativa a un menor riesgo de hemorragia intracraneal. No obstante, la elección del anticoagulante debe individualizarse según función renal, función hepática, edad, peso, antecedente de sangrado, interacciones farmacológicas, adherencia, vía de administración y posibilidad de seguimiento.</p>
 
       <div style="padding:12px 14px; background:#fff5f5; border:1px solid #fecaca; border-left:5px solid #991b1b; border-radius:12px; margin:10px 0;">
-        <p style="margin:0;">Los AVK siguen siendo la estrategia de elección cuando existe prótesis valvular mecánica, estenosis mitral moderada-severa o SAF trombótico de alto riesgo con indicación confirmada de AVK (particularmente en pacientes con triple positividad: anticoagulante lúpico, anticuerpos anticardiolipina y anticuerpos anti-beta 2-glucoproteína I). En estos escenarios, los ACOD deben evitarse aunque el paciente tenga FA y aunque desde otros puntos de vista parezcan más cómodos o seguros.</p>
+        <p style="margin:0;">Los AVK siguen siendo la estrategia de elección cuando existe prótesis valvular mecánica, estenosis mitral moderada-grave o reumática con área ≤2,0 cm² o SAF trombótico de alto riesgo con indicación confirmada de AVK (particularmente en pacientes con triple positividad: anticoagulante lúpico, anticuerpos anticardiolipina y anticuerpos anti-beta 2-glucoproteína I). En estos escenarios, los ACOD deben evitarse aunque el paciente tenga FA y aunque desde otros puntos de vista parezcan más cómodos o seguros.</p>
       </div>
 
       <p>La antiagregación no debe utilizarse como sustituto de la anticoagulación en FA cuando existe indicación de ACO. Aspirina sola, clopidogrel solo o la doble antiagregación no ofrecen una protección equivalente frente al ictus cardioembólico y su uso aislado con este fin está desaconsejado. Además, su combinación con anticoagulación aumenta significativamente el riesgo hemorrágico y solo debe mantenerse si existe una indicación vascular independiente, como síndrome coronario reciente o angioplastia coronaria, durante el menor tiempo compatible con dicha indicación. De hecho, en pacientes sometidos a intervencionismo coronario percutáneo, la estrategia de elección actual exige la retirada precoz de la aspirina (1 a 4 semanas) para continuar exclusivamente con terapia doble (anticoagulante oral y un inhibidor P2Y<sub>12</sub>, como clopidogrel), evitando así la triple terapia prolongada para minimizar los sangrados clínicamente relevantes.</p>
@@ -4910,7 +4981,7 @@ document.addEventListener("keydown", function(e){
 
       <p>La miocardiopatía hipertrófica es una de las excepciones más claras. La hipertrofia ventricular, la disfunción diastólica, la elevación crónica de presiones de llenado, la dilatación auricular y la fibrosis auricular generan un sustrato especialmente trombogénico. Cuando aparece FA, incluso paroxística, el riesgo embólico es suficientemente alto como para indicar anticoagulación oral independientemente del CHA<sub>2</sub>DS<sub>2</sub>-VA, dado que la evidencia asume que estos pacientes presentan un riesgo tromboembólico basal equivalente a una puntuación de 3 en las escalas tradicionales.</p>
 
-      <p>En estos pacientes, la anticoagulación debe mantenerse mientras exista FA documentada, sin exigir una puntuación mínima en las escalas convencionales. En ausencia de prótesis valvular mecánica o estenosis mitral moderada-severa, pueden utilizarse ACOD o AVK, con preferencia práctica por ACOD si no existen contraindicaciones, interacciones relevantes o limitaciones por función renal o hepática. La ESC 2024 recomienda anticoagulación en todos los pacientes con FA y miocardiopatía hipertrófica con independencia del CHA<sub>2</sub>DS<sub>2</sub>-VA.</p>
+      <p>En estos pacientes, la anticoagulación debe mantenerse mientras exista FA documentada, sin exigir una puntuación mínima en las escalas convencionales. En ausencia de prótesis valvular mecánica o estenosis mitral moderada-grave o reumática con área ≤2,0 cm², pueden utilizarse ACOD o AVK, con preferencia práctica por ACOD si no existen contraindicaciones, interacciones relevantes o limitaciones por función renal o hepática. La ESC 2024 recomienda anticoagulación en todos los pacientes con FA y miocardiopatía hipertrófica con independencia del CHA<sub>2</sub>DS<sub>2</sub>-VA.</p>
 
       <hr class="details-divider">
 
@@ -4918,7 +4989,7 @@ document.addEventListener("keydown", function(e){
 
       <p>La amiloidosis cardíaca constituye otro escenario de alto riesgo. En esta enfermedad no solo existe afectación ventricular, sino también miopatía auricular, disfunción mecánica auricular, dilatación auricular y tendencia a estasis y trombosis en aurícula izquierda u orejuela. Por ello, la FA en la amiloidosis cardíaca debe considerarse de alto riesgo embólico aunque la puntuación CHA<sub>2</sub>DS<sub>2</sub>-VA sea baja.</p>
 
-      <p>La anticoagulación está indicada ante FA o flutter auricular documentado, salvo contraindicación hemorrágica mayor. En ausencia de prótesis mecánica o estenosis mitral moderada-severa, pueden emplearse ACOD o AVK. La elección debe individualizarse por función renal, fragilidad, hepatopatía, interacciones, riesgo de caídas y coexistencia de otros tratamientos. La guía ESC 2024 incluye la amiloidosis cardíaca junto a la miocardiopatía hipertrófica como indicación de anticoagulación en FA independientemente del CHA<sub>2</sub>DS<sub>2</sub>-VA.</p>
+      <p>La anticoagulación está indicada ante FA o flutter auricular documentado, salvo contraindicación hemorrágica mayor. En ausencia de prótesis mecánica o estenosis mitral moderada-grave o reumática con área ≤2,0 cm², pueden emplearse ACOD o AVK. La elección debe individualizarse por función renal, fragilidad, hepatopatía, interacciones, riesgo de caídas y coexistencia de otros tratamientos. La guía ESC 2024 incluye la amiloidosis cardíaca junto a la miocardiopatía hipertrófica como indicación de anticoagulación en FA independientemente del CHA<sub>2</sub>DS<sub>2</sub>-VA.</p>
 
       <hr class="details-divider">
 
@@ -4927,6 +4998,7 @@ document.addEventListener("keydown", function(e){
       <p>La estenosis mitral moderada-severa, especialmente de origen reumático, representa una forma clásica de FA de muy alto riesgo embólico. La obstrucción mitral favorece dilatación auricular izquierda, estasis, trombo auricular y embolia sistémica. En este contexto, la aparición de FA obliga a anticoagulación oral sin depender de la puntuación CHA<sub>2</sub>DS<sub>2</sub>-VA o CHA<sub>2</sub>DS<sub>2</sub>-VASc.</p>
 
       <div style="padding:12px 14px; background:#fff5f5; border:1px solid #fecaca; border-left:5px solid #991b1b; border-radius:12px; margin:10px 0;">
+<p>En la estenosis mitral reumática con FA se indican AVK si es seguro anticoagular. Evitar ACOD con área mitral ≤2,0 cm² aunque no figure el grado de estenosis. En ritmo sinusal, un trombo auricular izquierdo o una embolia sistémica previa constituyen indicaciones independientes de anticoagulación. <a href="https://academic.oup.com/eurheartj/article/46/44/4635/8234488">ESC/EACTS 2025, apartado 10.2</a>.</p>
         <p style="margin:0;">El anticoagulante indicado es un AVK. Los ACOD no deben utilizarse en FA asociada a estenosis mitral moderada-severa. Las guías ESC señalan que los AVK son actualmente la opción para pacientes con FA y estenosis mitral moderada-severa, y que los ACOD deben evitarse en este grupo.</p>
       </div>
 
@@ -4962,7 +5034,7 @@ document.addEventListener("keydown", function(e){
 
       <p>Las bioprótesis y el TAVI no equivalen a una prótesis mecánica. Fuera del periodo inicial tras el implante y en ausencia de trombo protésico u otra indicación específica, la presencia de FA suele manejarse según el riesgo embólico general. Sin embargo, en la práctica muchos de estos pacientes ya tienen edad y comorbilidad suficientes para justificar la anticoagulación.</p>
 
-      <p>En pacientes con bioprótesis o reparación valvular y FA, los ACOD pueden utilizarse si no hay prótesis mecánica ni estenosis mitral moderada-severa, con evidencia procedente de subgrupos de ensayos pivotales y estudios posteriores. En pacientes con TAVI y FA, los ACOD también pueden considerarse cuando exista indicación de anticoagulación y no haya otra contraindicación, aunque la decisión debe individualizarse por edad, fragilidad, función renal, riesgo hemorrágico y necesidad de antiagregación concomitante. En los primeros meses tras una bioprótesis quirúrgica, especialmente mitral o tricuspídea, puede estar indicado AVK de forma temporal por la propia válvula. La ESC 2024 especifica que la restricción de ACOD en válvulas mecánicas y estenosis mitral moderada-severa no se aplica de la misma forma a bioprótesis ni a TAVI.</p>
+      <p>En pacientes con bioprótesis o reparación valvular y FA, los ACOD pueden utilizarse si no hay prótesis mecánica ni estenosis mitral moderada-grave o reumática con área ≤2,0 cm², con evidencia procedente de subgrupos de ensayos pivotales y estudios posteriores. En pacientes con TAVI y FA, los ACOD también pueden considerarse cuando exista indicación de anticoagulación y no haya otra contraindicación, aunque la decisión debe individualizarse por edad, fragilidad, función renal, riesgo hemorrágico y necesidad de antiagregación concomitante. En los primeros meses tras una bioprótesis quirúrgica, especialmente mitral o tricuspídea, puede estar indicado AVK de forma temporal por la propia válvula. La ESC 2024 especifica que la restricción de ACOD en válvulas mecánicas y estenosis mitral moderada-grave o reumática con área ≤2,0 cm² no se aplica de la misma forma a bioprótesis ni a TAVI.</p>
 
       <hr class="details-divider">
 
@@ -5043,7 +5115,7 @@ document.addEventListener("keydown", function(e){
         </div>
       </div>
 
-      <p>Esta métrica no sustituye al juicio clínico, porque una opción con IE teórico alto puede ser inadecuada si existe una contraindicación, una interacción relevante, una imposibilidad de administración, una hepatopatía avanzada o una situación en la que otro anticoagulante sea obligatorio (como las prótesis mecánicas o la estenosis mitral moderada-severa, donde los AVK son ineludibles).</p>
+      <p>Esta métrica no sustituye al juicio clínico, porque una opción con IE teórico alto puede ser inadecuada si existe una contraindicación, una interacción relevante, una imposibilidad de administración, una hepatopatía avanzada o una situación en la que otro anticoagulante sea obligatorio (como las prótesis mecánicas o la estenosis mitral moderada-grave o reumática con área ≤2,0 cm², donde los AVK son ineludibles).</p>
 
       <p>El orden práctico de decisión debe ser: primero decidir si la estrategia es clínicamente utilizable, después comparar el beneficio neto entre opciones aceptables. No debe priorizarse un fármaco por eficacia teórica si en el paciente concreto debe evitarse.</p>
     </div>
@@ -5068,7 +5140,7 @@ document.addEventListener("keydown", function(e){
       <p>En pacientes con riesgo embólico intermedio, no anticoagular puede ser razonable si el beneficio esperado es bajo y el contexto clínico aumenta el riesgo de daño.</p>
 
       <div style="padding:12px 14px; background:#fff5f5; border:1px solid #fecaca; border-left:5px solid #991b1b; border-radius:12px; margin:10px 0;">
-        <p style="margin:0;">Los AVK siguen siendo imprescindibles en tres escenarios principales: <b>prótesis valvular mecánica</b>, <b>estenosis mitral moderada-severa</b> y <b>SAF trombótico de alto riesgo con indicación confirmada de AVK</b>. En estos pacientes no debe sustituirse por ACOD. El objetivo de INR depende de la indicación concreta, pero en FA no valvular tratada con AVK el rango habitual es 2-3. El tratamiento con AVK exige adherencia, controles, estabilidad alimentaria relativa, revisión de interacciones y valoración del TRT, siendo el objetivo clínico mantener un TRT ≥ 70 % para garantizar un beneficio que supere los riesgos hemorrágicos.</p>
+        <p style="margin:0;">Los AVK siguen siendo imprescindibles en tres escenarios principales: <b>prótesis valvular mecánica</b>, <b>estenosis mitral moderada-grave o reumática con área ≤2,0 cm²</b> y <b>SAF trombótico de alto riesgo con indicación confirmada de AVK</b>. En estos pacientes no debe sustituirse por ACOD. El objetivo de INR depende de la indicación concreta, pero en FA no valvular tratada con AVK el rango habitual es 2-3. El tratamiento con AVK exige adherencia, controles, estabilidad alimentaria relativa, revisión de interacciones y valoración del TRT, siendo el objetivo clínico mantener un TRT ≥ 70 % para garantizar un beneficio que supere los riesgos hemorrágicos.</p>
       </div>
 
       <p>Los ACOD son la opción preferente en la mayor parte de pacientes con FANV. Su ventaja más consistente frente a AVK es la reducción de HIC. En datos de práctica real revisados por AEMPS, los ACOD muestran aproximadamente la mitad del riesgo de HIC frente a AVK, menor riesgo de hemorragia mayor y un aumento de sangrado gastrointestinal con la mayoría de ellos (con la notable excepción del apixabán, que en los ensayos clínicos no mostró un aumento significativo de la hemorragia gastrointestinal en comparación con la warfarina), con la salvedad de que las comparaciones indirectas entre ACOD no permiten declarar superioridad universal de uno sobre otro. Además, cabe destacar una reciente salvedad establecida por la guía ESC 2024: en pacientes mayores de 75 años y polimedicados que ya se encuentran bajo tratamiento con AVK y mantienen niveles estables de INR, se recomienda mantener el AVK en lugar de cambiar a un ACOD, ya que el cambio terapéutico en este perfil se ha asociado a un aumento paradójico de sangrados mayores.</p>
@@ -5083,7 +5155,7 @@ document.addEventListener("keydown", function(e){
     <div class="details-card-header">Anticoagulación obligatoria con AVK</div>
     <div class="details-card-body" align="justify">
       <div style="padding:12px 14px; background:#fff5f5; border:1px solid #fecaca; border-left:5px solid #991b1b; border-radius:12px; margin-bottom:12px;">
-        <p style="margin:0;">Hay situaciones en las que la elección del anticoagulante no es abierta. En <b>prótesis valvular mecánica</b>, <b>estenosis mitral moderada-severa</b> y <b>SAF trombótico de alto riesgo con indicación confirmada de AVK</b>, la estrategia estándar es el tratamiento con AVK. Los ACOD no deben utilizarse en estos escenarios.</p>
+        <p style="margin:0;">Hay situaciones en las que la elección del anticoagulante no es abierta. En <b>prótesis valvular mecánica</b>, <b>estenosis mitral moderada-grave o reumática con área ≤2,0 cm²</b> y <b>SAF trombótico de alto riesgo con indicación confirmada de AVK</b>, la estrategia estándar es el tratamiento con AVK. Los ACOD no deben utilizarse en estos escenarios.</p>
       </div>
 <p>En el SAF exclusivamente obstétrico o sin indicación de anticoagulación crónica confirmada, separar la valoración de la FA de la indicación hematológica. La positividad de anticuerpos por sí sola no determina una indicación de AVK.</p>
 
@@ -5104,7 +5176,7 @@ document.addEventListener("keydown", function(e){
   <div class="details-card" style="border-top:4px solid #0f3d83;">
     <div class="details-card-header">Anticoagulantes orales directos</div>
     <div class="details-card-body" align="justify">
-      <p>Los ACOD son la opción preferente en la mayoría de los pacientes con FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-severa. Comparten una eficacia al menos comparable a los AVK y un perfil de seguridad globalmente favorable, especialmente por la reducción de hemorragia intracraneal. Sin embargo, no deben considerarse fármacos intercambiables. Cada ACOD tiene criterios específicos de reducción de dosis, límites de uso por función renal o hepática, interacciones relevantes, particularidades de administración y perfiles diferenciales de sangrado.</p>
+      <p>Los ACOD son la opción preferente en la mayoría de los pacientes con FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-grave o reumática con área ≤2,0 cm². Comparten una eficacia al menos comparable a los AVK y un perfil de seguridad globalmente favorable, especialmente por la reducción de hemorragia intracraneal. Sin embargo, no deben considerarse fármacos intercambiables. Cada ACOD tiene criterios específicos de reducción de dosis, límites de uso por función renal o hepática, interacciones relevantes, particularidades de administración y perfiles diferenciales de sangrado.</p>
 
       <div style="padding:12px 14px; background:#eef6ff; border:1px solid #bfdbfe; border-left:5px solid #0f3d83; border-radius:12px; margin:10px 0 14px;">
         <p style="margin:0;">La elección entre apixabán, dabigatrán, rivaroxabán y edoxabán debe basarse en una valoración individualizada de edad, peso, ClCr calculado por Cockcroft-Gault, función hepática, antecedente de hemorragia intracraneal o digestiva, riesgo de interacciones, adherencia, disfagia o necesidad de SNG, preferencia por dosis única diaria y posibilidad de seguimiento. La reducción empírica de dosis fuera de ficha técnica debe evitarse, porque puede disminuir la eficacia preventiva sin garantizar una reducción proporcional del riesgo hemorrágico.</p>
@@ -5184,7 +5256,7 @@ document.addEventListener("keydown", function(e){
           <span style="display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:#0f3d83; color:#fff;">⏱</span>
           Pauta práctica de seguimiento renal
         </div>
-        <p style="margin:0;">Una pauta práctica de seguimiento renal, avalada por los algoritmos de las guías internacionales recientes, es revisar la función renal al menos anualmente si el paciente está estable y su <b>ClCr es mayor de 60 ml/min</b>; cada <b>6 meses</b> si el ClCr está entre <b>30 y 59 ml/min</b> (o cada <b>3-6 meses</b> si coexiste edad avanzada, fragilidad o comorbilidad); y cada <b>3 meses</b> (o de <b>1 a 3 meses</b>) si el ClCr es menor de 30 ml/min, existe un deterioro intercurrente, deshidratación, infección, insuficiencia cardíaca descompensada o uso de fármacos nefrotóxicos.</p>
+        <p style="margin:0;">En tratamiento con ACOD y función renal estable, controlar al menos una vez al año. Con <b>ClCr ≤60 mL/min</b>, orientar el intervalo en meses mediante <b>ClCr/10</b> (60 corresponde a 6 meses y 30 a 3). A partir de 75 años, especialmente con dabigatrán, o si hay fragilidad, revisar cada 4 meses. Aplicar el intervalo más corto y ajustarlo al contexto. Ante infección, deshidratación, descompensación o fármacos nefrotóxicos, reevaluar sin esperar al control programado. <a href="https://academic.oup.com/europace/article/23/10/1612/6247378">EHRA 2021, tabla 3</a>.</p>
       </div>
     </div>
   </div>
@@ -5220,7 +5292,7 @@ document.addEventListener("keydown", function(e){
 
       <p>En Child-Pugh C sin indicación obligatoria de AVK, la conducta prudente suele ser no iniciar anticoagulación oral estándar y realizar valoración especializada. Si el riesgo cardioembólico es muy alto, debe discutirse en comité multidisciplinar, considerando hepatología, cardiología, neurología vascular y hematología. El cierre de orejuela izquierda puede ser una opción a considerar en FA cuando la contraindicación farmacológica es persistente, pero no resuelve otras indicaciones trombóticas no relacionadas con orejuela.</p>
 
-      <p>En Child-Pugh C con prótesis mecánica, estenosis mitral moderada-severa o SAF trombótico de alto riesgo con indicación confirmada de AVK existe un conflicto clínico extremo: la condición trombótica obliga habitualmente a AVK, pero la hepatopatía impide una recomendación oral estándar segura. Este escenario no debe automatizarse y a menudo requiere terapias puente o un manejo altamente individualizado bajo control hospitalario.</p>
+      <p>En Child-Pugh C con prótesis mecánica, estenosis mitral moderada-grave o reumática con área ≤2,0 cm² o SAF trombótico de alto riesgo con indicación confirmada de AVK existe un conflicto clínico extremo: la condición trombótica obliga habitualmente a AVK, pero la hepatopatía impide una recomendación oral estándar segura. Este escenario no debe automatizarse y a menudo requiere terapias puente o un manejo altamente individualizado bajo control hospitalario.</p>
     </div>
   </div>
 </details>
@@ -5342,7 +5414,7 @@ document.addEventListener("keydown", function(e){
       </div>
 
       <div style="margin:12px 0 0; padding:12px 14px; background:#fff7ed; border:1px solid #fed7aa; border-left:5px solid #f59e0b; border-radius:12px;">
-        <p style="margin:0;">Finalmente, es importante diferenciar <b>contraindicaciones a la anticoagulación oral</b> de situaciones que obligan a un anticoagulante concreto. La <b>prótesis valvular mecánica</b>, la <b>estenosis mitral moderada-severa</b> y el <b>SAF trombótico de alto riesgo con indicación confirmada de AVK</b> no son contraindicaciones a la anticoagulación oral; son escenarios en los que debe utilizarse <b>AVK</b> y evitarse <b>ACOD</b>.</p>
+        <p style="margin:0;">Finalmente, es importante diferenciar <b>contraindicaciones a la anticoagulación oral</b> de situaciones que obligan a un anticoagulante concreto. La <b>prótesis valvular mecánica</b>, la <b>estenosis mitral moderada-grave o reumática con área ≤2,0 cm²</b> y el <b>SAF trombótico de alto riesgo con indicación confirmada de AVK</b> no son contraindicaciones a la anticoagulación oral; son escenarios en los que debe utilizarse <b>AVK</b> y evitarse <b>ACOD</b>.</p>
       </div>
 
     </div>
@@ -5462,6 +5534,7 @@ document.addEventListener("keydown", function(e){
 
       <p>La combinación con <b>dabigatrán</b> está formalmente contraindicada y no debe emplearse en ningún caso.</p>
 
+<p>Comprobar el uso simultáneo de otros antiarrítmicos de clase I o III, inhibidores potentes de CYP3A4 y medicamentos que pueden inducir torsades de pointes. Revisar las contraindicaciones de la <a href="https://cima.aemps.es/cima/dochtml/ft/09591003/FT_09591003.html">ficha de dronedarona</a> antes de elegir la pauta.</p>
       <p>Asimismo, la información oficial del <b>rivaroxabán</b> indica que debe evitarse su administración concomitante por falta de datos clínicos de seguridad. Debe valorarse retirar o sustituir dronedarona. Si dronedarona es imprescindible, debe cambiarse a otro anticoagulante más adecuado.</p>
 
       <p>Con el <b>edoxabán</b>, la ficha técnica recomienda reducir obligatoriamente la dosis a 30 mg cada 24 horas si se administra con dronedarona.</p>
@@ -5547,6 +5620,7 @@ document.addEventListener("keydown", function(e){
 
       <p>Las combinaciones antivirales frente al VHC deben valorarse según el fármaco concreto, porque <b>pueden modificar P-gp, BCRP o CYP3A4</b>.</p>
 
+<p>Glecaprevir/pibrentasvir no se recomienda en Child-Pugh B y está contraindicado en Child-Pugh C o con inductores potentes como carbamazepina o rifampicina. Con AVK se requiere control estrecho del INR durante el tratamiento por posibles cambios hepáticos. <a href="https://cima.aemps.es/cima/dochtml/ft/1171213001/FT_1171213001.html">Ficha de Maviret</a>.</p>
       <p>Glecaprevir/pibrentasvir está contraindicado con <b>dabigatrán</b> por aumento de exposición y riesgo hemorrágico.</p>
 
       <p>Con <b>otros ACOD</b>, debe individualizarse según el antiviral concreto, la función renal y el riesgo hemorrágico. Debe evitarse una recomendación automática y revisar la ficha técnica</p>
@@ -5666,7 +5740,7 @@ document.addEventListener("keydown", function(e){
     <div class="details-card-header">Seguimiento de seguridad</div>
     <div class="details-card-body" align="justify">
       <div style="padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-left:5px solid #166534; border-radius:12px; margin-bottom:12px;">
-        <p style="margin:0;">El seguimiento debe incluir sangrados, anemia, función renal, función hepática, peso, adherencia, nuevos fármacos, automedicación, caídas, deterioro cognitivo, procedimientos y necesidad de antiagregación. En los ACOD no se monitoriza el INR, pero esto no debe confundirse con ausencia de control: las guías clínicas actuales exigen realizar una reevaluación clínica y analítica (que incluya hemoglobina, función renal y función hepática) como mínimo una vez al año, acortando este intervalo a cada 3-6 meses en pacientes ancianos, frágiles o con enfermedad renal crónica conocida.</p>
+        <p style="margin:0;">El seguimiento debe incluir sangrados, anemia, función renal, función hepática, peso, adherencia, nuevos fármacos, automedicación, caídas, deterioro cognitivo, procedimientos y necesidad de antiagregación. En los ACOD no se monitoriza el INR, pero esto no debe confundirse con ausencia de control: las guías clínicas actuales exigen realizar una reevaluación clínica y analítica (que incluya hemoglobina, función renal y función hepática) como mínimo una vez al año, aplicando el intervalo más corto de la pauta de seguimiento renal según edad, fragilidad y aclaramiento.</p>
       </div>
 
       <p>En los AVK debe buscarse un tiempo en rango terapéutico (TRT) mayor del <b>70 por ciento</b>. Un INR lábil obliga a revisar la dieta, adherencia, interacciones, alcohol, enfermedad intercurrente y errores de dosificación. Si el paciente tiene FANV, mal TRT y no presenta contraindicación para ACOD, debe considerarse de forma prioritaria el cambio a ACOD, dado que mantener un control errático aumenta simultáneamente el riesgo de ictus y de hemorragia mayor. A efectos prácticos e institucionales, se define un "mal control" que justifica el cambio cuando el TRT es inferior al 70 % (calculado por el método de Rosendaal) o el porcentaje de valores en rango es inferior al 60 % (método directo), evaluado durante un periodo mínimo de los últimos 6 meses (excluyendo el primer mes de inicio del fármaco).</p>
@@ -5693,7 +5767,7 @@ document.addEventListener("keydown", function(e){
       </p>
 
       <p>
-        Antes de aplicar los umbrales de la escala, identificar las situaciones en las que la elección del anticoagulante no es abierta: <strong>prótesis valvular mecánica</strong>, <strong>estenosis mitral moderada-severa</strong> o <strong>SAF trombótico de alto riesgo con indicación confirmada de AVK</strong>, especialmente con triple positividad. Si existe alguna de estas situaciones, la anticoagulación con <strong>AVK</strong> es la de referencia si no hay contraindicación y los <strong>ACOD</strong> no deben utilizarse.
+        Antes de aplicar los umbrales de la escala, identificar las situaciones en las que la elección del anticoagulante no es abierta: <strong>prótesis valvular mecánica</strong>, <strong>estenosis mitral moderada-grave o reumática con área ≤2,0 cm²</strong> o <strong>SAF trombótico de alto riesgo con indicación confirmada de AVK</strong>, especialmente con triple positividad. Si existe alguna de estas situaciones, la anticoagulación con <strong>AVK</strong> es la de referencia si no hay contraindicación y los <strong>ACOD</strong> no deben utilizarse.
       </p>
 
       <p>
@@ -5741,7 +5815,7 @@ document.addEventListener("keydown", function(e){
       </p>
 
       <p>
-        Programar seguimiento y reevaluación al menos anual en pacientes estables, y cada tres a seis meses si existe deterioro renal o fragilidad. Si se utiliza un AVK, debe vigilarse que el Tiempo en Rango Terapéutico se mantenga igual o superior al 70 %; si no es posible, debe considerarse el cambio a un ACOD, salvo que exista una indicación obligatoria de AVK.
+        Programar seguimiento y reevaluación al menos anual en pacientes estables. Con ACOD, aplicar la pauta de seguimiento renal según edad, fragilidad y aclaramiento. Si se utiliza un AVK, debe vigilarse que el Tiempo en Rango Terapéutico se mantenga igual o superior al 70 %; si no es posible, debe considerarse el cambio a un ACOD, salvo que exista una indicación obligatoria de AVK.
       </p>
 
     </div>
@@ -5755,9 +5829,9 @@ document.addEventListener("keydown", function(e){
     <div class="details-card-body" align="justify">
       <p>La anticoagulación en la fibrilación auricular debe abordarse como una decisión estructurada, dinámica y reevaluable. El primer paso es confirmar adecuadamente la FA y diferenciar la FA clínica de los episodios subclínicos detectados por dispositivos, en los que la indicación depende de la duración del episodio y del riesgo embólico global: los episodios menores de 5 minutos no justifican anticoagulación por sí solos, los episodios entre 5 minutos y 24 horas solo permiten considerarla en pacientes de riesgo muy alto, y los episodios de 24 horas o más apoyan anticoagulación cuando el riesgo embólico es elevado y el riesgo hemorrágico no es prohibitivo. Después deben integrarse el riesgo embólico, el riesgo hemorrágico, las cardiopatías que convierten la FA en una situación de alto riesgo, las contraindicaciones y las condiciones que obligan a AVK.</p>
 
-      <p>Los ACOD son preferibles en la mayoría de los pacientes con FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-severa, fundamentalmente por su menor riesgo de hemorragia intracraneal (la complicación más letal de la terapia) y su perfil global de eficacia y seguridad. Sin embargo, no son fármacos intercambiables. La elección entre apixabán, dabigatrán, rivaroxabán y edoxabán debe individualizarse según edad, peso, ClCr calculado exclusivamente por Cockcroft-Gault, función hepática, antecedente hemorrágico, interacciones, vía de administración, adherencia y posibilidad de seguimiento.</p>
+      <p>Los ACOD son preferibles en la mayoría de los pacientes con FA no asociada a prótesis valvular mecánica ni estenosis mitral moderada-grave o reumática con área ≤2,0 cm², fundamentalmente por su menor riesgo de hemorragia intracraneal (la complicación más letal de la terapia) y su perfil global de eficacia y seguridad. Sin embargo, no son fármacos intercambiables. La elección entre apixabán, dabigatrán, rivaroxabán y edoxabán debe individualizarse según edad, peso, ClCr calculado exclusivamente por Cockcroft-Gault, función hepática, antecedente hemorrágico, interacciones, vía de administración, adherencia y posibilidad de seguimiento.</p>
 
-      <p>Los AVK siguen siendo obligatorios en prótesis valvular mecánica, estenosis mitral moderada-severa y SAF trombótico de alto riesgo con indicación confirmada de AVK. En estos escenarios, los ACOD deben evitarse aunque resulten más cómodos desde el punto de vista práctico. La existencia de alto riesgo hemorrágico no debe llevar automáticamente a retirar la anticoagulación, sino a corregir factores modificables, optimizar el INR cuando proceda y valorar alternativas estructurales (como el cierre percutáneo de la orejuela izquierda) solo cuando exista una contraindicación persistente o irreversible.</p>
+      <p>Los AVK siguen siendo obligatorios en prótesis valvular mecánica, estenosis mitral moderada-grave o reumática con área ≤2,0 cm² y SAF trombótico de alto riesgo con indicación confirmada de AVK. En estos escenarios, los ACOD deben evitarse aunque resulten más cómodos desde el punto de vista práctico. La existencia de alto riesgo hemorrágico no debe llevar automáticamente a retirar la anticoagulación, sino a corregir factores modificables, optimizar el INR cuando proceda y valorar alternativas estructurales (como el cierre percutáneo de la orejuela izquierda) solo cuando exista una contraindicación persistente o irreversible.</p>
 
       <div style="margin:14px 0; padding:14px 16px; background:linear-gradient(135deg,#fef2f2,#ffffff); border:1px solid #fecaca; border-left:5px solid #991b1b; border-radius:14px; box-shadow:0 2px 8px rgba(153,27,27,0.08);">
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; color:#991b1b; font-weight:800; font-size:13px;">
@@ -5832,7 +5906,7 @@ document.addEventListener("keydown", function(e){
 
       <div style="margin:12px 0 0; padding:12px 14px; background:#fff7ed; border:1px solid #fed7aa; border-left:5px solid #f59e0b; border-radius:12px;">
         <p style="margin:0;">
-          <b>Importante:</b> prótesis valvular mecánica, estenosis mitral moderada-severa y SAF trombótico de alto riesgo con indicación confirmada de AVK no son contraindicaciones a la anticoagulación oral; son situaciones en las que debe utilizarse AVK y evitarse ACOD.
+          <b>Importante:</b> prótesis valvular mecánica, estenosis mitral moderada-grave o reumática con área ≤2,0 cm² y SAF trombótico de alto riesgo con indicación confirmada de AVK no son contraindicaciones a la anticoagulación oral; son situaciones en las que debe utilizarse AVK y evitarse ACOD.
         </p>
       </div>
     </div>
@@ -5850,7 +5924,7 @@ document.addEventListener("keydown", function(e){
 <p>La tabla no verifica los criterios de inclusión de cada ensayo. Por ejemplo, ENGAGE AF exigió CHADS₂ ≥2 y RE-LY requirió factores de riesgo específicos. HR indica la razón de riesgos instantáneos y RR el riesgo relativo. Los intervalos de confianza corresponden al efecto relativo publicado, no a la diferencia de tasas redondeadas.</p>
 <ol>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/21870978/">ARISTOTLE</a> · apixabán.</li>
-<li><a href="https://doi.org/10.1016/j.jacc.2011.01.010">RE-LY, resultados actualizados</a> · dabigatrán 150 mg cada 12 h.</li>
+<li><a href="https://doi.org/10.1056/NEJMc1407908">RE-LY, revisión de acontecimientos de 2014</a> · dabigatrán 150 mg cada 12 h. <a href="https://cima.aemps.es/cima/dochtml/ft/08442011/FT_08442011.html">Ficha técnica de Pradaxa</a>.</li>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/24251359/">ENGAGE AF-TIMI 48</a> · edoxabán, régimen alto. <a href="https://www.medicines.org.uk/emc/product/6905/smpc">Tasas por intención de tratar</a>.</li>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/21830957/">ROCKET AF</a> · rivaroxabán.</li>
 </ol>
@@ -5928,7 +6002,7 @@ document.getElementById('exampleWeight').addEventListener('change',function(){
   <li><b>ESO:</b> European Stroke Organisation.</li>
   <li><b>ETE:</b> ecocardiografía transesofágica.</li>
   <li><b>FA:</b> fibrilación auricular.</li>
-  <li><b>FANV:</b> fibrilación auricular no valvular, entendida en la práctica regulatoria como FA sin prótesis valvular mecánica ni estenosis mitral moderada-severa.</li>
+  <li><b>FANV:</b> fibrilación auricular no valvular, entendida en la práctica regulatoria como FA sin prótesis valvular mecánica ni estenosis mitral moderada-grave o reumática con área ≤2,0 cm².</li>
   <li><b>FDA:</b> Food and Drug Administration.</li>
   <li><b>FEVI:</b> fracción de eyección del ventrículo izquierdo.</li>
   <li><b>GI/GU:</b> gastrointestinal / genitourinario.</li>
