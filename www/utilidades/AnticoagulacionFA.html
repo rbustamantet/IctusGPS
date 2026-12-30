@@ -1332,7 +1332,77 @@ body {
 
 
 </style>
-  </head>
+  <style>
+/* Recogida de datos */
+#fa-entry [hidden]{display:none!important}
+#fa-entry{color:#103f66;line-height:1.4;overflow-wrap:anywhere}
+#fa-entry h2{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:1.08rem;color:#103f66;margin:0 0 10px}
+#fa-entry h2 small{font-size:.77rem;font-weight:500;letter-spacing:.01em}
+#fa-entry h3{margin:9px 0 2px;color:#24547a;font-size:.86rem}
+#fa-entry .card{padding:14px 16px}
+#fa-entry .row{margin:0;min-height:32px;padding:4px 0;text-align:left;line-height:1.35;gap:8px}
+#fa-entry label.row,#fa-entry summary,#fa-entry input[type=checkbox]{cursor:pointer}
+#fa-entry input[type=checkbox]{margin:0;flex:0 0 auto;width:17px;height:17px;accent-color:#0865af}
+#fa-entry :is(input,select,summary,button){scroll-margin-block:115px 82px}
+#fa-entry :focus-visible{outline:2px solid #0871bd;outline-offset:2px}
+#fa-entry input,#fa-entry select,#fa-entry .grid>*,#fa-entry .fa-pair>*{min-width:0}
+#fa-entry .inlineSelect{gap:4px}
+#fa-entry .unit{padding-inline:4px;width:auto;flex:none}
+#fa-entry .fa-context{display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:8px;border-top:1px solid #cedff0}
+#fa-entry .fa-context label{margin:0;font-size:.84rem}
+#fa-entry #afContext{background:transparent;color:#075b9d;cursor:pointer;font-size:.9rem;border:0;padding:6px 0;width:auto;max-width:100%}
+.fa-pair,.fa-safety{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#fa-entry .fa-pair .card{margin:0}
+#fa-entry .fa-bleed{background:#fff7f6;border-color:#be5459}
+#fa-entry .fa-bleed h2{color:#913639}
+.fa-auto,.fa-note{font-size:.83rem;color:#355975;margin:10px 0 4px;text-align:left}
+.fa-auto{border-top:1px solid #103f6626;padding-top:7px}
+.fa-safety{background:#fff;border-radius:10px;padding:7px 12px;margin-bottom:12px}
+#fa-entry .infoRow{flex-wrap:wrap}
+#fa-entry .infoLabel{flex:1;min-width:0}
+#fa-entry .infoTip{order:1}
+#fa-entry .infoRow>div{order:2;flex-basis:100%}
+#fa-entry .infoBubble{left:auto;right:0;text-align:left;max-height:60vh;overflow:auto}
+#fa-entry :is(.fa-pair,.fa-safety) .infoBubble{max-width:min(420px,40vw)}
+#fa-entry .fa-match{background:#e5f3ff;border-radius:6px}
+#fa-entry .infoRow>strong{flex:1;font-size:.9rem}
+#fa-entry .fa-section{background:#fff;border:1px solid #d5e4f3;border-radius:10px;margin:6px 0 0}
+#fa-entry summary{display:flex;align-items:center;gap:9px;padding:10px 12px;font-size:.91rem;font-weight:600;list-style:none;text-align:left}
+#fa-entry summary::-webkit-details-marker{display:none}
+#fa-entry summary:before{content:"";width:7px;height:7px;border:solid #2868a0;border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none}
+#fa-entry details[open]>summary:before{transform:rotate(45deg)}
+#fa-entry summary:hover,#fa-entry details[open]>summary{color:#005bab;background:#f6faff;border-radius:10px}
+.fa-count{margin-left:auto;background:#105a98;color:white;border-radius:20px;min-width:23px;padding:2px 7px;text-align:center;font-size:.8rem}
+.fa-content{padding:6px 12px 12px}
+#fa-entry :is([id$=Details],#giHistory,#htnClarify,#vkaControl,#ichReview,#maternalConflict,#giHistory){border-left:2px solid #aac9e6;margin:6px 0 9px 7px;padding-left:12px}
+#fa-entry select+label{margin-top:8px}
+#fa-entry .muted{display:block;font-size:.81rem;line-height:1.45;text-align:left;margin:5px 0}
+#fa-entry #urgentBleed{color:#9e2525;font-weight:bold}
+#fa-entry #fa-extra-card{padding:0;border-left:0}
+#fa-search{width:100%;margin:6px 0;padding:10px 12px;border:1px solid #aac9e6;font:inherit;border-radius:8px}
+#fa-chips button{margin:3px 4px 3px 0;background:#d6eafe;color:#124572;padding:7px 11px;font-size:.84rem}
+#fa-entry .button{position:sticky;bottom:0;z-index:5;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:#fff}
+#fa-entry #btnCalc{min-width:150px;flex:1;max-width:330px}
+#fa-entry #btnReset{background:#edf4fc;color:#134778}
+#fa-entry #calcMsg:empty{display:none}
+@media(max-width:720px){
+ .fa-pair,.fa-safety{grid-template-columns:minmax(0,1fr)}
+ .fa-safety{gap:0}
+ #fa-entry .patient-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #fa-entry .patient-grid input,#fa-entry .patient-grid select{padding-inline:5px;font-size:.91rem}
+ #fa-entry .card{padding:12px}
+ #fa-entry :is(.fa-pair,.fa-safety) .infoBubble,#fa-entry .infoBubble{left:16px;right:16px;max-width:calc(100vw - 32px)}
+ #fa-entry .row{min-height:36px}
+ #fa-entry .fa-context{display:block}
+ #fa-entry .fa-context label{position:absolute;clip-path:inset(100%)}
+ #fa-entry #afContext{width:100%}
+ #fa-entry .fa-content{padding:6px 9px 10px}
+}
+@media(max-width:379px){#fa-entry .patient-grid>div:nth-child(n+3){grid-column:1/-1}}
+
+
+</style>
+</head>
   <body>
     <!-- SAFE-TOP -->
     <div class="safe-top">
@@ -1356,21 +1426,10 @@ body {
       </div>
     </header>
     <div class="wrap">
-      <div class="howto">
-        <p class="note" align="justify"><b>Cómo usar:</b> introduce los
-          datos del paciente, marca los <b>factores de riesgo</b>, las
-          <b>condiciones clínicas especiales</b> y las <b>interacciones
-            farmacológicas</b> y pulsa <span class="pill okb">Calcular</span>.
-          Calcula <b>CHA<sub>2</sub>DS<sub>2</sub>-VASc</b>, <b>CHA<sub>2</sub>DS<sub>2</sub>-VA</b>,
-          <b>HAS-BLED</b>, <b>ClCr (Cockcroft–Gault)</b> y muestra
-una comparación educativa de ensayos. Revisa las precauciones y la posología. La etiqueta
-<span class="doseTag">Dosis reducida</span> identifica ajustes de dosis.</p>
-      </div>
-      <!-- Datos del paciente -->
-      <form autocomplete="off">
-                     <div class="card">
-        <h2 style="margin:0 0 8px;">👤Datos del paciente</h2>
-        <div class="grid g-2 patient-grid">
+      <form autocomplete="off" id="fa-entry">
+<section class="card">
+<h2>Datos del paciente</h2>
+<div class="grid g-2 patient-grid">
           <div> <label for="age">Edad (años)</label> <input id="age"
               inputmode="numeric" max="110" min="18" placeholder="p. ej. 67" type="number" ></div>
           <div> <label for="sex">Sexo</label>
@@ -1382,9 +1441,9 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
           </div>
           <div> <label for="weight">Peso</label>
             <div class="inlineSelect"> <input class="val" id="weight"
-                max="400" min="10" placeholder="p. ej., 84.5" step="any"
+                max="400" min="10" placeholder="84,5" step="any"
                 type="number">
-              <select class="unit" id="weightUnit">
+              <select class="unit" id="weightUnit" aria-label="Unidad de peso">
                 <option value="kg" selected="selected">kg</option>
                 <option value="lb">lb</option>
               </select>
@@ -1392,155 +1451,139 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
           </div>
           <div> <label for="scr">Creatinina sérica</label>
             <div class="inlineSelect"> <input class="val" id="scr"
-                max="15" min="0.1" placeholder="p. ej., 1.1" step="any"
+                max="15" min="0.1" placeholder="1,1" step="any"
                 type="number">
-              <select class="unit" id="scrUnit">
+              <select class="unit" id="scrUnit" aria-label="Unidad de creatinina">
                 <option value="mgdl" selected="selected">mg/dL</option>
                 <option value="umol">µmol/L</option>
               </select>
             </div>
           </div>
 </div>
-<label class="row"><input type="checkbox" id="renalUnstable">Lesión renal aguda, creatinina cambiante o estabilidad renal incierta</label>
-<div id="maternalContext" hidden>
-<label class="row"><input type="checkbox" id="pregnancy" disabled>Embarazo actual o posible</label>
-<label class="row"><input type="checkbox" id="lactation" disabled>Lactancia actual</label>
-</div>
-<label for="afContext">Documentación de la FA</label>
+<div class="fa-context"><label for="afContext">Contexto</label>
 <select id="afContext">
 <option value="">Selecciona el contexto…</option>
-<option value="clinical">FA clínica confirmada</option>
+<option value="clinical" selected>FA clínica confirmada</option>
 <option value="acute">FA clínica con desencadenante agudo (p. ej., sepsis)</option>
 <option value="subclinical">FA subclínica detectada por dispositivo</option>
 <option value="pending">Detección pendiente de confirmar</option>
-</select>
-
-<label class="row"><input id="ablationFA" type="checkbox"> Ablación de FA prevista o realizada en los últimos dos meses</label>
-<div id="ablationDetails" hidden>
-<label for="ablationPhase">Situación de la ablación</label>
-<select id="ablationPhase">
-  <option value="">Fase por confirmar</option>
-  <option value="planned">Programada</option>
-  <option value="recent">Ya realizada</option>
-</select>
-</div>
-<label class="row"><input id="cardioversionFA" type="checkbox"> Cardioversión prevista o realizada en las últimas cuatro semanas</label>
-<div id="cardioversionDetails" hidden>
-<label for="cardioversionPhase">Situación de la cardioversión</label>
-<select id="cardioversionPhase">
-  <option value="">Fase por confirmar</option>
-  <option value="planned">Programada</option>
-  <option value="recent">Ya realizada</option>
-</select>
-</div>
-<label class="row"><input id="otherOAC" type="checkbox"> Otra indicación vigente de anticoagulación o plan específico en curso</label>
-<label class="row"><input id="stableVKA" type="checkbox"> <span id="stableCaption">Tratamiento estable con AVK y buen control del INR</span></label>
-<div id="vkaControl">
-<label for="vkaRange">Inicio de anticoagulación o revisión de AVK (control del INR en los últimos 6 meses o más)</label>
-<select id="vkaRange"><option value="">Sin datos adicionales</option><option value="initial">Inicio de anticoagulación sin AVK previo</option><option value="review">Revisión de AVK sin datos del periodo</option><option value="partial">Periodo insuficiente o no evaluable</option><option value="low">Rosendaal · TRT &lt;60 %</option><option value="mid">Rosendaal · TRT 60 a &lt;70 %</option><option value="good">Rosendaal · TRT ≥70 %</option><option value="directLow">Directo · &lt;60 % de controles en rango</option><option value="directGood">Directo · ≥60 % de controles en rango</option></select>
-<small class="muted" id="vkaHelp" hidden>Excluir el ajuste inicial del primer mes y las interrupciones por procedimientos. Usar el método directo solo si no hay Rosendaal. Solo un TRT &lt;60 % marca automáticamente INR lábil en HAS-BLED.</small>
-</div>
-        <div class="sep"></div>
-        <div class="grid g-2">
-          <div> <label>CHA<sub>2</sub>DS<sub>2</sub>-VA/CHA<sub>2</sub>DS<sub>2</sub>-VASc</label>
-            <label class="row" for="cSc"><input id="cSc" type="checkbox">
-              Sexo femenino</label> <label class="row" for="cAge65"><input
-                id="cAge65" type="checkbox"> Edad 65–74 años</label> <label
-              class="row" for="cAge75"><input id="cAge75"
-                type="checkbox"> Edad≥75 años (2 pt)</label> <label
-              class="row" for="cCongest"><input id="cCongest"
-type="checkbox"> Insuficiencia cardiaca clínica con cualquier FEVI o disfunción asintomática con FEVI ≤40 %</label>
-<label class="row"><input id="cStroke" type="checkbox"> Ictus isquémico previo</label>
-<label class="row"><input id="cTIA" type="checkbox"> AIT previo</label>
-<label class="row"><input id="cEmbolism" type="checkbox"> Embolia arterial sistémica previa</label>
-<small class="muted">Estos tres antecedentes suman en conjunto un máximo de 2 puntos. No incluir trombosis venosa.</small>
-<div id="cStrokeDetails" hidden>
+</select></div>
+</section>
+<div class="fa-pair">
+<section class="card">
+<h2>Riesgo embólico<small>CHA₂DS₂-VA / CHA₂DS₂-VASc</small></h2>
+<label class="row"><input id="cHTN" type="checkbox"> Hipertensión confirmada o en tratamiento</label>
+<label class="row" for="cDiab"><input
+                id="cDiab" type="checkbox"> Diabetes</label>
+<div class="row infoRow"><input type="checkbox" id="cCongest"><label class="infoLabel" for="cCongest">Insuficiencia cardiaca</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Insuficiencia cardiaca">i</button><span class="infoBubble" role="tooltip">Insuficiencia cardiaca clínica con cualquier FEVI o disfunción asintomática con FEVI ≤40 %</span></span></div>
+<div class="row infoRow"><input type="checkbox" id="cVasc"><label class="infoLabel" for="cVasc">Enfermedad vascular</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Enfermedad vascular">i</button><span class="infoBubble" role="tooltip">Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</span></span></div>
+<h3>Antecedentes embólicos</h3>
+<label class="row"><input id="cStroke" type="checkbox"> Ictus isquémico previo</label><div id="cStrokeDetails" hidden>
 <label for="strokeTime">Último ictus isquémico</label>
 <select id="strokeTime"><option value="">Por confirmar</option><option value="week">Menos de 7 días</option><option value="fortnight">7 a 13 días</option><option value="month">14 a 29 días</option><option value="recent">30 días a menos de 6 meses</option><option value="remote">6 meses o más</option></select>
 <label for="strokeSeverity">Gravedad del ictus</label>
 <select id="strokeSeverity"><option value="">Por confirmar</option><option value="other">No grave</option><option value="severe">Grave sin discapacidad grave</option><option value="disabling">Grave e incapacitante</option></select>
 </div>
-<div id="cTIADetails" hidden>
+<label class="row"><input id="cTIA" type="checkbox"> AIT previo</label><div id="cTIADetails" hidden>
 <label for="tiaTime">Último AIT</label>
 <select id="tiaTime"><option value="">Por confirmar</option><option value="recent">Menos de 3 días</option><option value="remote">3 días o más</option></select>
 </div>
-<label class="row"><input id="cHTN" type="checkbox"> Hipertensión confirmada o en tratamiento</label>
-<div id="cHTNDetails" hidden>
-<label for="htnTherapy">¿La HTA requiere tratamiento farmacológico?</label>
-<select id="htnTherapy"><option value="">Por confirmar</option><option value="yes">Sí</option><option value="no">No</option></select>
-<small class="muted">Este dato solo contextualiza el ensayo ARISTOTLE.</small>
-</div>
-<label class="row" for="cDiab"><input
-                id="cDiab" type="checkbox"> Diabetes</label> <label
-              class="row" for="cVasc"><input id="cVasc" type="checkbox">
-Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</label>
-<div id="coronaryDetails" hidden>
-  <label for="coronaryHistory">¿Incluye enfermedad coronaria? (solo para contextualizar RE-LY)</label>
-  <select id="coronaryHistory"><option value="">Por confirmar</option><option value="yes">Sí</option><option value="no">Solo enfermedad periférica o placa aórtica</option></select>
-</div></div>
-          <div> <label>HAS-BLED</label> <label class="row" for="hHTN"><input
-                id="hHTN" type="checkbox"> HTA (TAS&gt;160 mmHg)</label>
+<label class="row"><input id="cEmbolism" type="checkbox"> Embolia arterial sistémica previa</label>
+<div hidden><label class="row" for="cSc"><input id="cSc" type="checkbox">
+              Sexo femenino</label> <label class="row" for="cAge65"><input
+                id="cAge65" type="checkbox"> Edad 65–74 años</label> <label
+              class="row" for="cAge75"><input id="cAge75"
+                type="checkbox"> Edad≥75 años (2 pt)</label></div>
+<div class="fa-auto" id="fa-va-auto" hidden></div>
+</section>
+<section class="card fa-bleed">
+<h2>Riesgo hemorrágico<small>HAS-BLED</small></h2>
+<label class="row"><input id="hHTN" type="checkbox"> TAS &gt;160 mmHg</label>
 <div id="htnClarify" hidden><label class="row"><input id="isolatedBP" type="checkbox"> TAS elevada aislada, sin HTA confirmada ni tratamiento antihipertensivo</label></div>
-<label class="row" for="hRenal"><input id="hRenal" type="checkbox" disabled
- title="Diálisis, trasplante renal o creatinina sérica >200 µmol/L"> Disfunción renal (automática)</label> <label class="row"
-              for="hLiver"><input id="hLiver" type="checkbox">
-Disfunción hepática (cirrosis o bilirrubina &gt;2 veces el límite superior normal con AST, ALT o fosfatasa alcalina &gt;3 veces dicho límite)</label> <label
-for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo (especificar tipo)</label>
+<div class="row infoRow"><input type="checkbox" id="hLiver"><label class="infoLabel" for="hLiver">Disfunción hepática</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Disfunción hepática">i</button><span class="infoBubble" role="tooltip">Disfunción hepática (cirrosis o bilirrubina &gt;2 veces el límite superior normal con AST, ALT o fosfatasa alcalina &gt;3 veces dicho límite)</span></span></div>
+<label class="row" for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo sin especificar</label>
 <label class="row"><input id="hemStroke" type="checkbox"> Ictus hemorrágico previo</label>
 <small class="muted" id="strokeClarify" hidden>Indique ictus isquémico en la escala embólica o hemorrágico en HAS-BLED.</small>
 <label class="row"><input id="hBleed" type="checkbox"> Sangrado mayor previo o predisposición</label>
-<small class="muted" id="bleedInfo" hidden>Antecedente hemorrágico contabilizado una sola vez en el criterio B.</small>
-            <label class="row" for="hLabileINR"><input id="hLabileINR"
-                type="checkbox"> INR lábil (tiempo en rango terapéutico &lt;60 % con AVK)</label> <label
-              class="row" for="hElder"><input id="hElder"
-                title="Autorrelleno si edad &gt;65 años" type="checkbox">
-              Edad&gt;65 años</label> <label class="row" for="hDrugs"><input
-                id="hDrugs" type="checkbox"> Fármacos (antiagregantes,
-              AINEs...)</label> <label class="row" for="hAlcohol"><input
-                id="hAlcohol" type="checkbox"> Consumo excesivo o abuso de alcohol (valorar cantidad y repercusión clínica según ESC 2020)</label> </div>
-        </div>
-<div id="cohortContext" hidden>
-<label class="row"><input type="checkbox" id="incidentAF">Primer diagnóstico de FA hace entre 14 días y un año, sin anticoagulación oral desde el año anterior al diagnóstico</label>
-<div id="postBaselineDetails" hidden>
-<label class="row"><input type="checkbox" id="postBaselineStroke"> El ictus isquémico ocurrió después de los primeros 14 días desde el diagnóstico de FA</label>
-<small class="muted">Si desconoce la relación temporal, deje sin confirmar la puntuación basal.</small>
-</div>
-<label class="row"><input type="checkbox" id="sameBaseline" disabled>Al diagnóstico tenía al menos 20 años. Su CHA₂DS₂-VA basal, incluidos los ictus de los primeros 14 días, coincide con el actual. Sin ictus isquémico posterior a ese periodo.</label>
-<small class="muted">Confirma estos datos tras completar la escala. Solo sirven para mostrar la referencia poblacional FinACAF. Los 14 días son un criterio del estudio y no indican cuándo iniciar el tratamiento.</small>
-</div>
-        <div class="sep"></div>
-        <h3 style="margin:0 0 6px;">Condiciones clínicas especiales</h3>
-        <div class="grid g-2">
-<div>
-<label class="row" for="condDialysis"><input id="condDialysis" type="checkbox"> Diálisis</label>
-<label class="row" for="condTransplant"><input id="condTransplant" type="checkbox"> Trasplante renal</label>
+<div hidden><small class="muted" id="bleedInfo" hidden>Antecedente hemorrágico contabilizado una sola vez en el criterio B.</small></div>
+<div class="row infoRow"><input type="checkbox" id="hLabileINR"><label class="infoLabel" for="hLabileINR">INR lábil</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre INR lábil">i</button><span class="infoBubble" role="tooltip">Tiempo en rango terapéutico &lt;60 % con AVK.</span></span></div>
+<label class="row"><input id="hDrugs" type="checkbox"> Antiagregantes o AINE</label>
+<div class="row infoRow"><input type="checkbox" id="hAlcohol"><label class="infoLabel" for="hAlcohol">Consumo excesivo de alcohol</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Consumo excesivo de alcohol">i</button><span class="infoBubble" role="tooltip">Consumo excesivo o abuso de alcohol (valorar cantidad y repercusión clínica según ESC 2020)</span></span></div>
+<div hidden><label class="row" for="hRenal"><input id="hRenal" type="checkbox" disabled
+ title="Diálisis, trasplante renal o creatinina sérica >200 µmol/L"> Disfunción renal (automática)</label><input id="hElder" type="checkbox"></div>
+<div class="fa-auto" id="fa-hb-auto" hidden></div>
+</section></div>
+
+<section class="card">
+<h2>Condiciones clínicas especiales</h2>
+<div class="fa-safety">
+<div><label class="row" for="condActiveBleed"><input id="condActiveBleed" type="checkbox"> Sangrado mayor activo o no controlado</label>
+<div class="muted" id="urgentBleed" role="alert" hidden>⚠️ Sangrado mayor activo. Atención urgente. No esperar al cálculo para actuar.</div>
 <div class="row infoRow">
-  <input id="condICHrisk" type="checkbox">
+  <input id="condNoOACabs" type="checkbox">
 
   <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre riesgo de hemorragia intracraneal" aria-expanded="false">i</button>
+    <button type="button" class="infoBtn" aria-label="Información sobre riesgo hemorrágico inaceptable o contraindicación a anticoagulación oral" aria-expanded="false">i</button>
     <span class="infoBubble" role="tooltip">
-<b>Marcar factores de riesgo sin hemorragia clínica. Registre los episodios previos por separado.</b>
-<ul>
-<li>Un ictus hemorrágico previo suma en S y B de HAS-BLED. Otra hemorragia intracraneal mayor suma en B.</li>
-<li>Si hubo hemorragia intracerebral atribuible a angiopatía amiloide, marque su casilla específica.</li>
-  <li>Microhemorragias cerebrales o leucoaraiosis avanzada sin carga hemorrágica considerada prohibitiva.</li>
-  <li>Fragilidad, caídas u otros factores que obligan a prudencia, pero no contraindican por sí solos la anticoagulación.</li>
+      <b>Marcar cuando exista una contraindicación clínica relevante para anticoagulación oral.</b>
+        <ul class="details-list-compact">
+<li>Ante sangrado mayor activo, marcar también la casilla específica y solicitar atención urgente.</li>
+  <li>Lesión sangrante no corregible o con alto riesgo de resangrado.</li>
+  <li>Hemorragia intracraneal o intraespinal espontánea por causa no reversible.</li>
+<li>Para hemorragia intracerebral atribuida a angiopatía amiloide, marque su casilla específica.</li>
+  <li>Angiopatía amiloide cerebral probable avanzada.</li>
+<li>Registre también cualquier ictus hemorrágico previo en HAS-BLED.</li>
+  <li>Hemorragia intracraneal no relacionada con angiopatía amiloide asociada a ≥10 microhemorragias cerebrales.</li>
+  <li>Trombocitopenia grave, especialmente &lt;50.000 plaquetas/µL.</li>
+  <li>Coagulopatía grave no corregible.</li>
+  <li>Hepatopatía descompensada con coagulopatía clínicamente relevante.</li>
+  <li>Varices de alto riesgo no controladas o sangrado digestivo reciente no corregido.</li>
+  <li>Neoplasia gastrointestinal o genitourinaria sangrante activa.</li>
+  <li>Caídas traumáticas recurrentes no modificables.</li>
+  <li>Imposibilidad real de administración, adherencia, supervisión o seguimiento seguro.</li>
 </ul>
     </span>
   </span>
 
-  <label class="infoLabel" for="condICHrisk">
-Riesgo intracraneal por imagen, fragilidad o caídas
+  <label class="infoLabel" for="condNoOACabs">
+    Riesgo hemorrágico inaceptable/contraindicación a ACO
   </label>
+</div></div>
+<div><div class="row infoRow">
+  <input id="condMechanical" type="checkbox">
+  <span class="infoTip">
+    <button type="button" class="infoBtn" aria-label="Información sobre prótesis valvular mecánica" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">El objetivo de INR depende del tipo de prótesis, posición, número de válvulas y factores trombóticos. Confirmar con Cardiología.</span>
+  </span>
+  <label class="infoLabel" for="condMechanical">Prótesis valvular mecánica</label>
 </div>
-<label class="row"><input type="checkbox" id="otherICH"> Hemorragia intracraneal mayor previa distinta de un ictus hemorrágico</label>
-<label class="row"><input type="checkbox" id="amyloidICH"> Hemorragia intracerebral previa atribuida a angiopatía amiloide cerebral (confirmada o probable)</label>
+<div class="row infoRow">
+  <input id="condMitral" type="checkbox">
+  <span class="infoTip">
+    <button type="button" class="infoBtn" aria-label="Información sobre estenosis mitral moderada o grave" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">En FA con estenosis mitral moderada o grave se emplean AVK si se puede anticoagular.</span>
+  </span>
+  <label class="infoLabel" for="condMitral">Estenosis mitral moderada o grave</label>
+</div>
+<label class="row"><input id="rheumaticMS" type="checkbox"> Estenosis mitral reumática (cualquier grado)</label>
+<div id="mitralDetails" hidden>
+<label for="mitralArea">Área mitral por ecocardiografía (cm²)</label>
+<input id="mitralArea" type="number" step="any" min="0" inputmode="decimal" placeholder="p. ej. 1,8" disabled>
+<small class="muted">Si no se conoce, dejar en blanco. Con área ≤2,0 cm² se evitan los ACOD. Marcar también el grado moderado o grave si está documentado.</small>
+</div></div>
+</div>
+<details class="fa-section" >
+<summary>Función renal · estabilidad, diálisis y trasplante<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><div class="row infoRow"><input type="checkbox" id="renalUnstable"><label class="infoLabel" for="renalUnstable">Función renal inestable o incierta</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Función renal inestable o incierta">i</button><span class="infoBubble" role="tooltip">Lesión renal aguda, creatinina cambiante o estabilidad renal incierta.</span></span></div><label class="row" for="condDialysis"><input id="condDialysis" type="checkbox"> Diálisis</label>
+<label class="row" for="condTransplant"><input id="condTransplant" type="checkbox"> Trasplante renal</label></div></details>
+<details class="fa-section" >
+<summary>Hemorragia intracraneal y fragilidad<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><div class="row infoRow"><input type="checkbox" id="otherICH"><label class="infoLabel" for="otherICH">Otra hemorragia intracraneal mayor previa</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Otra hemorragia intracraneal mayor previa">i</button><span class="infoBubble" role="tooltip">Por ejemplo, hematoma subdural o epidural. Registre el ictus hemorrágico en HAS-BLED.</span></span></div><label class="row"><input type="checkbox" id="amyloidICH"> Hemorragia intracerebral previa atribuida a angiopatía amiloide cerebral (confirmada o probable)</label>
 <div id="ichReview" hidden>
   <label class="row"><input id="unclassifiedICH" type="checkbox"> Hemorragia intracraneal previa pendiente de clasificar</label>
   <small class="muted">Confirme «Ictus hemorrágico previo» en HAS-BLED u «Otra hemorragia intracraneal» arriba. Desmarque el antecedente pendiente solo si no ocurrió.</small>
 </div>
-<small class="muted">Retirar la atribución a angiopatía amiloide conserva el ictus. Si fue un error, desmarque también «Ictus hemorrágico previo» en HAS-BLED. Las microhemorragias aisladas no cuentan como ictus.</small>
+<small id="fa-amyloid-note" class="muted" hidden>Retirar la atribución a angiopatía amiloide conserva el ictus. Si fue un error, desmarque también «Ictus hemorrágico previo» en HAS-BLED. Las microhemorragias aisladas no cuentan como ictus.</small>
 <div class="row infoRow">
   <input id="condICHprev" type="checkbox">
 
@@ -1559,8 +1602,29 @@ Riesgo intracraneal por imagen, fragilidad o caídas
   <label class="infoLabel" for="condICHprev">
 Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
   </label>
-</div> 
-<div class="row infoRow">
+</div><div class="row infoRow">
+  <input id="condICHrisk" type="checkbox">
+
+  <span class="infoTip">
+    <button type="button" class="infoBtn" aria-label="Información sobre riesgo de hemorragia intracraneal" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">
+<b>Marcar factores de riesgo sin hemorragia clínica. Registre los episodios previos por separado.</b>
+<ul>
+<li>Un ictus hemorrágico previo suma en S y B de HAS-BLED. Otra hemorragia intracraneal mayor suma en B.</li>
+<li>Si hubo hemorragia intracerebral atribuible a angiopatía amiloide, marque su casilla específica.</li>
+  <li>Microhemorragias cerebrales o leucoaraiosis avanzada sin carga hemorrágica considerada prohibitiva.</li>
+  <li>Fragilidad, caídas u otros factores que obligan a prudencia, pero no contraindican por sí solos la anticoagulación.</li>
+</ul>
+    </span>
+  </span>
+
+  <label class="infoLabel" for="condICHrisk">
+Riesgo intracraneal por imagen, fragilidad o caídas
+  </label>
+</div></div></details>
+<details class="fa-section" id="fa-liver">
+<summary>Patología digestiva y hepática<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><div class="row infoRow">
   <input id="condUpperGI" type="checkbox">
 
   <span class="infoTip">
@@ -1672,12 +1736,7 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
   <label class="infoLabel" for="condChildC">
     Hepatopatía Child-Pugh C
   </label>
-</div>
-
-</div>
-
-<div>
-<label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas (incluidas ALT o AST) &gt;2 veces el límite superior normal</label>
+</div><label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas (incluidas ALT o AST) &gt;2 veces el límite superior normal</label>
 <label class="row"><input id="liverBilirubin" type="checkbox"> Bilirrubina total ≥1,5 veces el límite superior normal</label>
 <small class="muted">Revise por separado los criterios hepáticos de HAS-BLED. Un valor aislado no suma un punto.</small>
 <div id="liverDetails" hidden>
@@ -1697,41 +1756,112 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
     <option value="no">Descartada</option>
   </select>
 <small class="muted">Si está presente, la coagulopatía se conserva al modificar la analítica. Actualice su estado tras la reevaluación.</small>
+</div></div></details>
+<details class="fa-section" id="fa-embolic">
+<summary>Alto riesgo embólico y síndrome antifosfolípido<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><div class="row infoRow">
+  <input id="condAPS" type="checkbox">
+  <span class="infoTip">
+    <button type="button" class="infoBtn" aria-label="Información sobre síndrome antifosfolípido de alto riesgo" aria-expanded="false">i</button>
+<span class="infoBubble" role="tooltip">Solo SAF trombótico de alto riesgo con indicación independiente de AVK confirmada. La positividad de anticuerpos o el SAF exclusivamente obstétrico no bastan. Ante dudas, marcar la opción de valoración especializada.</span>
+  </span>
+<label class="infoLabel" for="condAPS">SAF trombótico de alto riesgo con indicación de AVK confirmada</label>
 </div>
-<label class="row" for="condActiveBleed"><input id="condActiveBleed" type="checkbox"> Sangrado mayor activo o no controlado</label>
-<div class="muted" id="urgentBleed" role="alert" hidden>⚠️ Sangrado mayor activo. Atención urgente. No esperar al cálculo para actuar.</div>
-<div class="row infoRow">
-  <input id="condNoOACabs" type="checkbox">
+<label class="row"><input id="apsReview" type="checkbox"> SAF en valoración por Hematología, sin indicación de AVK confirmada por el SAF</label>
+<div id="obstetricHistory" hidden>
+<label class="row"><input id="obstetricAPS" type="checkbox" disabled> Antecedente de SAF exclusivamente obstétrico</label>
+<div id="maternalConflict" hidden>
+<label for="maternalDecision">Había un SAF exclusivamente obstétrico y ahora figura otro estado de SAF. Confirme el antecedente.</label>
+<select id="maternalDecision"><option value="">Por confirmar</option><option value="keep">Mantener el estado actual</option><option value="restore">Recuperar el antecedente exclusivamente obstétrico</option></select>
+</div>
+</div>
+<div id="apsChangeDetails" hidden>
+<label for="apsDecision">Se ha retirado un SAF trombótico confirmado. Compruebe el antecedente antes de continuar.</label>
+<select id="apsDecision"><option value="">Por confirmar</option><option value="restore">Restablecer el SAF confirmado</option><option value="correct">Confirmo la corrección del antecedente y la selección actual</option></select>
+</div><div class="row infoRow">
+<strong>Cardiopatías y situaciones de alto riesgo embólico</strong>
+
+      <span class="infoTip">
+        <button type="button" class="infoBtn" aria-label="Información sobre cardiopatías de alto riesgo embólico con fibrilación auricular" aria-expanded="false">i</button>
+        <span class="infoBubble" role="tooltip">
+<b>Seleccione únicamente los diagnósticos documentados que correspondan.</b>
+          <ul>
+            <li><b>Miocardiopatía hipertrófica:</b> anticoagulación indicada con FA documentada, incluso paroxística, independientemente del CHA₂DS₂-VA.</li>
+            <li><b>Amiloidosis cardíaca:</b> anticoagulación indicada ante FA o flutter auricular documentado, salvo contraindicación hemorrágica mayor.</li>
+            <li><b>Cardiopatía congénita compleja del adulto:</b> especialmente reparación intracardiaca, cardiopatía congénita cianótica, circulación de Fontan, cámaras cardiacas ciegas o ventrículo derecho sistémico.</li>
+            <li><b>Trombo en aurícula izquierda u orejuela izquierda:</b> anticoagulación indicada aunque la escala embólica sea baja.</li>
+          </ul>
+        </span>
+      </span>
+
+
+    </div>
+<label class="row"><input id="hcmFA" type="checkbox"> Miocardiopatía hipertrófica</label>
+<div id="hcmDurationDetails" hidden>
+<label for="hcmDuration">Duración del episodio individual más largo de FA subclínica confirmado en el trazado</label>
+<select id="hcmDuration"><option value="">Trazado o duración pendientes de confirmar</option><option value="short">Hasta 5 minutos</option><option value="middle">Más de 5 minutos y menos de 24 horas</option><option value="exact">Exactamente 24 horas</option><option value="long">Más de 24 horas</option></select>
+<small class="muted">No sumar episodios separados. Confirmar el registro con Cardiología.</small>
+</div>
+<label class="row"><input id="amyloidFA" type="checkbox"> Amiloidosis cardíaca</label>
+<label class="row"><input id="congenitalFA" type="checkbox"> Cardiopatía congénita compleja con indicación confirmada</label>
+<label class="row"><input id="atrialClot" type="checkbox"> Trombo en aurícula u orejuela izquierdas</label></div></details>
+<details class="fa-section" >
+<summary>Ablación y cardioversión<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><label class="row"><input id="ablationFA" type="checkbox"> Ablación de FA prevista o realizada en los últimos dos meses</label>
+<div id="ablationDetails" hidden>
+<label for="ablationPhase">Situación de la ablación</label>
+<select id="ablationPhase">
+  <option value="">Fase por confirmar</option>
+  <option value="planned">Programada</option>
+  <option value="recent">Ya realizada</option>
+</select>
+</div>
+<label class="row"><input id="cardioversionFA" type="checkbox"> Cardioversión prevista o realizada en las últimas cuatro semanas</label>
+<div id="cardioversionDetails" hidden>
+<label for="cardioversionPhase">Situación de la cardioversión</label>
+<select id="cardioversionPhase">
+  <option value="">Fase por confirmar</option>
+  <option value="planned">Programada</option>
+  <option value="recent">Ya realizada</option>
+</select>
+</div></div></details>
+<details class="fa-section" id="fa-maternal">
+<summary>Embarazo y lactancia<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><div id="maternalContext" hidden>
+<label class="row"><input type="checkbox" id="pregnancy" disabled>Embarazo actual o posible</label>
+<label class="row"><input type="checkbox" id="lactation" disabled>Lactancia actual</label>
+</div></div></details>
+</section>
+
+<section class="card">
+<h2>Tratamiento e interacciones</h2>
+<details class="fa-section" >
+<summary>Anticoagulación previa y control del INR<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><div id="vkaControl">
+<label for="vkaRange">Inicio o revisión de AVK · control del INR durante al menos 6 meses</label>
+<select id="vkaRange"><option value="">Sin datos adicionales</option><option value="initial">Inicio de anticoagulación sin AVK previo</option><option value="review">Revisión de AVK sin datos del periodo</option><option value="partial">Periodo insuficiente o no evaluable</option><option value="low">Rosendaal · TRT &lt;60 %</option><option value="mid">Rosendaal · TRT 60 a &lt;70 %</option><option value="good">Rosendaal · TRT ≥70 %</option><option value="directLow">Directo · &lt;60 % de controles en rango</option><option value="directGood">Directo · ≥60 % de controles en rango</option></select>
+<small class="muted" id="vkaHelp" hidden>Excluir el ajuste inicial del primer mes y las interrupciones por procedimientos. Usar el método directo solo si no hay Rosendaal. Solo un TRT &lt;60 % marca automáticamente INR lábil en HAS-BLED.</small>
+</div><label class="row"><input id="stableVKA" type="checkbox"> <span id="stableCaption">Tratamiento estable con AVK y buen control del INR</span></label><div class="row infoRow">
+  <input id="condPoorINR" type="checkbox">
 
   <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre riesgo hemorrágico inaceptable o contraindicación a anticoagulación oral" aria-expanded="false">i</button>
+    <button type="button" class="infoBtn" aria-label="Información sobre dificultad para monitorizar INR" aria-expanded="false">i</button>
     <span class="infoBubble" role="tooltip">
-      <b>Marcar cuando exista una contraindicación clínica relevante para anticoagulación oral.</b>
-        <ul class="details-list-compact">
-<li>Ante sangrado mayor activo, marcar también la casilla específica y solicitar atención urgente.</li>
-  <li>Lesión sangrante no corregible o con alto riesgo de resangrado.</li>
-  <li>Hemorragia intracraneal o intraespinal espontánea por causa no reversible.</li>
-<li>Para hemorragia intracerebral atribuida a angiopatía amiloide, marque su casilla específica.</li>
-  <li>Angiopatía amiloide cerebral probable avanzada.</li>
-<li>Registre también cualquier ictus hemorrágico previo en HAS-BLED.</li>
-  <li>Hemorragia intracraneal no relacionada con angiopatía amiloide asociada a ≥10 microhemorragias cerebrales.</li>
-  <li>Trombocitopenia grave, especialmente &lt;50.000 plaquetas/µL.</li>
-  <li>Coagulopatía grave no corregible.</li>
-  <li>Hepatopatía descompensada con coagulopatía clínicamente relevante.</li>
-  <li>Varices de alto riesgo no controladas o sangrado digestivo reciente no corregido.</li>
-  <li>Neoplasia gastrointestinal o genitourinaria sangrante activa.</li>
-  <li>Caídas traumáticas recurrentes no modificables.</li>
-  <li>Imposibilidad real de administración, adherencia, supervisión o seguimiento seguro.</li>
-</ul>
+      <b>Marcar si el paciente tiene dificultades relevantes para controles de INR o seguimiento frecuente.</b>
+      <ul>
+        <li>En este contexto suelen preferirse ACOD frente a VKA.</li>
+        <li>VKA sigue siendo posible si no hay mejor alternativa, pero resulta menos práctico.</li>
+      </ul>
     </span>
   </span>
 
-  <label class="infoLabel" for="condNoOACabs">
-    Riesgo hemorrágico inaceptable/contraindicación a ACO
+  <label class="infoLabel" for="condPoorINR">
+    Dificultad para monitorizar INR/visitas
   </label>
-</div>
-
-<div class="row infoRow">
+</div><label class="row"><input id="otherOAC" type="checkbox"> Otra indicación vigente de anticoagulación o plan específico en curso</label></div></details>
+<details class="fa-section" >
+<summary>Administración, polimedicación y preferencias<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><div class="row infoRow">
   <input id="condDysphagia" type="checkbox">
 
   <span class="infoTip">
@@ -1789,28 +1919,7 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
   <label class="infoLabel" for="condPolypharm">
     Polimedicación/intolerancia a interacciones
   </label>
-</div>
-
-<div class="row infoRow">
-  <input id="condPoorINR" type="checkbox">
-
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre dificultad para monitorizar INR" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar si el paciente tiene dificultades relevantes para controles de INR o seguimiento frecuente.</b>
-      <ul>
-        <li>En este contexto suelen preferirse ACOD frente a VKA.</li>
-        <li>VKA sigue siendo posible si no hay mejor alternativa, pero resulta menos práctico.</li>
-      </ul>
-    </span>
-  </span>
-
-  <label class="infoLabel" for="condPoorINR">
-    Dificultad para monitorizar INR/visitas
-  </label>
-</div>
-
-<div class="row infoRow">
+</div><div class="row infoRow">
   <input id="condQD" type="checkbox">
 
   <span class="infoTip">
@@ -1827,100 +1936,14 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
   <label class="infoLabel" for="condQD">
     Preferencia por dosis única diaria
   </label>
-</div></div>
-        </div>
-
-
-<div class="sep"></div>
-<h3 style="margin:0 0 6px;">Situaciones de alto riesgo embólico</h3>
-
-<div class="grid g-2">
-  <div>
-
-<div class="row infoRow">
-  <input id="condMechanical" type="checkbox">
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre prótesis valvular mecánica" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">El objetivo de INR depende del tipo de prótesis, posición, número de válvulas y factores trombóticos. Confirmar con Cardiología.</span>
-  </span>
-  <label class="infoLabel" for="condMechanical">Prótesis valvular mecánica</label>
-</div>
-<div class="row infoRow">
-  <input id="condMitral" type="checkbox">
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre estenosis mitral moderada o grave" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">En FA con estenosis mitral moderada o grave se emplean AVK si se puede anticoagular.</span>
-  </span>
-  <label class="infoLabel" for="condMitral">Estenosis mitral moderada o grave</label>
-</div>
-<label class="row"><input id="rheumaticMS" type="checkbox"> Estenosis mitral reumática (cualquier grado)</label>
-<div id="mitralDetails" hidden>
-<label for="mitralArea">Área mitral por ecocardiografía (cm²)</label>
-<input id="mitralArea" type="number" step="any" min="0" inputmode="decimal" placeholder="p. ej. 1,8" disabled>
-<small class="muted">Si no se conoce, dejar en blanco. Con área ≤2,0 cm² se evitan los ACOD. Marcar también el grado moderado o grave si está documentado.</small>
-</div>
-<div class="row infoRow">
-  <input id="condAPS" type="checkbox">
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre síndrome antifosfolípido de alto riesgo" aria-expanded="false">i</button>
-<span class="infoBubble" role="tooltip">Solo SAF trombótico de alto riesgo con indicación independiente de AVK confirmada. La positividad de anticuerpos o el SAF exclusivamente obstétrico no bastan. Ante dudas, marcar la opción de valoración especializada.</span>
-  </span>
-<label class="infoLabel" for="condAPS">SAF trombótico de alto riesgo con indicación de AVK confirmada</label>
-</div>
-<label class="row"><input id="apsReview" type="checkbox"> SAF en valoración por Hematología, sin indicación de AVK confirmada por el SAF</label>
-<div id="obstetricHistory" hidden>
-<label class="row"><input id="obstetricAPS" type="checkbox" disabled> Antecedente de SAF exclusivamente obstétrico</label>
-<div id="maternalConflict" hidden>
-<label for="maternalDecision">Había un SAF exclusivamente obstétrico y ahora figura otro estado de SAF. Confirme el antecedente.</label>
-<select id="maternalDecision"><option value="">Por confirmar</option><option value="keep">Mantener el estado actual</option><option value="restore">Recuperar el antecedente exclusivamente obstétrico</option></select>
-</div>
-</div>
-<div id="apsChangeDetails" hidden>
-<label for="apsDecision">Se ha retirado un SAF trombótico confirmado. Compruebe el antecedente antes de continuar.</label>
-<select id="apsDecision"><option value="">Por confirmar</option><option value="restore">Restablecer el SAF confirmado</option><option value="correct">Confirmo la corrección del antecedente y la selección actual</option></select>
-</div>
-  </div>
-
-  <div>
-
-    <div class="row infoRow">
-<strong>Cardiopatías y situaciones de alto riesgo embólico</strong>
-
-      <span class="infoTip">
-        <button type="button" class="infoBtn" aria-label="Información sobre cardiopatías de alto riesgo embólico con fibrilación auricular" aria-expanded="false">i</button>
-        <span class="infoBubble" role="tooltip">
-<b>Seleccione únicamente los diagnósticos documentados que correspondan.</b>
-          <ul>
-            <li><b>Miocardiopatía hipertrófica:</b> anticoagulación indicada con FA documentada, incluso paroxística, independientemente del CHA₂DS₂-VA.</li>
-            <li><b>Amiloidosis cardíaca:</b> anticoagulación indicada ante FA o flutter auricular documentado, salvo contraindicación hemorrágica mayor.</li>
-            <li><b>Cardiopatía congénita compleja del adulto:</b> especialmente reparación intracardiaca, cardiopatía congénita cianótica, circulación de Fontan, cámaras cardiacas ciegas o ventrículo derecho sistémico.</li>
-            <li><b>Trombo en aurícula izquierda u orejuela izquierda:</b> anticoagulación indicada aunque la escala embólica sea baja.</li>
-          </ul>
-        </span>
-      </span>
-
-
-    </div>
-<label class="row"><input id="hcmFA" type="checkbox"> Miocardiopatía hipertrófica</label>
-<div id="hcmDurationDetails" hidden>
-<label for="hcmDuration">Duración del episodio individual más largo de FA subclínica confirmado en el trazado</label>
-<select id="hcmDuration"><option value="">Trazado o duración pendientes de confirmar</option><option value="short">Hasta 5 minutos</option><option value="middle">Más de 5 minutos y menos de 24 horas</option><option value="exact">Exactamente 24 horas</option><option value="long">Más de 24 horas</option></select>
-<small class="muted">No sumar episodios separados. Confirmar el registro con Cardiología.</small>
-</div>
-<label class="row"><input id="amyloidFA" type="checkbox"> Amiloidosis cardíaca</label>
-<label class="row"><input id="congenitalFA" type="checkbox"> Cardiopatía congénita compleja con indicación confirmada</label>
-<label class="row"><input id="atrialClot" type="checkbox"> Trombo en aurícula u orejuela izquierdas</label>
-  </div>
-</div>
-        <div class="sep"></div>
-<h3 style="margin:0 0 6px;">Interacciones farmacocinéticas</h3>
-
-<small class="muted">Marcar solo tratamientos concomitantes. En cambios de medicación, confirmar el solapamiento y los efectos residuales con el prescriptor.</small>
-<div class="grid g-2">
-
-  <div>
-
-    <label class="row">
+</div></div></details>
+<p class="fa-note">Revise la medicación concomitante antes de calcular.</p>
+<div id="fa-chips" aria-live="polite"></div>
+<details class="fa-section" id="fa-drugs">
+<summary>Interacciones farmacológicas<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><small class="muted">Marcar solo tratamientos concomitantes. En cambios de medicación, confirmar el solapamiento y los efectos residuales con el prescriptor.</small><input type="search" id="fa-search" placeholder="Buscar medicamento…" aria-label="Buscar medicamento"><span id="fa-empty" role="status" hidden>Sin coincidencias en esta lista. Compruebe la ficha técnica.</span><details class="fa-section" >
+<summary>Fármacos cardiovasculares<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><label class="row">
       <input type="checkbox" class="drug-int" value="amiodarona">
       Amiodarona
     </label>
@@ -1952,9 +1975,9 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
     <label class="row">
       <input type="checkbox" class="drug-int" value="quinidina">
       Quinidina
-    </label>
-
-    <label class="row">
+    </label></div></details><details class="fa-section" >
+<summary>Antibióticos macrólidos<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><label class="row">
       <input type="checkbox" class="drug-int" value="claritromicina">
       Claritromicina
     </label>
@@ -1966,9 +1989,9 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
 <div id="erythroDetails" hidden>
   <label for="erythroRoute">Vía de la eritromicina</label>
   <select id="erythroRoute"><option value="">Por confirmar</option><option value="iv">Intravenosa</option><option value="oral">Oral</option></select>
-</div>
-
-<label class="row">
+</div></div></details><details class="fa-section" >
+<summary>Antifúngicos<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><label class="row">
   <input type="checkbox" class="drug-int" value="fluconazol">
   Fluconazol sistémico
 </label>
@@ -1986,13 +2009,9 @@ Posaconazol/voriconazol sistémicos
 <div id="azoleDetails" hidden>
 <label for="azoleType">Azol sistémico administrado</label>
 <select id="azoleType"><option value="">Por confirmar</option><option value="vori">Voriconazol</option><option value="posa">Posaconazol</option></select>
-</div>
-
-</div>
-
-  <div>
-
-   <label class="row">
+</div></div></details><details class="fa-section" >
+<summary>Antivirales<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><label class="row">
   <input type="checkbox" class="drug-int" value="ritonavir">
   Ritonavir/Cobicistat
 </label>
@@ -2019,8 +2038,9 @@ Posaconazol/voriconazol sistémicos
 
     <option value="other">Otra pauta. Revisar todas las interacciones</option>
   </select>
-</div>
-<label class="row">
+</div></div></details><details class="fa-section" >
+<summary>Inmunosupresores<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><label class="row">
       <input type="checkbox" class="drug-int" value="ciclosporina">
       Ciclosporina
     </label>
@@ -2033,9 +2053,9 @@ Posaconazol/voriconazol sistémicos
     <label class="row">
       <input type="checkbox" class="drug-int" value="tacrolimus">
       Tacrolimus
-    </label>
-
-    <label class="row">
+    </label></div></details><details class="fa-section" >
+<summary>Antiepilépticos y otros inductores<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><label class="row">
       <input type="checkbox" class="drug-int" value="rifampicina">
       Rifampicina
     </label>
@@ -2058,19 +2078,34 @@ Posaconazol/voriconazol sistémicos
     <label class="row">
       <input type="checkbox" class="drug-int" value="hypericum">
       Hierba de San Juan
-    </label>
-
-  </div>
-
-</div>          <div class="sep"></div>
-      
-        <div class="button"> <button type="button" class="primary"
+    </label></div></details></div></details>
+</section>
+<section class="card" id="fa-extra-card">
+<details class="fa-section" id="fa-extra">
+<summary>Información complementaria · opcional<span class="fa-count" hidden></span></summary>
+<div class="fa-content"><p class="fa-note">Para interpretar las tasas de FinACAF y los ensayos clínicos.</p><div id="cohortContext" hidden>
+<label class="row"><input type="checkbox" id="incidentAF">Primer diagnóstico de FA hace entre 14 días y un año, sin anticoagulación oral desde el año anterior al diagnóstico</label>
+<div id="postBaselineDetails" hidden>
+<label class="row"><input type="checkbox" id="postBaselineStroke"> El ictus isquémico ocurrió después de los primeros 14 días desde el diagnóstico de FA</label>
+<small class="muted">Si desconoce la relación temporal, deje sin confirmar la puntuación basal.</small>
+</div>
+<label class="row"><input type="checkbox" id="sameBaseline" disabled>Al diagnóstico tenía al menos 20 años. Su CHA₂DS₂-VA basal, incluidos los ictus de los primeros 14 días, coincide con el actual. Sin ictus isquémico posterior a ese periodo.</label>
+<small class="muted">Confirma estos datos tras completar la escala. Solo sirven para mostrar la referencia poblacional FinACAF. Los 14 días son un criterio del estudio y no indican cuándo iniciar el tratamiento.</small>
+</div><div id="cHTNDetails" hidden>
+<label for="htnTherapy">¿La HTA requiere tratamiento farmacológico?</label>
+<select id="htnTherapy"><option value="">Por confirmar</option><option value="yes">Sí</option><option value="no">No</option></select>
+<small class="muted">Este dato solo contextualiza el ensayo ARISTOTLE.</small>
+</div><div id="coronaryDetails" hidden>
+  <label for="coronaryHistory">¿Incluye enfermedad coronaria? (solo para contextualizar RE-LY)</label>
+  <select id="coronaryHistory"><option value="">Por confirmar</option><option value="yes">Sí</option><option value="no">Solo enfermedad periférica o placa aórtica</option></select>
+</div></div></details>
+</section>
+<div class="button"> <button type="button" class="primary"
             id="btnCalc">Calcular</button> <button type="button"
             class="primary" id="btnReset">Borrar</button> <span
             aria-live="polite" role="status" class="muted" id="calcMsg"></span>
         </div>
-      </div>
-      </form>
+</form>
       <!-- Resultados -->
       <div class="card-result sticky-result result-anchor"
         id="resultCard">
@@ -7207,5 +7242,82 @@ window.decorarArticuloFA = decorarArticuloFA;
 
 </div>
 
+  <script>
+// Presentación del formulario. Los controles originales siguen siendo la fuente de datos.
+(() => {
+  const byId = id => document.getElementById(id);
+  const form = byId('fa-entry'), search = byId('fa-search'), chips = byId('fa-chips');
+  const groups = [...form.querySelectorAll('details.fa-section')];
+  const families = groups.filter(g => g.parentElement.closest('#fa-drugs'));
+  const drugs = [...form.querySelectorAll('.drug-int')];
+  const name = input => input.closest('label').textContent.trim();
+  const fold = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let savedOpen = null;
+  function filterDrugs(){
+    const term = fold(search.value.trim());
+    if (term && !savedOpen) savedOpen = families.filter(g=>g.open);
+    for (const group of families) {
+      const match = fold(group.textContent).includes(term);
+      group.hidden = !match;
+      if (term) group.open = match;
+      else if (savedOpen) group.open = savedOpen.includes(group) || !!group.querySelector('.drug-int:checked');
+    }
+    for (const drug of drugs) drug.closest('label').classList.toggle('fa-match',!!term && (fold(name(drug)).includes(term) || drug.value==='ritonavir' && 'paxlovid'.startsWith(term)));
+    if (!term) savedOpen = null;
+    byId('fa-empty').hidden = families.some(g=>!g.hidden);
+  }
+  for(const type of ['input','change']) search.addEventListener(type, ev=>{
+    ev.stopPropagation();
+    filterDrugs();
+  });
+  search.addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.preventDefault()});
+  function summary(id,keys){
+    const target = byId(id);
+    target.textContent = Object.entries(keys).filter(([key])=>byId(key).checked).map(([,label])=>label).join(' · ');
+    target.hidden = !target.textContent;
+  }
+  function refresh(ev){
+    if(ev?.target.id==='amyloidICH' || !byId('hemStroke').checked)
+      byId('fa-amyloid-note').hidden = !byId('hemStroke').checked;
+    summary('fa-va-auto',{cAge65:'Edad 65–74 años (+1)',cAge75:'Edad ≥75 años (+2)',cSc:'Sexo femenino (+1 solo en VASc)'});
+    summary('fa-hb-auto',{hElder:'Edad >65 años (+1)',hRenal:'Disfunción renal (+1)',hStroke:byId('hStroke').disabled?'Ictus previo (+1)':''});
+    const stroke = byId('hStroke');
+    stroke.closest('label').hidden = stroke.disabled;
+    byId('fa-maternal').hidden = byId('maternalContext').hidden;
+    byId('fa-extra-card').hidden = ['cohortContext','cHTNDetails','coronaryDetails'].every(id=>byId(id).hidden);
+    if(ev?.target.id==='hLiver' && !byId('liverDetails').hidden) byId('fa-liver').open=true;
+    if(!byId('maternalConflict').hidden || !byId('apsChangeDetails').hidden) byId('fa-embolic').open=true;
+    for(const group of groups){
+      const count = [...group.querySelectorAll(group.id==='fa-drugs'?'.drug-int:checked':'input:checked, select, input[type=number]')]
+      .filter(el=>!el.closest('[hidden]:not(details)') && (el.checked || el.value && el.type!=='checkbox')).length;
+      const badge=group.querySelector('.fa-count');
+      badge.hidden=!count;
+      badge.textContent=String(count);
+      badge.setAttribute('aria-label',count+' datos registrados');
+    }
+    chips.replaceChildren();
+    for(const drug of drugs.filter(el=>el.checked)){
+      const chip=document.createElement('button');
+      chip.type='button';
+      chip.textContent=name(drug)+' ×';
+      chip.setAttribute('aria-label','Quitar '+name(drug));
+      chip.addEventListener('click',()=>drug.click());
+      chips.append(chip);
+    }
+  }
+  form.addEventListener('input',refresh);
+  form.addEventListener('change',refresh);
+  byId('btnReset').addEventListener('click',()=>{
+    search.value='';
+    filterDrugs();
+    groups.forEach(g=>g.open=false);
+    byId('afContext').value='clinical';
+    byId('afContext').dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  byId('btnCalc').addEventListener('click',refresh);
+  refresh();
+})();
+
+</script>
   </body>
 </html>
