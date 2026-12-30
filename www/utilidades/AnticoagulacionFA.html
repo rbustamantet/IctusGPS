@@ -1374,6 +1374,7 @@ body {
 #fa-entry .ich-link[hidden],#fa-entry #unclassifiedICH{display:none}
 #fa-ich small{display:block;text-align:left}
 #fa-ich small[hidden]{display:none}
+#ichAlert{margin:8px 0;padding:9px 11px;background:#fff3dc;color:#733f00;border-left:3px solid #c47712;border-radius:6px;text-align:left;font-size:.9rem;scroll-margin-top:115px}
 #ichPendingText{color:#7a4800}
 #fa-entry :is(.fa-pair,.fa-safety) .infoBubble{max-width:min(420px,40vw)}
 #fa-entry .fa-match{background:#e5f3ff;border-radius:6px}
@@ -1578,7 +1579,7 @@ body {
 <label for="strokeTime">Último ictus isquémico</label>
 <select id="strokeTime"><option value="">Por confirmar</option><option value="week">Menos de 7 días</option><option value="fortnight">7 a 13 días</option><option value="month">14 a 29 días</option><option value="recent">30 días a menos de 6 meses</option><option value="remote">6 meses o más</option></select>
 <label for="strokeSeverity">Gravedad del ictus</label>
-<select id="strokeSeverity"><option value="">Por confirmar</option><option value="other">No grave</option><option value="severe">Grave sin discapacidad grave</option><option value="disabling">Grave e incapacitante</option></select>
+<select id="strokeSeverity"><option value="">Por confirmar</option><option value="other">No grave</option><option value="severe">Grave, sin discapacidad marcada</option><option value="disabling">Grave e incapacitante</option></select>
 </div>
 <label class="row"><input id="cTIA" type="checkbox"> AIT previo</label><div id="cTIADetails" hidden>
 <label for="tiaTime">Último AIT</label>
@@ -1598,8 +1599,8 @@ body {
 <div id="htnClarify" hidden><label class="row"><input id="isolatedBP" type="checkbox"> TAS elevada aislada, sin HTA confirmada ni tratamiento antihipertensivo</label></div>
 <div class="row infoRow"><input type="checkbox" id="hLiver"><label class="infoLabel" for="hLiver">Disfunción hepática</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Disfunción hepática">i</button><span class="infoBubble" role="tooltip">Disfunción hepática (cirrosis o bilirrubina &gt;2 veces el límite superior normal con AST, ALT o fosfatasa alcalina &gt;3 veces dicho límite)</span></span></div>
 <label class="row" for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo sin especificar</label>
-<button type="button" class="ich-link" id="ichJump">Registrar ictus hemorrágico u otra hemorragia intracraneal</button>
-<small class="muted" id="strokeClarify" hidden>Si conoce el tipo de ictus, registre el isquémico en la escala embólica o el hemorrágico en el enlace anterior.</small>
+<small class="muted" id="strokeClarify" hidden>Si conoce el tipo de ictus, registre el isquémico en la escala embólica o el hemorrágico en «Hemorragia intracraneal y fragilidad».</small>
+<label class="row"><input type="checkbox" id="ichHistory" aria-controls="fa-ich"> Ictus hemorrágico u otra hemorragia intracraneal previa</label>
 <label class="row"><input id="hBleed" type="checkbox"> Sangrado mayor previo o predisposición</label>
 <div hidden><small class="muted" id="bleedInfo" hidden>Antecedente hemorrágico contabilizado una sola vez en el criterio B.</small></div>
 <div class="row infoRow"><input type="checkbox" id="hLabileINR"><label class="infoLabel" for="hLabileINR">INR lábil</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre INR lábil">i</button><span class="infoBubble" role="tooltip">Tiempo en rango terapéutico &lt;60 % con AVK.</span></span></div>
@@ -1675,6 +1676,7 @@ body {
 <details class="fa-section" id="fa-ich">
 <summary>Hemorragia intracraneal y fragilidad<span class="fa-count" hidden></span></summary>
 <div class="fa-content">
+<div id="ichAlert" role="alert" tabindex="-1" hidden>Ha indicado una hemorragia intracraneal en HAS-BLED. Seleccione el antecedente correspondiente aquí o desmarque la casilla de HAS-BLED si fue un error.</div>
 <strong class="ich-heading">Antecedentes hemorrágicos</strong>
 <label class="row"><input id="hemStroke" type="checkbox"> Ictus hemorrágico previo</label>
 <label class="row"><input type="checkbox" id="amyloidICH"> Hemorragia intracerebral previa atribuida a angiopatía amiloide cerebral (confirmada o probable)</label>
@@ -2367,6 +2369,8 @@ Posaconazol/voriconazol sistémicos
 let manualLiver = false;
 let manualBleed = false;
 let manualHemStroke = false;
+let manualICH = false;
+const recordedICH = () => ['hemStroke','otherICH','unclassifiedICH','condICHprev'].some(marked);
 const marked = id => document.getElementById(id).checked;
 const strokeKnown = () => marked('cStroke') || marked('hemStroke');
 const structuralFactors = {
@@ -2642,6 +2646,18 @@ function validateRequiredInputs(){
   if (!fieldContext() && !marked('condActiveBleed')) errors.push('seleccionar el contexto de la FA');
   if (marked('hStroke') && !strokeKnown()) errors.push('especificar si el ictus previo fue isquémico o hemorrágico');
   if (marked('hHTN') && !marked('cHTN') && !marked('isolatedBP')) errors.push('confirmar HTA en la escala embólica o indicar que la TAS elevada fue aislada');
+  if (manualICH && !recordedICH()) {
+    const warning=document.getElementById('ichAlert');
+    warning.hidden=false;
+    if (!marked('condActiveBleed')) {
+      errors.push('revisar el antecedente en «Hemorragia intracraneal y fragilidad»');
+      document.getElementById('fa-ich').open=true;
+      warning.focus({preventScroll:true});
+      warning.scrollIntoView({block:'center'});
+    } else {
+      showToast('Revise también el antecedente de hemorragia intracraneal en HAS-BLED.','warn');
+    }
+  }
   const text = errors.length ? 'Revisa los datos. Se requiere ' + errors.join(', ') + '.' : '';
   document.getElementById('calcMsg').textContent = text;
   if (text) showToast(text,'warn');
@@ -2721,7 +2737,11 @@ const trialEffects = {
     : marked('otherICH') || unclassified.checked ? 'HAS-BLED · Sangrado registrado automáticamente.'
     : marked('condICHrisk') ? 'Este factor por sí solo no modifica HAS-BLED.' : '';
   info.hidden=!info.textContent;
-  field('ichJump').textContent=marked('hemStroke')?'Ictus hemorrágico registrado · Revisar':marked('otherICH')||unclassified.checked?'Hemorragia intracraneal registrada · Revisar':'Registrar ictus hemorrágico u otra hemorragia intracraneal';
+  const history=field('ichHistory');
+  const recorded=recordedICH();
+  history.checked=manualICH || recorded;
+  history.disabled=recorded;
+  if (!manualICH || recorded) field('ichAlert').hidden=true;
   const stroke = field('hStroke');
   if (strokeKnown()) stroke.checked = true;
   else if (stroke.disabled) stroke.checked = false;
@@ -6060,6 +6080,8 @@ if (['postBaselineStroke','cStroke'].includes(id)) syncCohortContext();
   if (id === 'boosterType') document.getElementById('antiviralPartner').selectedIndex = 0;
   if (id === 'rheumaticMS') syncMitralArea();
   if (id === 'hBleed' && !event.target.disabled) manualBleed = event.target.checked;
+  if (id === 'ichHistory' && !event.target.disabled) manualICH = event.target.checked;
+  if (id === 'unclassifiedICH' && !event.target.checked) manualICH = false;
   if (id === 'hemStroke' && !event.target.disabled) manualHemStroke = event.target.checked;
   if (id === 'amyloidICH' && event.target.checked) manualHemStroke = true;
 const apsChange = document.getElementById('apsChangeDetails');
@@ -6096,7 +6118,7 @@ if (apsInputs.includes(id) || id === 'apsDecision' || id === 'maternalDecision')
   const coag = document.getElementById('liverCoag');
   if (['liverType','hLiver','hepaticEnzymes','liverBilirubin','condChildB','condChildC'].includes(id) && coag.value !== 'yes') coag.selectedIndex = 0;
   if (['age','sex','weight','weightUnit','scr','scrUnit','condDialysis','condTransplant',
-      'cStroke','hStroke','hemStroke','amyloidICH','otherICH','unclassifiedICH','condGIbleed','condICHprev','cHTN','hHTN','hBleed',
+      'cStroke','hStroke','ichHistory','hemStroke','amyloidICH','otherICH','unclassifiedICH','condGIbleed','condICHprev','cHTN','hHTN','hBleed',
       'condChildB','condChildC','condActiveBleed','hLiver','hepaticEnzymes','liverType'].includes(id)) autoCheckByInputs();
   syncClinicalDetails();
 }
@@ -6140,6 +6162,7 @@ document.getElementById('apsDecision').selectedIndex = 0;
   syncClinicalDetails();
 
   manualBleed = false;
+  manualICH = false;
   manualHemStroke = false;
       manualLiver = false;
       autoCheckByInputs();
@@ -7678,13 +7701,6 @@ document.addEventListener('toggle',event=>{
     });
   }
 },true);
-document.getElementById('ichJump').addEventListener('click',()=>{
-  const section=document.getElementById('fa-ich');
-  section.open=true;
-  const title=section.querySelector('summary');
-  title.focus({preventScroll:true});
-  title.scrollIntoView({block:'start'});
-});
 document.getElementById('ichRemove').addEventListener('click',()=>{
   document.getElementById('unclassifiedICH').click();
 });
