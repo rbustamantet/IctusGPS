@@ -1369,6 +1369,12 @@ body {
 #fa-entry .infoTip{order:1}
 #fa-entry .infoRow>div{order:2;flex-basis:100%}
 #fa-entry .infoBubble{left:auto;right:0;text-align:left;max-height:60vh;overflow:auto}
+#fa-entry .ich-heading{display:block;color:#154570;font-size:.88rem;margin:10px 0 4px}
+#fa-entry .ich-link{display:block;text-align:left;background:none;color:#085890;font:inherit;font-size:.87rem;font-weight:600;cursor:pointer;text-decoration:underline;border:0;padding:5px 0;white-space:normal}
+#fa-entry .ich-link[hidden],#fa-entry #unclassifiedICH{display:none}
+#fa-ich small{display:block;text-align:left}
+#fa-ich small[hidden]{display:none}
+#ichPendingText{color:#7a4800}
 #fa-entry :is(.fa-pair,.fa-safety) .infoBubble{max-width:min(420px,40vw)}
 #fa-entry .fa-match{background:#e5f3ff;border-radius:6px}
 #fa-entry .infoRow>strong{flex:1;font-size:.9rem}
@@ -1592,8 +1598,8 @@ body {
 <div id="htnClarify" hidden><label class="row"><input id="isolatedBP" type="checkbox"> TAS elevada aislada, sin HTA confirmada ni tratamiento antihipertensivo</label></div>
 <div class="row infoRow"><input type="checkbox" id="hLiver"><label class="infoLabel" for="hLiver">Disfunción hepática</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Disfunción hepática">i</button><span class="infoBubble" role="tooltip">Disfunción hepática (cirrosis o bilirrubina &gt;2 veces el límite superior normal con AST, ALT o fosfatasa alcalina &gt;3 veces dicho límite)</span></span></div>
 <label class="row" for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo sin especificar</label>
-<label class="row"><input id="hemStroke" type="checkbox"> Ictus hemorrágico previo</label>
-<small class="muted" id="strokeClarify" hidden>Indique ictus isquémico en la escala embólica o hemorrágico en HAS-BLED.</small>
+<button type="button" class="ich-link" id="ichJump">Registrar ictus hemorrágico u otra hemorragia intracraneal</button>
+<small class="muted" id="strokeClarify" hidden>Si conoce el tipo de ictus, registre el isquémico en la escala embólica o el hemorrágico en el enlace anterior.</small>
 <label class="row"><input id="hBleed" type="checkbox"> Sangrado mayor previo o predisposición</label>
 <div hidden><small class="muted" id="bleedInfo" hidden>Antecedente hemorrágico contabilizado una sola vez en el criterio B.</small></div>
 <div class="row infoRow"><input type="checkbox" id="hLabileINR"><label class="infoLabel" for="hLabileINR">INR lábil</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre INR lábil">i</button><span class="infoBubble" role="tooltip">Tiempo en rango terapéutico &lt;60 % con AVK.</span></span></div>
@@ -1622,7 +1628,7 @@ body {
   <li>Hemorragia intracraneal o intraespinal espontánea por causa no reversible.</li>
 <li>Para hemorragia intracerebral atribuida a angiopatía amiloide, marque su casilla específica.</li>
   <li>Angiopatía amiloide cerebral probable avanzada.</li>
-<li>Registre también cualquier ictus hemorrágico previo en HAS-BLED.</li>
+<li>Registre el tipo de hemorragia en «Hemorragia intracraneal y fragilidad».</li>
   <li>Hemorragia intracraneal no relacionada con angiopatía amiloide asociada a ≥10 microhemorragias cerebrales.</li>
   <li>Trombocitopenia grave, especialmente &lt;50.000 plaquetas/µL.</li>
   <li>Coagulopatía grave no corregible.</li>
@@ -1666,52 +1672,42 @@ body {
 <summary>Función renal · estabilidad, diálisis y trasplante<span class="fa-count" hidden></span></summary>
 <div class="fa-content"><div class="row infoRow"><input type="checkbox" id="renalUnstable"><label class="infoLabel" for="renalUnstable">Función renal inestable o incierta</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Función renal inestable o incierta">i</button><span class="infoBubble" role="tooltip">Lesión renal aguda, creatinina cambiante o estabilidad renal incierta.</span></span></div><label class="row" for="condDialysis"><input id="condDialysis" type="checkbox"> Diálisis</label>
 <label class="row" for="condTransplant"><input id="condTransplant" type="checkbox"> Trasplante renal</label></div></details>
-<details class="fa-section" >
+<details class="fa-section" id="fa-ich">
 <summary>Hemorragia intracraneal y fragilidad<span class="fa-count" hidden></span></summary>
-<div class="fa-content"><div class="row infoRow"><input type="checkbox" id="otherICH"><label class="infoLabel" for="otherICH">Otra hemorragia intracraneal mayor previa</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Otra hemorragia intracraneal mayor previa">i</button><span class="infoBubble" role="tooltip">Por ejemplo, hematoma subdural o epidural. Registre el ictus hemorrágico en HAS-BLED.</span></span></div><label class="row"><input type="checkbox" id="amyloidICH"> Hemorragia intracerebral previa atribuida a angiopatía amiloide cerebral (confirmada o probable)</label>
-<div id="ichReview" hidden>
-  <label class="row"><input id="unclassifiedICH" type="checkbox"> Hemorragia intracraneal previa pendiente de clasificar</label>
-  <small class="muted">Confirme «Ictus hemorrágico previo» en HAS-BLED u «Otra hemorragia intracraneal» arriba. Desmarque el antecedente pendiente solo si no ocurrió.</small>
+<div class="fa-content">
+<strong class="ich-heading">Antecedentes hemorrágicos</strong>
+<label class="row"><input id="hemStroke" type="checkbox"> Ictus hemorrágico previo</label>
+<label class="row"><input type="checkbox" id="amyloidICH"> Hemorragia intracerebral previa atribuida a angiopatía amiloide cerebral (confirmada o probable)</label>
+<small id="fa-amyloid-note" class="muted" hidden>Se conserva el ictus hemorrágico previo. Si lo registró por error, desmarque también el ictus.</small>
+<div class="row infoRow">
+  <input type="checkbox" id="otherICH">
+  <label class="infoLabel" for="otherICH">Otra hemorragia intracraneal mayor previa</label>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ejemplos de otras hemorragias intracraneales">i</button>
+    <span class="infoBubble" role="tooltip">Por ejemplo, un hematoma subdural o epidural. No repita aquí un ictus hemorrágico ya registrado.</span>
+  </span>
 </div>
-<small id="fa-amyloid-note" class="muted" hidden>Retirar la atribución a angiopatía amiloide conserva el ictus. Si fue un error, desmarque también «Ictus hemorrágico previo» en HAS-BLED. Las microhemorragias aisladas no cuentan como ictus.</small>
+<strong class="ich-heading">Riesgo de recurrencia y otros factores</strong>
 <div class="row infoRow">
   <input id="condICHprev" type="checkbox">
-
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre hemorragia intracraneal de muy alto riesgo" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar solo si existe riesgo de recurrencia intracraneal inaceptable, en el que no se recomienda de forma general iniciar o reiniciar anticoagulación oral.</b>
-<ul>
-  <li><b>Hemorragia intracraneal no relacionada con angiopatía amiloide:</b> antecedente de hemorragia intracraneal asociado a ≥10 microhemorragias cerebrales.</li>
-<li>Para hemorragia intracerebral relacionada con angiopatía amiloide, use la casilla específica, aunque no se conozca el número de microhemorragias.</li>
-  <li>También puede marcarse si, tras valoración especializada, el riesgo de recurrencia hemorrágica intracraneal se considera inaceptable.</li>
-</ul>
-    </span>
+  <label class="infoLabel" for="condICHprev">Hemorragia intracraneal previa con riesgo de recurrencia inaceptable</label>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Riesgo de recurrencia inaceptable" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">Marque esta opción si la valoración especializada considera inaceptable el riesgo de recurrencia. Un ejemplo es la hemorragia intracraneal no amiloide con 10 o más microhemorragias cerebrales. Indique arriba qué hemorragia ocurrió. Si se atribuyó a angiopatía amiloide, use la casilla específica.</span>
   </span>
-
-  <label class="infoLabel" for="condICHprev">
-Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
-  </label>
-</div><div class="row infoRow">
+</div>
+<div id="ichReview" hidden>
+  <input id="unclassifiedICH" type="checkbox" hidden>
+  <small id="ichPendingText" role="status"></small>
+  <button type="button" id="ichRemove" class="ich-link" hidden>Eliminar antecedente registrado por error</button>
+</div>
+<div class="row infoRow">
   <input id="condICHrisk" type="checkbox">
-
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre riesgo de hemorragia intracraneal" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-<b>Marcar factores de riesgo sin hemorragia clínica. Registre los episodios previos por separado.</b>
-<ul>
-<li>Un ictus hemorrágico previo suma en S y B de HAS-BLED. Otra hemorragia intracraneal mayor suma en B.</li>
-<li>Si hubo hemorragia intracerebral atribuible a angiopatía amiloide, marque su casilla específica.</li>
-  <li>Microhemorragias cerebrales o leucoaraiosis avanzada sin carga hemorrágica considerada prohibitiva.</li>
-  <li>Fragilidad, caídas u otros factores que obligan a prudencia, pero no contraindican por sí solos la anticoagulación.</li>
-</ul>
-    </span>
+  <label class="infoLabel" for="condICHrisk">Riesgo intracraneal por imagen, fragilidad o caídas</label>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Aclaración sobre imagen, fragilidad o caídas" aria-expanded="false">i</button>
+    <span class="infoBubble" role="tooltip">Por ejemplo, microhemorragias aisladas, leucoaraiosis avanzada o caídas. Esta casilla identifica factores de riesgo. No registra un ictus ni una hemorragia previa.</span>
   </span>
-
-  <label class="infoLabel" for="condICHrisk">
-Riesgo intracraneal por imagen, fragilidad o caídas
-  </label>
-</div></div></details>
+</div>
+<div id="ichAuto" class="fa-auto" role="status" hidden></div>
+</div></details>
 <details class="fa-section" id="fa-liver">
 <summary>Patología digestiva y hepática<span class="fa-count" hidden></span></summary>
 <div class="fa-content"><div class="row infoRow">
@@ -2717,6 +2713,15 @@ const trialEffects = {
   else if (marked('condICHprev')) unclassified.checked = true;
   unclassified.disabled = marked('condICHprev');
   field('ichReview').hidden = !unclassified.checked;
+  field('ichPendingText').textContent = !unclassified.checked ? '' :
+    'Tipo pendiente. Seleccione el antecedente arriba si lo conoce. HAS-BLED provisional.';
+  field('ichRemove').hidden = unclassified.disabled;
+  const info=field('ichAuto');
+  info.textContent = marked('hemStroke') ? 'HAS-BLED · Ictus y sangrado registrados automáticamente. Cada criterio cuenta una sola vez.'
+    : marked('otherICH') || unclassified.checked ? 'HAS-BLED · Sangrado registrado automáticamente.'
+    : marked('condICHrisk') ? 'Este factor por sí solo no modifica HAS-BLED.' : '';
+  info.hidden=!info.textContent;
+  field('ichJump').textContent=marked('hemStroke')?'Ictus hemorrágico registrado · Revisar':marked('otherICH')||unclassified.checked?'Hemorragia intracraneal registrada · Revisar':'Registrar ictus hemorrágico u otra hemorragia intracraneal';
   const stroke = field('hStroke');
   if (strokeKnown()) stroke.checked = true;
   else if (stroke.disabled) stroke.checked = false;
@@ -5347,6 +5352,7 @@ function imprimirTextoRecomendacion(texto){
     window.Capacitor &&
     typeof window.Capacitor.getPlatform === "function" &&
     window.Capacitor.getPlatform() === "android";
+  const asset=path=>escaparHTML(esAndroidCapacitor ? 'file:///android_asset/public/'+path : new URL('../'+path,location.href).href);
 
   const htmlImpresion = `<!doctype html>
 <html lang="es">
@@ -5705,6 +5711,31 @@ function imprimirTextoRecomendacion(texto){
   .annex th,.annex td{padding:4px 3px}
   .print-disclaimer{margin-top:11px;padding:6px 8px;background:#f6f7f8;border:1px solid #c5cdd5}
   .print-disclaimer strong,.print-disclaimer p{color:#435369;font-size:9pt;line-height:1.25}
+  .print-header{padding:7px 12px;grid-template-columns:1fr 1.65fr 1fr}
+  .print-header .print-logo{width:113px;height:36px}
+  .print-center{white-space:nowrap;font-size:11pt}
+  .print-date{font-size:10pt}
+  @page{size:A4;margin:9mm 10mm 10mm}
+  @media print{
+    .author-card{position:fixed;left:0;right:0;bottom:0}
+    .print-page-shell>tfoot{display:table-footer-group}
+    .print-page-shell>tfoot td{height:20mm;padding:0;border:0}
+    body{line-height:1.2}
+    main p{margin:1.5px 0}
+  }
+  .author-card{display:flex;align-items:center;gap:10px;background:#122f53;color:white;padding:8px 12px;border-radius:8px;font-size:9pt;break-inside:avoid}
+  .author-card img{width:36px;height:36px;object-fit:cover;border-radius:50%}
+  .author-card small{display:block;color:#d7e5f3;font-size:8.5pt;margin-top:3px}
+  .author-card span{margin-left:auto;text-align:right;font-size:9pt}
+  .print-disclaimer{margin-top:7px}
+  .print-disclaimer p{display:inline}
+  .print-disclaimer strong{display:inline;margin-right:4px}
+  main h2{margin:5px 0 3px}
+  .rx td,.rx th{padding:3px 6px}
+  .decision{padding:4px 9px;margin:5px 0}
+  .metrics p{padding:4px 0}
+  .print-scenario-title{margin-bottom:4px}
+  .print-disclaimer{padding:4px 7px}
 </style>
 </head>
 <body>
@@ -5714,8 +5745,9 @@ function imprimirTextoRecomendacion(texto){
         <td>
           <div class="print-wrap">
             <div class="print-header">
-              <strong style="font-size:13pt">IctusGPS</strong>
+              <img src="${asset('img/topbar.png')}" class="print-logo" alt="Ictus GPS">
               <div class="print-center">
+                <img src="${asset('iconos/anticoagulacion.png')}" class="print-page-icon" alt="">
                 <span>${escaparHTML(partes.nombrePagina)}</span>
               </div>
               <div class="print-date">Fecha: ${escaparHTML(partes.fecha)}</div>
@@ -5743,7 +5775,13 @@ function imprimirTextoRecomendacion(texto){
         </td>
       </tr>
     </tbody>
+    <tfoot aria-hidden="true"><tr><td></td></tr></tfoot>
   </table>
+      <footer class="author-card">
+        <img src="${asset('pase-de-planta/resources/rafael.webp')}" alt="">
+        <div><strong>Rafael Bustamante Toledo</strong><small>Neurólogo vascular · Desarrollador de apps médicas</small></div>
+        <span>Ictus GPS<small>Fibrilación auricular</small></span>
+      </footer>
 </body></html>`;
 
     if (esAndroidCapacitor) {
@@ -7615,25 +7653,40 @@ document.getElementById('exampleWeight').addEventListener('change',function(){
     </script>
     <script src="../js/index.js"></script>
     <script>
-document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll('.details-block').forEach((detail) => {
-    detail.addEventListener('toggle', function () {
-      if (this.open) {
-        document.querySelectorAll('.details-block').forEach((other) => {
-          if (other !== this) {
-            other.open = false;
-          }
-        });
-
-        requestAnimationFrame(() => {
-          this.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start'
-          });
-        });
-      }
+// Una rama abierta. Las familias de fármacos conservan su sección padre.
+document.addEventListener('click',event=>{
+  const opening=event.target.closest('summary')?.parentElement;
+  if(!opening || opening.open || !(opening instanceof HTMLDetailsElement)) return;
+  for(const other of document.querySelectorAll('details[open]')){
+    if(!other.contains(opening)) other.open=false;
+  }
+},true);
+document.addEventListener('toggle',event=>{
+  const current=event.target;
+  if(!(current instanceof HTMLDetailsElement)) return;
+  if(!current.open){
+    for(const nested of current.querySelectorAll('details[open]')) nested.open=false;
+    return;
+  }
+  for(const other of document.querySelectorAll('details[open]')){
+    if(!other.contains(current) && !current.contains(other)) other.open=false;
+  }
+  const summary=current.querySelector('summary');
+  if(summary && (current.matches('.details-block') || summary.getBoundingClientRect().top<105)){
+    requestAnimationFrame(()=>{
+      if(current.open && current.getClientRects().length) summary.scrollIntoView({block:'start'});
     });
-  });
+  }
+},true);
+document.getElementById('ichJump').addEventListener('click',()=>{
+  const section=document.getElementById('fa-ich');
+  section.open=true;
+  const title=section.querySelector('summary');
+  title.focus({preventScroll:true});
+  title.scrollIntoView({block:'start'});
+});
+document.getElementById('ichRemove').addEventListener('click',()=>{
+  document.getElementById('unclassifiedICH').click();
 });
 
 history.scrollRestoration = "manual";
@@ -7814,8 +7867,11 @@ window.decorarArticuloFA = decorarArticuloFA;
     for (const group of families) {
       const match = fold(group.textContent).includes(term);
       group.hidden = !match;
-      if (term) group.open = match;
-      else if (savedOpen) group.open = savedOpen.includes(group) || !!group.querySelector('.drug-int:checked');
+      if (term || savedOpen) group.open = false;
+    }
+    if(term || savedOpen){
+      const chosen=term ? families.find(g=>!g.hidden) : savedOpen[0] || families.find(g=>g.querySelector('.drug-int:checked'));
+      if(chosen) chosen.open=true;
     }
     for (const drug of drugs) drug.closest('label').classList.toggle('fa-match',!!term && (fold(name(drug)).includes(term) || drug.value==='ritonavir' && 'paxlovid'.startsWith(term)));
     if (!term) savedOpen = null;
@@ -7832,8 +7888,9 @@ window.decorarArticuloFA = decorarArticuloFA;
     target.hidden = !target.textContent;
   }
   function refresh(ev){
+    if(ev?.target.id==='condICHrisk') autoCheckByInputs();
     if(ev?.target.id==='amyloidICH' || !byId('hemStroke').checked)
-      byId('fa-amyloid-note').hidden = !byId('hemStroke').checked;
+      byId('fa-amyloid-note').hidden = byId('amyloidICH').checked || !byId('hemStroke').checked;
     summary('fa-va-auto',{cAge65:'Edad 65–74 años (+1)',cAge75:'Edad ≥75 años (+2)',cSc:'Sexo femenino (+1 solo en VASc)'});
     summary('fa-hb-auto',{hElder:'Edad >65 años (+1)',hRenal:'Disfunción renal (+1)',hStroke:byId('hStroke').disabled?'Ictus previo (+1)':''});
     const stroke = byId('hStroke');
@@ -7841,7 +7898,8 @@ window.decorarArticuloFA = decorarArticuloFA;
     byId('fa-maternal').hidden = byId('maternalContext').hidden;
     byId('fa-extra-card').hidden = ['cohortContext','cHTNDetails','coronaryDetails'].every(id=>byId(id).hidden);
     if(ev?.target.id==='hLiver' && !byId('liverDetails').hidden) byId('fa-liver').open=true;
-    if(!byId('maternalConflict').hidden || !byId('apsChangeDetails').hidden) byId('fa-embolic').open=true;
+    if(ev && !ev.target.closest('#fa-embolic') && ['sex','pregnancy','lactation','maternalDecision','obstetricAPS'].includes(ev.target.id) &&
+      (!byId('maternalConflict').hidden || !byId('apsChangeDetails').hidden)) byId('fa-embolic').open=true;
     for(const group of groups){
       const count = [...group.querySelectorAll(group.id==='fa-drugs'?'.drug-int:checked':'input:checked, select, input[type=number]')]
       .filter(el=>!el.closest('[hidden]:not(details)') && (el.checked || el.value && el.type!=='checkbox')).length;
