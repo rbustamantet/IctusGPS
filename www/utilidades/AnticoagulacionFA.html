@@ -808,8 +808,18 @@ body {
   margin:2px 0;
 }
 
-.infoTip:hover .infoBubble,
-.infoTip:focus-within .infoBubble,
+.infoBtn::after{
+  content:"";
+  position:absolute;
+  inset:-6px;
+}
+.infoBtn:focus-visible{outline:2px solid #2563eb;outline-offset:3px}
+@media(min-width:721px){
+  .infoTip.above .infoBubble{top:auto;bottom:24px}
+}
+@media(max-width:720px){
+  .infoTip.above .infoBubble{top:18vh;bottom:auto}
+}
 .infoTip.open .infoBubble{
   display:block;
 }
@@ -1577,12 +1587,12 @@ body {
 <label class="row"><input id="cHTN" type="checkbox"> Hipertensión confirmada o en tratamiento</label>
 <label class="row" for="cDiab"><input
                 id="cDiab" type="checkbox"> Diabetes</label>
-<div class="row infoRow"><input type="checkbox" id="cCongest"><label class="infoLabel" for="cCongest">Insuficiencia cardiaca</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Insuficiencia cardiaca">i</button><span class="infoBubble" role="tooltip">Insuficiencia cardiaca clínica con cualquier FEVI o disfunción asintomática con FEVI ≤40 %</span></span></div>
+<div class="row infoRow"><input type="checkbox" id="cCongest"><label class="infoLabel" for="cCongest">Insuficiencia cardiaca</label><span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Insuficiencia cardiaca" aria-expanded="false" aria-controls="help-cCongest" aria-describedby="help-cCongest">i</button><span class="infoBubble" id="help-cCongest" role="tooltip">Incluye insuficiencia cardiaca con FEVI conservada y disfunción asintomática con FEVI ≤40 %.</span></span></div>
 <div class="va-ef">
   <label for="rateEF">FEVI</label>
   <select id="rateEF"><option value="">Por confirmar</option><option value="low">≤40 %</option><option value="preserved">>40 %</option></select>
 </div>
-<div class="row infoRow"><input type="checkbox" id="cVasc"><label class="infoLabel" for="cVasc">Enfermedad vascular</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Enfermedad vascular">i</button><span class="infoBubble" role="tooltip">Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</span></span></div>
+<div class="row infoRow"><input type="checkbox" id="cVasc"><label class="infoLabel" for="cVasc">Enfermedad vascular</label><span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Enfermedad vascular" aria-expanded="false" aria-controls="help-cVasc" aria-describedby="help-cVasc">i</button><span class="infoBubble" id="help-cVasc" role="tooltip">Incluye enfermedad coronaria, enfermedad arterial periférica o placa aórtica compleja.</span></span></div>
 <h3>Antecedentes embólicos</h3>
 <label class="row"><input id="cStroke" type="checkbox"> Ictus isquémico previo</label><div id="cStrokeDetails" hidden>
 <label for="strokeTime">Último ictus isquémico</label>
@@ -1606,15 +1616,15 @@ body {
 <h2>Riesgo hemorrágico<small>HAS-BLED</small></h2>
 <label class="row"><input id="hHTN" type="checkbox"> TAS &gt;160 mmHg</label>
 <div id="htnClarify" hidden><label class="row"><input id="isolatedBP" type="checkbox"> TAS elevada aislada, sin HTA confirmada ni tratamiento antihipertensivo</label></div>
-<div class="row infoRow"><input type="checkbox" id="hLiver"><label class="infoLabel" for="hLiver">Disfunción hepática</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Disfunción hepática">i</button><span class="infoBubble" role="tooltip">Disfunción hepática (cirrosis o bilirrubina &gt;2 veces el límite superior normal con AST, ALT o fosfatasa alcalina &gt;3 veces dicho límite)</span></span></div>
+<div class="row infoRow"><input type="checkbox" id="hLiver"><label class="infoLabel" for="hLiver">Disfunción hepática</label><span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Disfunción hepática" aria-expanded="false" aria-controls="help-hLiver" aria-describedby="help-hLiver">i</button><span class="infoBubble" id="help-hLiver" role="tooltip">Cirrosis o bilirrubina &gt;2 veces el límite superior normal junto con AST, ALT o fosfatasa alcalina &gt;3 veces ese límite.</span></span></div>
 <label class="row" for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo sin especificar</label>
 <small class="muted" id="strokeClarify" hidden>Si conoce el tipo de ictus, registre el isquémico en la escala embólica o el hemorrágico en «Hemorragia intracraneal y fragilidad».</small>
 <label class="row"><input type="checkbox" id="ichHistory" aria-controls="fa-ich"> Ictus hemorrágico u otra hemorragia intracraneal previa</label>
 <label class="row"><input id="hBleed" type="checkbox"> Sangrado mayor previo o predisposición</label>
 <div hidden><small class="muted" id="bleedInfo" hidden>Antecedente hemorrágico contabilizado una sola vez en el criterio B.</small></div>
-<div class="row infoRow"><input type="checkbox" id="hLabileINR"><label class="infoLabel" for="hLabileINR">INR lábil</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre INR lábil">i</button><span class="infoBubble" role="tooltip">Tiempo en rango terapéutico &lt;60 % con AVK.</span></span></div>
+<div class="row infoRow"><input type="checkbox" id="hLabileINR"><label class="infoLabel" for="hLabileINR">INR lábil</label><span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre INR lábil" aria-expanded="false" aria-controls="help-hLabileINR" aria-describedby="help-hLabileINR">i</button><span class="infoBubble" id="help-hLabileINR" role="tooltip">Tiempo en rango terapéutico &lt;60 % con AVK.</span></span></div>
 <label class="row"><input id="hDrugs" type="checkbox"> Antiagregantes o AINE</label>
-<div class="row infoRow"><input type="checkbox" id="hAlcohol"><label class="infoLabel" for="hAlcohol">Consumo excesivo de alcohol</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Consumo excesivo de alcohol">i</button><span class="infoBubble" role="tooltip">Consumo excesivo o abuso de alcohol (valorar cantidad y repercusión clínica según ESC 2020)</span></span></div>
+<div class="row infoRow"><input type="checkbox" id="hAlcohol"><label class="infoLabel" for="hAlcohol">Consumo excesivo de alcohol</label><span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Consumo excesivo de alcohol" aria-expanded="false" aria-controls="help-hAlcohol" aria-describedby="help-hAlcohol">i</button><span class="infoBubble" id="help-hAlcohol" role="tooltip">Consumo elevado que afecta a la salud o aumenta el riesgo de sangrado.</span></span></div>
 <div hidden><label class="row" for="hRenal"><input id="hRenal" type="checkbox" disabled
  title="Diálisis, trasplante renal o creatinina sérica >200 µmol/L"> Disfunción renal (automática)</label><input id="hElder" type="checkbox"></div>
 <div class="fa-auto" id="fa-hb-auto" hidden></div>
@@ -1628,28 +1638,7 @@ body {
 <div class="row infoRow">
   <input id="condNoOACabs" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre riesgo hemorrágico inaceptable o contraindicación a anticoagulación oral" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar cuando exista una contraindicación clínica relevante para anticoagulación oral.</b>
-        <ul class="details-list-compact">
-<li>Ante sangrado mayor activo, marcar también la casilla específica y solicitar atención urgente.</li>
-  <li>Lesión sangrante no corregible o con alto riesgo de resangrado.</li>
-  <li>Hemorragia intracraneal o intraespinal espontánea por causa no reversible.</li>
-<li>Para hemorragia intracerebral atribuida a angiopatía amiloide, marque su casilla específica.</li>
-  <li>Angiopatía amiloide cerebral probable avanzada.</li>
-<li>Registre el tipo de hemorragia en «Hemorragia intracraneal y fragilidad».</li>
-  <li>Hemorragia intracraneal no relacionada con angiopatía amiloide asociada a ≥10 microhemorragias cerebrales.</li>
-  <li>Trombocitopenia grave, especialmente &lt;50.000 plaquetas/µL.</li>
-  <li>Coagulopatía grave no corregible.</li>
-  <li>Hepatopatía descompensada con coagulopatía clínicamente relevante.</li>
-  <li>Varices de alto riesgo no controladas o sangrado digestivo reciente no corregido.</li>
-  <li>Neoplasia gastrointestinal o genitourinaria sangrante activa.</li>
-  <li>Caídas traumáticas recurrentes no modificables.</li>
-  <li>Imposibilidad real de administración, adherencia, supervisión o seguimiento seguro.</li>
-</ul>
-    </span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Riesgo hemorrágico inaceptable/contraindicación a ACO" aria-expanded="false" aria-controls="help-condNoOACabs" aria-describedby="help-condNoOACabs">i</button><span class="infoBubble" id="help-condNoOACabs" role="tooltip">Marcar si existe una contraindicación clínica. Un HAS-BLED alto por sí solo no basta.</span></span>
 
   <label class="infoLabel" for="condNoOACabs">
     Riesgo hemorrágico inaceptable/contraindicación a ACO
@@ -1657,30 +1646,26 @@ body {
 </div></div>
 <div><div class="row infoRow">
   <input id="condMechanical" type="checkbox">
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre prótesis valvular mecánica" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">El objetivo de INR depende del tipo de prótesis, posición, número de válvulas y factores trombóticos. Confirmar con Cardiología.</span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Prótesis valvular mecánica" aria-expanded="false" aria-controls="help-condMechanical" aria-describedby="help-condMechanical">i</button><span class="infoBubble" id="help-condMechanical" role="tooltip">No incluye las bioprótesis.</span></span>
   <label class="infoLabel" for="condMechanical">Prótesis valvular mecánica</label>
 </div>
 <div class="row infoRow">
   <input id="condMitral" type="checkbox">
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre estenosis mitral moderada o grave" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">En FA con estenosis mitral moderada o grave se emplean AVK si se puede anticoagular.</span>
-  </span>
   <label class="infoLabel" for="condMitral">Estenosis mitral moderada o grave</label>
 </div>
-<label class="row"><input id="rheumaticMS" type="checkbox"> Estenosis mitral reumática (cualquier grado)</label>
+<div class="row infoRow">
+  <input id="rheumaticMS" type="checkbox">
+  <label class="infoLabel" for="rheumaticMS">Estenosis mitral reumática</label>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre estenosis mitral reumática" aria-expanded="false" aria-controls="help-rheumaticMS" aria-describedby="help-rheumaticMS">i</button><span class="infoBubble" id="help-rheumaticMS" role="tooltip">Marcar si consta el origen reumático, aunque se desconozca la gravedad.</span></span>
+</div>
 <div id="mitralDetails" hidden>
-<label for="mitralArea">Área mitral por ecocardiografía (cm²)</label>
-<input id="mitralArea" type="number" step="any" min="0" inputmode="decimal" placeholder="p. ej. 1,8" disabled>
-<small class="muted">Si no se conoce, dejar en blanco. Con área ≤2,0 cm² se evitan los ACOD. Marcar también el grado moderado o grave si está documentado.</small>
+<label for="mitralArea">Área valvular mitral (opcional)</label>
+<input id="mitralArea" type="number" step="any" min="0" inputmode="decimal" placeholder="Si se conoce, en cm²" disabled>
 </div></div>
 </div>
 <details class="fa-section" >
 <summary>Función renal · estabilidad, diálisis y trasplante<span class="fa-count" hidden></span></summary>
-<div class="fa-content"><div class="row infoRow"><input type="checkbox" id="renalUnstable"><label class="infoLabel" for="renalUnstable">Función renal inestable o incierta</label><span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ayuda sobre Función renal inestable o incierta">i</button><span class="infoBubble" role="tooltip">Lesión renal aguda, creatinina cambiante o estabilidad renal incierta.</span></span></div><label class="row" for="condDialysis"><input id="condDialysis" type="checkbox"> Diálisis</label>
+<div class="fa-content"><div class="row infoRow"><input type="checkbox" id="renalUnstable"><label class="infoLabel" for="renalUnstable">Función renal inestable o incierta</label><span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Función renal inestable o incierta" aria-expanded="false" aria-controls="help-renalUnstable" aria-describedby="help-renalUnstable">i</button><span class="infoBubble" id="help-renalUnstable" role="tooltip">Lesión renal aguda, creatinina cambiante o estabilidad renal incierta.</span></span></div><label class="row" for="condDialysis"><input id="condDialysis" type="checkbox"> Diálisis</label>
 <label class="row" for="condTransplant"><input id="condTransplant" type="checkbox"> Trasplante renal</label></div></details>
 <details class="fa-section" id="fa-ich">
 <summary>Hemorragia intracraneal y fragilidad<span class="fa-count" hidden></span></summary>
@@ -1693,17 +1678,13 @@ body {
 <div class="row infoRow">
   <input type="checkbox" id="otherICH">
   <label class="infoLabel" for="otherICH">Otra hemorragia intracraneal mayor previa</label>
-  <span class="infoTip"><button type="button" class="infoBtn" aria-expanded="false" aria-label="Ejemplos de otras hemorragias intracraneales">i</button>
-    <span class="infoBubble" role="tooltip">Por ejemplo, un hematoma subdural o epidural. No repita aquí un ictus hemorrágico ya registrado.</span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Otra hemorragia intracraneal mayor previa" aria-expanded="false" aria-controls="help-otherICH" aria-describedby="help-otherICH">i</button><span class="infoBubble" id="help-otherICH" role="tooltip">Por ejemplo, hematoma subdural o epidural. No repetir aquí un ictus hemorrágico ya registrado.</span></span>
 </div>
 <strong class="ich-heading">Riesgo de recurrencia y otros factores</strong>
 <div class="row infoRow">
   <input id="condICHprev" type="checkbox">
   <label class="infoLabel" for="condICHprev">Hemorragia intracraneal previa con riesgo de recurrencia inaceptable</label>
-  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Riesgo de recurrencia inaceptable" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">Marque esta opción si la valoración especializada considera inaceptable el riesgo de recurrencia. Un ejemplo es la hemorragia intracraneal no amiloide con 10 o más microhemorragias cerebrales. Indique arriba qué hemorragia ocurrió. Si se atribuyó a angiopatía amiloide, use la casilla específica.</span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Hemorragia intracraneal previa con riesgo de recurrencia inaceptable" aria-expanded="false" aria-controls="help-condICHprev" aria-describedby="help-condICHprev">i</button><span class="infoBubble" id="help-condICHprev" role="tooltip">Marcar si la valoración especializada considera inaceptable el riesgo de otra hemorragia intracraneal.</span></span>
 </div>
 <div id="ichReview" hidden>
   <input id="unclassifiedICH" type="checkbox" hidden>
@@ -1713,9 +1694,7 @@ body {
 <div class="row infoRow">
   <input id="condICHrisk" type="checkbox">
   <label class="infoLabel" for="condICHrisk">Riesgo intracraneal por imagen, fragilidad o caídas</label>
-  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Aclaración sobre imagen, fragilidad o caídas" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">Por ejemplo, microhemorragias aisladas, leucoaraiosis avanzada o caídas. Esta casilla identifica factores de riesgo. No registra un ictus ni una hemorragia previa.</span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Riesgo intracraneal por imagen, fragilidad o caídas" aria-expanded="false" aria-controls="help-condICHrisk" aria-describedby="help-condICHrisk">i</button><span class="infoBubble" id="help-condICHrisk" role="tooltip">Por ejemplo, microhemorragias aisladas, leucoaraiosis avanzada o caídas. Esta casilla no registra una hemorragia previa.</span></span>
 </div>
 <div id="ichAuto" class="fa-auto" role="status" hidden></div>
 </div></details>
@@ -1724,18 +1703,7 @@ body {
 <div class="fa-content"><div class="row infoRow">
   <input id="condUpperGI" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre gastritis, esofagitis o reflujo gastroesofágico relevante" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar si existe gastritis, esofagitis o reflujo gastroesofágico clínicamente relevante.</b>
-      <ul>
-        <li>Esta casilla no equivale a hemorragia digestiva mayor.</li>
-        <li>No debe marcarse por un antecedente remoto, leve o ya resuelto sin relevancia actual.</li>
-        <li>Si se elige dabigatrán, orienta a considerar dosis de 110 mg cada 12 h.</li>
-        <li>Si existe hemorragia digestiva severa previa, usar además la casilla específica de hemorragia digestiva.</li>
-      </ul>
-    </span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Gastritis/esofagitis/RGE clínicamente relevante" aria-expanded="false" aria-controls="help-condUpperGI" aria-describedby="help-condUpperGI">i</button><span class="infoBubble" id="help-condUpperGI" role="tooltip">Solo si tiene relevancia clínica actual. La hemorragia digestiva previa tiene su propia casilla.</span></span>
 
   <label class="infoLabel" for="condUpperGI">
     Gastritis/esofagitis/RGE clínicamente relevante
@@ -1744,18 +1712,7 @@ body {
 <div class="row infoRow">
   <input id="condGIbleed" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre antecedente de hemorragia digestiva severa" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar si existe antecedente relevante de hemorragia digestiva alta o baja.</b>
-      <ul>
-        <li>No implica necesariamente contraindicación permanente a anticoagulación.</li>
-        <li>Si la causa ha sido tratada/corregida y persiste riesgo embólico relevante, puede reconsiderarse anticoagulación.</li>
-        <li>Apixabán suele ser la opción más favorable.</li>
-<li>Ante sangrado mayor activo o no controlado, solicitar atención urgente y marcar <a href="#condActiveBleed">Sangrado mayor activo o no controlado</a>. Si el riesgo es inaceptable sin sangrado actual, marcar la contraindicación a ACO.</li>
-      </ul>
-    </span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Antecedente de hemorragia digestiva severa" aria-expanded="false" aria-controls="help-condGIbleed" aria-describedby="help-condGIbleed">i</button><span class="infoBubble" id="help-condGIbleed" role="tooltip">Incluye sangrado digestivo grave, alto o bajo. Si sigue activo, marque también «Sangrado mayor activo o no controlado».</span></span>
 
   <label class="infoLabel" for="condGIbleed">
     Antecedente de hemorragia digestiva severa
@@ -1770,19 +1727,7 @@ body {
 <div class="row infoRow">
   <input id="condOncoGI" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre neoplasia GI/GU sin sangrado activo relevante" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar si existe neoplasia gastrointestinal o genitourinaria activa sin sangrado activo relevante.</b>
-      <ul>
-        <li>Esta situación modifica el balance hemorrágico y obliga a reevaluación frecuente.</li>
-<li>Valorar por separado el riesgo tromboembólico y el hemorrágico. Confirmar la seguridad de la lesión antes de seleccionar una pauta.</li>
-        <li>VKA puede ser razonable si se desea monitorización estrecha.</li>
-<li>Revisar todos los anticoagulantes según localización, tratamiento y evolución de la neoplasia.</li>
-<li>Si hay sangrado mayor activo o no controlado, solicitar atención urgente y marcar <a href="#condActiveBleed">Sangrado mayor activo o no controlado</a>.</li>
-      </ul>
-    </span>
-  </span>
+
 
   <label class="infoLabel" for="condOncoGI">
     Neoplasia GI/GU sin sangrado activo relevante
@@ -1797,18 +1742,7 @@ body {
 <div class="row infoRow">
   <input id="condChildB" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre hepatopatía Child-Pugh B" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Insuficiencia hepática moderada.</b>
-      <ul>
-        <li>Rivaroxabán debe evitarse.</li>
-        <li>Apixabán, edoxabán, dabigatrán y VKA pueden considerarse con precaución.</li>
-        <li>Dabigatrán requiere especial cautela.</li>
-        <li>Valorar coagulopatía, trombocitopenia, función hepática y riesgo hemorrágico global.</li>
-      </ul>
-    </span>
-  </span>
+
 
   <label class="infoLabel" for="condChildB">
     Hepatopatía Child-Pugh B
@@ -1818,17 +1752,7 @@ body {
 <div class="row infoRow">
   <input id="condChildC" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre hepatopatía Child-Pugh C" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Insuficiencia hepática avanzada.</b>
-      <ul>
-        <li>No se recomiendan anticoagulantes orales estándar.</li>
-        <li>Requiere valoración individualizada en entorno especializado.</li>
-        <li>Si existe una condición que obliga a anticoagulación, el escenario es de conflicto clínico no estándar.</li>
-      </ul>
-    </span>
-  </span>
+
 
   <label class="infoLabel" for="condChildC">
     Hepatopatía Child-Pugh C
@@ -1868,10 +1792,7 @@ body {
 <summary>Alto riesgo embólico y síndrome antifosfolípido<span class="fa-count" hidden></span></summary>
 <div class="fa-content"><div class="row infoRow">
   <input id="condAPS" type="checkbox">
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre síndrome antifosfolípido de alto riesgo" aria-expanded="false">i</button>
-<span class="infoBubble" role="tooltip">Solo SAF trombótico de alto riesgo con indicación independiente de AVK confirmada. La positividad de anticuerpos o el SAF exclusivamente obstétrico no bastan. Ante dudas, marcar la opción de valoración especializada.</span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre SAF trombótico de alto riesgo con indicación de AVK confirmada" aria-expanded="false" aria-controls="help-condAPS" aria-describedby="help-condAPS">i</button><span class="infoBubble" id="help-condAPS" role="tooltip">La positividad aislada de anticuerpos o el SAF exclusivamente obstétrico no bastan.</span></span>
 <label class="infoLabel" for="condAPS">SAF trombótico de alto riesgo con indicación de AVK confirmada</label>
 </div>
 <label class="row"><input id="apsReview" type="checkbox"> SAF en valoración por Hematología, sin indicación de AVK confirmada por el SAF</label>
@@ -1888,18 +1809,7 @@ body {
 </div><div class="row infoRow">
 <strong>Cardiopatías y situaciones de alto riesgo embólico</strong>
 
-      <span class="infoTip">
-        <button type="button" class="infoBtn" aria-label="Información sobre cardiopatías de alto riesgo embólico con fibrilación auricular" aria-expanded="false">i</button>
-        <span class="infoBubble" role="tooltip">
-<b>Seleccione únicamente los diagnósticos documentados que correspondan.</b>
-          <ul>
-            <li><b>Miocardiopatía hipertrófica:</b> anticoagulación indicada con FA documentada, incluso paroxística, independientemente del CHA₂DS₂-VA.</li>
-            <li><b>Amiloidosis cardíaca:</b> anticoagulación indicada ante FA o flutter auricular documentado, salvo contraindicación hemorrágica mayor.</li>
-            <li><b>Cardiopatía congénita compleja del adulto:</b> especialmente reparación intracardiaca, cardiopatía congénita cianótica, circulación de Fontan, cámaras cardiacas ciegas o ventrículo derecho sistémico.</li>
-            <li><b>Trombo en aurícula izquierda u orejuela izquierda:</b> anticoagulación indicada aunque la escala embólica sea baja.</li>
-          </ul>
-        </span>
-      </span>
+
 
 
     </div>
@@ -1961,16 +1871,7 @@ body {
 </div><label class="row"><input id="stableVKA" type="checkbox"> <span id="stableCaption">Tratamiento estable con AVK y buen control del INR</span></label><div class="row infoRow">
   <input id="condPoorINR" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre dificultad para monitorizar INR" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar si el paciente tiene dificultades relevantes para controles de INR o seguimiento frecuente.</b>
-      <ul>
-        <li>En este contexto suelen preferirse ACOD frente a VKA.</li>
-        <li>VKA sigue siendo posible si no hay mejor alternativa, pero resulta menos práctico.</li>
-      </ul>
-    </span>
-  </span>
+
 
   <label class="infoLabel" for="condPoorINR">
     Dificultad para monitorizar INR/visitas
@@ -1981,17 +1882,7 @@ body {
 <div class="fa-content"><div class="row infoRow">
   <input id="condDysphagia" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre disfagia o administración por sonda nasogástrica" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar si el paciente presenta disfagia relevante o precisa administración por sonda nasogástrica.</b>
-      <ul>
-        <li>Dabigatrán debe evitarse si no puede administrarse íntegramente.</li>
-        <li>Apixabán, edoxabán, rivaroxabán y VKA pueden ser opciones según el contexto y la vía real de administración.</li>
-        <li>Valorar siempre la vía real de administración y la formulación disponible.</li>
-      </ul>
-    </span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Disfagia/administración por SNG" aria-expanded="false" aria-controls="help-condDysphagia" aria-describedby="help-condDysphagia">i</button><span class="infoBubble" id="help-condDysphagia" role="tooltip">Si la deglución dificulta tomar medicamentos o se requiere una sonda nasogástrica.</span></span>
 
   <label class="infoLabel" for="condDysphagia">
     Disfagia/administración por SNG
@@ -2001,18 +1892,7 @@ body {
 <div class="row infoRow">
 <input id="condObesity" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre obesidad mórbida" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-<b>Marcar solo ante obesidad de clase III confirmada (IMC ≥40 kg/m²).</b>
-      <ul>
-<li>El peso superior a 120 kg por sí solo no confirma la clase de obesidad.</li>
-        <li>En general, se prefieren ACOD frente a VKA.</li>
-        <li>Apixabán y rivaroxabán tienen mayor experiencia clínica.</li>
-        <li>No reducir dosis de forma empírica solo por peso.</li>
-      </ul>
-    </span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Obesidad de clase III (IMC ≥40 kg/m²)" aria-expanded="false" aria-controls="help-condObesity" aria-describedby="help-condObesity">i</button><span class="infoBubble" id="help-condObesity" role="tooltip">Un peso superior a 120 kg por sí solo no confirma este diagnóstico.</span></span>
 
   <label class="infoLabel" for="condObesity">
 Obesidad de clase III (IMC ≥40 kg/m²)
@@ -2028,16 +1908,7 @@ Obesidad de clase III (IMC ≥40 kg/m²)
 <div class="row infoRow">
   <input id="condPolypharm" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre polimedicación o intolerancia a interacciones" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Marcar si existe alta carga de fármacos, interacciones previsibles o antecedentes de intolerancia por interacciones.</b>
-      <ul>
-        <li>Al iniciar tratamiento, valorar las interacciones concretas. En personas mayores frágiles con AVK estable y buen control, considerar mantenerlo.</li>
-        <li>VKA puede resultar menos manejable por interacciones y necesidad de control de INR.</li>
-      </ul>
-    </span>
-  </span>
+  <span class="infoTip"><button type="button" class="infoBtn" aria-label="Ayuda sobre Polimedicación/intolerancia a interacciones" aria-expanded="false" aria-controls="help-condPolypharm" aria-describedby="help-condPolypharm">i</button><span class="infoBubble" id="help-condPolypharm" role="tooltip">Especialmente si hay múltiples tratamientos con potencial de interacción.</span></span>
 
   <label class="infoLabel" for="condPolypharm">
     Polimedicación/intolerancia a interacciones
@@ -2045,16 +1916,7 @@ Obesidad de clase III (IMC ≥40 kg/m²)
 </div><div class="row infoRow">
   <input id="condQD" type="checkbox">
 
-  <span class="infoTip">
-    <button type="button" class="infoBtn" aria-label="Información sobre preferencia por dosis única diaria" aria-expanded="false">i</button>
-    <span class="infoBubble" role="tooltip">
-      <b>Preferencia práctica del paciente o cuidador por una pauta de una sola toma al día.</b>
-      <ul>
-        <li>Puede favorecer rivaroxabán o edoxabán.</li>
-        <li>No constituye por sí sola una indicación clínica superior si existen otras limitaciones o contraindicaciones.</li>
-      </ul>
-    </span>
-  </span>
+
 
   <label class="infoLabel" for="condQD">
     Preferencia por dosis única diaria
@@ -6350,43 +6212,32 @@ document.getElementById('btnSendFeedback').addEventListener('click', (e)=>{
 
 document.addEventListener('DOMContentLoaded', autoCheckByInputs);
 
-document.addEventListener("click", function(e){
-  if (e.target.closest('a[href="#condActiveBleed"]')) {
-    e.preventDefault();
-    const bleed = document.getElementById('condActiveBleed');
-    bleed.focus({preventScroll:true});
-    bleed.scrollIntoView({block:'center'});
-  }
-  const btn = e.target.closest(".infoBtn");
-
-  document.querySelectorAll(".infoTip.open").forEach(function(tip){
-    if (!btn || !tip.contains(btn)){
-      tip.classList.remove("open");
-      const b = tip.querySelector(".infoBtn");
-      if (b) b.setAttribute("aria-expanded", "false");
-    }
-  });
-
-  if (!btn) return;
-
-  e.preventDefault();
-  e.stopPropagation();
-
-  const tip = btn.closest(".infoTip");
+// Una sola ayuda abierta, también con pantalla táctil o teclado.
+function closeEntryHelp(){
+  const tip = document.querySelector('.infoTip.open');
   if (!tip) return;
-
-  const isOpen = tip.classList.toggle("open");
-  btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  tip.classList.remove('open','above');
+  tip.querySelector('.infoBtn').setAttribute('aria-expanded','false');
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest('.infoBtn');
+  const tip = button?.closest('.infoTip');
+  const wasOpen = tip?.classList.contains('open');
+  closeEntryHelp();
+  if (!tip || wasOpen) return;
+  tip.classList.add('open');
+  button.setAttribute('aria-expanded','true');
+  const bubble = tip.querySelector('.infoBubble').getBoundingClientRect();
+  const anchor = button.getBoundingClientRect();
+  const mobile = window.matchMedia('(max-width:720px)').matches;
+  if (mobile ? anchor.bottom + 8 > bubble.top : bubble.bottom > innerHeight && anchor.top > bubble.height + 8)
+    tip.classList.add('above');
 });
-
-document.addEventListener("keydown", function(e){
-  if (e.key !== "Escape") return;
-
-  document.querySelectorAll(".infoTip.open").forEach(function(tip){
-    tip.classList.remove("open");
-    const btn = tip.querySelector(".infoBtn");
-    if (btn) btn.setAttribute("aria-expanded", "false");
-  });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeEntryHelp();
+});
+document.addEventListener('focusin', event => {
+  if (!event.target.closest('.infoTip.open')) closeEntryHelp();
 });
 
     </script>
