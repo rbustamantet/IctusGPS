@@ -435,56 +435,62 @@ tfoot td{background:#f3f9ff;}
     .doseTag{background:#fff4ce;color:#7a4e00;border:1px solid #ffe08a;padding:2px 8px;border-radius:999px;font-weight:700;font-size:.8rem}
     .noOac{color:#b71c1c;font-weight:800}
 
-/* ==========================================
-   TABLA COMPARATIVA – VERSIÓN MÓVIL
-   ========================================== */
-
-@media (max-width: 720px){
-
-  #comparative th:nth-child(2),
-  #comparative td:nth-child(2),
-  #comparative th:nth-child(3),
-  #comparative td:nth-child(3),
-  #comparative th:nth-child(5),
-  #comparative td:nth-child(5),
-  #comparative th:nth-child(6),
-  #comparative td:nth-child(6),
-  #comparative th:nth-child(7),
-  #comparative td:nth-child(7),
-  #comparative th:nth-child(8),
-  #comparative td:nth-child(8){
-    display:none;
-  }
-
+/* Comparativa de estrategias */
+.comparison-heading h3,#comparisonName{margin:0 0 6px}
+#strategyOrder,#comparisonNotes,#comparisonDialog{font-size:.87rem;line-height:1.45;text-align:left;color:#294a63}
+#strategyOrder{margin:0 0 12px;border-left:3px solid #3777ad;padding:6px 10px;background:#f4f8fc}
+#comparative{font-variant-numeric:tabular-nums;font-size:.9rem}
+#comparative :is(td,th){vertical-align:middle;padding:9px 6px;text-align:center}
+#comparative :is(tbody td:first-child,thead tr:first-child th:first-child,.comparison-small th:first-child){text-align:left;padding-left:10px}
+#comparative thead th{font-size:.84rem;line-height:1.3}
+#comparative .embolic{background:#e2f1ff;color:#154d80}
+#comparative .bleeding{background:#fceced;color:#823246}
+#comparative .control{color:#536578}
+#comparative .delta{font-weight:bold;color:#10243e;background:#f2f8fe}
+#comparative .delta.bleeding{color:#10243e;background:#fff6f6}
+#comparative .interval{white-space:nowrap;color:#153f69}
+#comparative tr[data-strategy="noaco"]{border-top:2px solid #e6edf3}
+#comparative tbody tr{cursor:pointer}
+#comparative tbody tr:is(:hover,:focus-within){outline:2px solid #659aca;outline-offset:-2px}
+#comparative button{font:inherit;font-weight:bold;color:#10243e;background:none;border:0;border-radius:0;text-align:left;padding:4px 0}
+#comparative sup{color:#245b8f;font-size:.74em}
+#comparative .pill{font-size:.79rem;line-height:1.3;white-space:normal}
+#comparative .clear-status{background:#eaf6ef;color:#1c6248;border:1px solid #cde8da}
+#comparative .comparison-small,#comparative .inline-interval{display:none}
+#comparative:not(:has(tbody tr)),.comparison-heading:not(:has(+ #comparative tbody tr)),#comparative:not(:has(tbody tr))+#comparisonNotes{display:none}
+#comparisonNotes{background:#f5f9fd;padding:10px 12px;border-radius:0 0 10px 10px}
+#comparisonNotes p{margin:0 0 6px;text-align:left}
+#comparisonNotes summary{cursor:pointer;font-weight:bold;color:#114e85}
+#comparisonNotes .comparison-help{font-size:.81rem}
+#comparisonKey{padding-top:8px}
+#comparisonDialog{margin:auto;box-sizing:border-box;border:0;border-radius:14px;padding:20px;max-width:min(500px,94vw);max-height:85vh;overflow:auto}
+#comparisonDialog::backdrop{background:rgba(9,32,55,.48)}
+#comparisonDialog p{margin:8px 0;text-align:left}
+#comparisonDialog table{font-size:.84rem;font-variant-numeric:tabular-nums}
+#comparisonDialog :is(td,th){padding:6px 3px;text-align:right;font-size:inherit}
+#comparisonDialog :is(td,th):first-child{text-align:left}
+#comparisonClose{margin-top:10px;display:block;margin-left:auto}
+@media(max-width:900px){
+ #comparative .comparison-wide,#comparative .rate{display:none}
+ #comparative .comparison-small{display:table-row}
+ #comparative :is(td,th){padding:10px 4px}
 }
-
-/* ==========================================
- COLUMNA DE INTERVALO ENTRE TOMAS
-   ========================================== */
-#comparative td{
-  font-variant-numeric: tabular-nums;
+@media(max-width:540px){
+ #comparative :is(td,th),#comparative thead th{padding:9px 2px;font-size:.77rem}
+ #comparative :is(tbody td:first-child,.comparison-small th:first-child){padding-left:2px}
+ #comparative .pill{padding:3px 4px;font-size:.7rem;overflow-wrap:anywhere}
+ #comparisonDialog table{font-size:.75rem}
 }
-#comparative th:nth-child(9),
-#comparative td:nth-child(9){
-  font-weight:700;
-  color:#0f3d83;
-  font-size:1.05em;
+@media(max-width:409px){
+ #comparative .interval{display:none}
+ #comparative .inline-interval{display:block;color:#385d7c;font-size:.74rem;line-height:1.2}
 }
-#comparative th:nth-child(9),
-#comparative td:nth-child(9){
-  min-width:70px;
+@media(max-width:355px){
+ #comparative :is(td,th),#comparative thead th{padding-inline:1px;font-size:.71rem}
+ #comparative .pill{font-size:.65rem;padding:3px 2px}
+ #comparisonDialog{padding:12px}
 }
-#comparative tr[data-strategy="noaco"]{
-  border-top:2px solid #e6edf3;
-}
-@media (max-width: 460px) {
-  #comparative th, #comparative td {padding-inline:3px;}
-  #comparative th:nth-child(9), #comparative td:nth-child(9) {min-width:0;}
-  #comparative .pill {padding-inline:4px; white-space:normal; overflow-wrap:anywhere; hyphens:auto;}
-  #comparative td:first-child {overflow-wrap:anywhere;}
-}
-@media (max-width: 370px) {
-  #comparative th, #comparative tbody td, #comparative .pill {font-size:.76rem;}
+@media(max-width:370px){
   .safe-logo {max-width:38vw; object-fit:contain;}
   .g-2 {grid-template-columns:minmax(0,1fr);}
 }
@@ -2133,26 +2139,50 @@ Posaconazol/voriconazol sistémicos
         </div>
 <div class="muted" id="riskDetail"></div>
         <div class="sep"></div>
-        <h3 style="margin:0 0 6px;">Comparativa de estrategias</h3>
-        <table id="comparative">
-          <thead> <tr>
-              <th>Estrategia</th>
-<th class="right">E</th><th class="right">E AVK</th>
-<th class="right">Estudio</th>
-<th class="right">S</th><th class="right">S AVK</th>
-<th class="right">ΔE</th><th class="right">ΔS</th>
-<th class="right">Cada</th>
-                                     <th class="right">Adecuación clínica</th>
+        <div class="comparison-heading">
+          <h3 id="comparisonTitle">Comparativa de estrategias</h3>
+          <p id="strategyOrder">Los ACOD se muestran por <strong>orden alfabético</strong> dentro de cada grupo de disponibilidad. La posición no indica preferencia clínica.</p>
+        </div>
+        <table id="comparative" aria-labelledby="comparisonTitle" aria-describedby="strategyOrder modelNote">
+          <thead>
+            <tr class="comparison-wide">
+              <th scope="col" rowspan="2">Estrategia</th>
+              <th scope="colgroup" colspan="3" class="embolic">Ictus o embolia</th>
+              <th scope="colgroup" colspan="3" class="bleeding">Sangrado mayor</th>
+              <th scope="col" rowspan="2">Pauta</th>
+              <th scope="col" rowspan="2">Adecuación clínica</th>
             </tr>
-          </thead> <tbody>
-          </tbody> <tfoot> <tr>
-<td class="subtle" colspan="10">1 ARISTOTLE · 2 RE-LY (150 mg) · 3 ENGAGE AF (régimen alto) · 4 ROCKET AF. <b>E</b> ictus o embolia sistémica, <b>S</b> sangrado mayor. Tasas por 100 personas-año de cada ensayo frente a su propio control con warfarina (AVK). Δ indica ACOD menos control, sin inferir significación. Intervalos de toma en horas.</td>
+            <tr class="comparison-wide">
+              <th scope="col" class="embolic">ACOD</th><th scope="col" class="embolic">AVK</th><th scope="col" class="embolic">Δ</th>
+              <th scope="col" class="bleeding">ACOD</th><th scope="col" class="bleeding">AVK</th><th scope="col" class="bleeding">Δ</th>
             </tr>
-            <tr>
-<td class="subtle2" colspan="10" id="modelNote">Datos poblacionales de ensayos diferentes. El asterisco (*) indica diferencias de población o pauta, o datos pendientes de confirmar. No se verifica la elegibilidad completa. Comparar solo dentro de cada fila frente a warfarina. Las diferencias de tasas son descriptivas y no predicen el beneficio individual. El guion indica un dato omitido o no aplicable.</td>
+            <tr class="comparison-small">
+              <th scope="col">Estrategia</th>
+              <th scope="col" class="embolic" aria-label="Diferencia de ictus o embolia">Δ Emb.</th>
+              <th scope="col" class="bleeding" aria-label="Diferencia de sangrado mayor">Δ Sang.</th>
+              <th scope="col" class="interval">Pauta</th>
+              <th scope="col">Clínica</th>
             </tr>
-          </tfoot>
+          </thead>
+          <tbody></tbody>
         </table>
+        <div id="comparisonNotes">
+          <p id="modelNote">Tasas por 100 personas-año. Δ = ACOD menos warfarina (AVK). <strong>Compare solo dentro de cada fila.</strong> Los ensayos incluyen poblaciones distintas y no predicen el beneficio individual.</p>
+          <p class="comparison-help">Pulse una fila para consultar sus cifras y observaciones.</p>
+          <details>
+            <summary>Estudios, abreviaturas y limitaciones</summary>
+            <div id="comparisonKey">
+              <p>¹ ARISTOTLE · ² RE-LY (150 mg) · ³ ENGAGE AF (régimen alto) · ⁴ ROCKET AF.</p>
+              <p>Δ Emb. y Δ Sang. indican las diferencias de ictus o embolia sistémica y de sangrado mayor frente al control de cada ensayo. Un valor negativo indica menos eventos observados con el ACOD. Las diferencias son descriptivas y no indican por sí solas significación estadística.</p>
+              <p>* Diferencias de población o pauta, o datos pendientes de confirmar. No se verifica la elegibilidad completa. El guion indica un dato omitido o no aplicable. «Sin alertas» se limita a los condicionantes específicos evaluados. La pauta indica el intervalo entre tomas.</p>
+            </div>
+          </details>
+        </div>
+        <dialog id="comparisonDialog" aria-labelledby="comparisonName">
+          <h3 id="comparisonName"></h3>
+          <div id="comparisonBody"></div>
+          <button type="button" class="primary" id="comparisonClose">Cerrar</button>
+        </dialog>
         <div class="sep"></div>
         <h3 style="margin:0 0 6px;">Recomendaciones individualizadas</h3>
 <div id="clinicalBannerZone"></div>
@@ -3192,17 +3222,39 @@ if (['Apixabán','Edoxabán','Rivaroxabán'].includes(item.name)) item.why = [it
       return out;
     }
 
-    /* ===== Zebra por columnas ===== */
-    function applyColumnStriping(){
-      const rows=document.querySelectorAll('#comparative tbody tr');
-      rows.forEach(row=>{
-        const tds=Array.from(row.querySelectorAll('td'));
-        tds.forEach(td=>td.classList.remove('_zebra'));
-        const visible=tds.filter(td=>getComputedStyle(td).display!=='none');
-        visible.forEach((td,idx)=>{if(((idx+1)%2)===0)td.classList.add('_zebra');});
-      });
+// Detalle accesible desde la estrategia o desde cualquier punto de la fila.
+function showStrategyDetails(row){
+  const dialog = document.getElementById('comparisonDialog');
+  const body = document.getElementById('comparisonBody');
+  const text = i => row.cells[i].textContent;
+  const paragraph = value => {
+    const p = document.createElement('p');
+    p.textContent = value;
+    body.appendChild(p);
+  };
+  document.getElementById('comparisonName').textContent = row.querySelector('button').textContent;
+  body.replaceChildren();
+  if (text(7) !== NDASH) paragraph('Pauta cada ' + text(7));
+  const reason = row.querySelector('.pill').title;
+  if (text(8) !== NDASH) paragraph('Adecuación clínica · ' + text(8));
+  if (reason && reason !== 'Sin condicionantes específicos') paragraph(reason);
+  if (row.dataset.study) {
+    paragraph(row.dataset.study + ' · Tasas por 100 personas-año');
+    const table = document.createElement('table');
+    table.innerHTML = '<thead><tr><th>Evento</th><th>ACOD</th><th>AVK</th><th>Δ</th></tr></thead><tbody></tbody>';
+    for (const [label,i] of [['Ictus o embolia',1],['Sangrado mayor',4]]) {
+      const line = table.tBodies[0].insertRow();
+      for(const value of [label,text(i),text(i+1),text(i+2)]) line.insertCell().textContent=value;
     }
-    let _zebraTimer=null;window.addEventListener('resize',()=>{clearTimeout(_zebraTimer);_zebraTimer=setTimeout(applyColumnStriping,80);});
+    body.appendChild(table);
+    if(row.dataset.gap) paragraph('* ' + row.dataset.gap);
+    paragraph(document.getElementById('modelNote').textContent);
+  } else paragraph('Sin tasas de ensayo aplicables en esta fila.');
+  row.querySelector('button').focus({preventScroll:true});
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+document.getElementById('comparisonClose').addEventListener('click',()=>document.getElementById('comparisonDialog').close());
     function summarizeForStrategy(name,prefSet,avoidSet){
       const prefs=Array.from(prefSet[name]||[]),avoids=Array.from(avoidSet[name]||[]);
       if(avoids.length>0)return{label:'Evitar',cls:'tagAvoid',tooltip:avoids.join(' · ')};
@@ -4312,10 +4364,21 @@ if (name === "No ACO" && noOAC && adequacy.label === "Preferible") {
         tr.title = study + ' · ' + studyGaps[name];
       }
     }
-    tr.innerHTML=`<td><b>${name}</b></td>
-      ${values.map(v=>'<td class="right">'+v+'</td>').join('')}
-      <td class="right"><b>${interval}</b></td>
-  <td class="right"><span class="pill ${adequacy.cls}" title="${tip}">${adequacy.label}</span></td>`;
+    // La presentación no interviene en la selección ni en el orden clínico.
+    const displayName = name === 'VKA' ? 'AVK' : name;
+    const plain = adequacy.label === NDASH && adequacy.tooltip === 'Sin condicionantes específicos'
+      && interval !== NDASH && !hasAvoid;
+    const status = plain ? 'Sin alertas' : adequacy.label;
+    const numeric = v => v === NDASH ? v : (String(v).startsWith('+') ? '+' : '') + Number(v).toFixed(2).replace('.',',');
+    const ref = tr.dataset.study ? '<sup>' + values[2] + '</sup>' : '';
+    const block = (start, delta, cls) =>
+      '<td class="rate">' + numeric(values[start]) + '</td><td class="rate control">' + numeric(values[start+1]) +
+      '</td><td class="delta ' + cls + '">' + numeric(values[delta]) + '</td>';
+    tr.innerHTML = '<td><button type="button" aria-haspopup="dialog" aria-label="Detalles de ' + displayName + '">' +
+      displayName + '</button>' + ref + (interval === NDASH ? '' : '<span class="inline-interval">Cada ' + interval + '</span>') + '</td>' +
+      block(0,5,'embolic') + block(3,6,'bleeding') + '<td class="interval">' + interval + '</td>' +
+      '<td><span class="pill ' + (plain ? 'clear-status' : adequacy.cls) + '" title="' + tip + '">' + status + '</span></td>';
+    tr.addEventListener('click',()=>showStrategyDetails(tr));
     rows.push({tr,name,adequacyLabel:adequacy.label});
   });
 
@@ -4418,7 +4481,7 @@ for (const row of rows) {
     const selected = row.name === bestName && (singleIndication || noOAC);
   if (selected) row.tr.classList.add(['Aceptable','Precaución','Considerar'].includes(row.adequacyLabel) ? 'rowConsider' : 'best');
 }
-applyColumnStriping();
+
 
 if (special.transplant) notes.push('Trasplante renal. Revisar la función del injerto y las interacciones con inmunosupresores.');
 if (!noOAC && special.qd && eligible.size === 1 && eligible.has("VKA")) notes.push("La preferencia horaria no cambia las restricciones farmacológicas.");
@@ -4593,16 +4656,14 @@ function construirCuerpoClinicoDesdeDOM(incluirDatos = true){
 
   const filasComparativa = Array.from(document.querySelectorAll('#comparative tbody tr'))
     .map(tr => {
-      const cells = Array.from(tr.cells).map(td => cleanVisibleText(td.innerText));
-      if (cells.length < 10) return '';
-        const trial = tr.dataset.study ? ' | ' + tr.dataset.study + (tr.dataset.gap ? ' * (' + tr.dataset.gap + ')' : '') +
-        ' | Ictus o embolia sistémica: ' + cells[1] + ' frente a ' + cells[2] + ' con warfarina' +
-        ' | Sangrado mayor: ' + cells[4] + ' frente a ' + cells[5] + ' con warfarina (tasas por 100 personas-año)' : '';
-      return cells[0] + trial + ' | Adecuación clínica: ' + cells[9];
-    })
-    .filter(Boolean);
-
-  if (filasComparativa.length) filasComparativa.unshift(textoLineaResultado('modelNote'));
+      const cells = Array.from(tr.cells, td => cleanVisibleText(td.textContent));
+      const trial = tr.dataset.study ? ' | ' + tr.dataset.study + (tr.dataset.gap ? ' * (' + tr.dataset.gap + ')' : '') +
+        ' | Ictus o embolia sistémica: ' + cells[1] + ' frente a ' + cells[2] + ' con warfarina (Δ ' + cells[3] + ')' +
+        ' | Sangrado mayor: ' + cells[4] + ' frente a ' + cells[5] + ' con warfarina (Δ ' + cells[6] + ')' : '';
+      const interval = cells[7] === NDASH ? '' : ' | Cada ' + cells[7];
+      return tr.querySelector('button').textContent + trial + interval + ' | Adecuación clínica: ' + cells[8];
+    });
+  if (filasComparativa.length) filasComparativa.unshift(textoLineaResultado('strategyOrder'),textoLineaResultado('modelNote'));
   agregarSeccion(lineas, 'Comparativa de estrategias', filasComparativa);
 
   const recomendaciones = [];
@@ -4709,9 +4770,11 @@ function obtenerTablaComparativaHTMLParaImprimir(){
   clon.id = 'printComparative';
   clon.classList.add('print-comparative-table');
 
-  clon.querySelectorAll('button, input, select, textarea, script').forEach(el => el.remove());
-
-  return '<div class="print-comparative-wrap">' + clon.outerHTML + '</div>';
+  clon.querySelectorAll('.comparison-small,.inline-interval').forEach(el => el.remove());
+  clon.querySelectorAll('button').forEach(el => el.replaceWith(el.textContent));
+  const note = id => document.getElementById(id).outerHTML;
+  return '<div class="print-comparative-wrap">' + note('strategyOrder') + clon.outerHTML +
+    note('modelNote') + note('comparisonKey') + '</div>';
 }
 
 function extraerPartesTextoCopia(texto){
@@ -5035,8 +5098,8 @@ function imprimirTextoRecomendacion(texto){
   border-left:4px solid #f59e0b;
 }
 
-.print-comparative-table th:nth-child(9),
-.print-comparative-table td:nth-child(9){
+.print-comparative-table .delta,
+.print-comparative-table .interval{
   font-weight:700;
   color:#0f3d83;
 }
@@ -5551,7 +5614,7 @@ document.getElementById('apsDecision').selectedIndex = 0;
       manualLiver = false;
       autoCheckByInputs();
 
-      window.scrollTo({top:0,behavior:'smooth'}); applyColumnStriping();
+      window.scrollTo({top:0,behavior:'smooth'});
     });
 document.getElementById('btnPrint').addEventListener('click', (e)=>{
   e.preventDefault();
