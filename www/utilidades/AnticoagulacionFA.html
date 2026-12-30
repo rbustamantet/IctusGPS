@@ -3037,7 +3037,7 @@ function showSafetyStop(report) {
     special.childC ? 'Child-Pugh C. Sin pauta oral estándar' :
     special.dialysis ? 'Diálisis. Valoración especializada' :
     special.apsReview ? 'SAF en valoración por Hematología' :
-    special.obstetricAPS ? 'Antecedente de SAF obstétrico. Valoración individual' :
+
     special.hemStroke ? 'Ictus hemorrágico previo. Valoración neurovascular' :
     special.renalReview ? 'ClCr inferior a 15 mL/min. Valoración por Nefrología' :
     afReview === 'subclinical' ? 'FA subclínica. Decisión individualizada' : 'Confirmar el diagnóstico de FA';
@@ -3143,7 +3143,7 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
   special.renalReview = !special.dialysis && Number.isFinite(crcl) && crcl < 15;
   // El estudio de SAF no anula una indicación independiente de AVK.
-  const needsAPSReview = (special.apsReview || special.obstetricAPS) && !special.valvular;
+  const needsAPSReview = special.apsReview && !special.valvular;
   const blocked = noOAC_byHighBleed || special.dialysis || special.childC || needsAPSReview ||
     special.hemStroke || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.valvular || highEmbolicOverride || special.childB ||
@@ -3725,7 +3725,7 @@ if (offer && !singleIndication) {
   if (avkAlone) {
       notes.push('Solo queda AVK entre las opciones evaluables. Confirmar que sea adecuado y que se pueda controlar el INR. Revisar los motivos de exclusión antes de decidir.');
     for (const n of excluded) if (avoid[n]?.size) notes.push(n + ' — ' + [...avoid[n]].join('. '));
-    } else if (hasDOAC && !special.childB && !special.ichRisk && !special.congenital && !special.atrialClot) {
+    } else if (hasDOAC && !special.childB && !special.ichRisk && !special.congenital && !special.atrialClot && !special.obstetricAPS) {
     notes.push('En FA elegible se prefieren en general los ACOD frente a AVK. Revisar las precauciones de cada opción. Una alerta aislada no establece superioridad del AVK.');
   }
 }
