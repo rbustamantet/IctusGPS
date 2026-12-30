@@ -1457,6 +1457,40 @@ body {
 #fa-advice summary::marker{color:#40739f}
 @media(max-width:540px){#fa-advice .decision{padding:10px 12px}#fa-advice{font-size:.88rem}}
 @media print{#fa-report-source[inert]{display:none}}
+#doseSection{container-type:inline-size}
+#doseSection h3{margin:0 0 6px}
+#doseList[inert]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+#fa-dose{color:#102646;line-height:1.4;text-align:left}
+#fa-dose .order{font-size:.84rem;color:#48617a;margin:0 0 8px}
+#fa-dose table{border-spacing:0;border-collapse:separate;border:1px solid #dceaf7}
+#fa-dose :is(td,th){padding:10px 12px;text-align:left;vertical-align:middle}
+#fa-dose tbody tr:last-child>*{border-bottom:0}
+#fa-dose tbody th{background:white;color:#102646}
+#fa-dose .amount{font-weight:750;color:#074b88;font-size:1.04rem;white-space:nowrap}
+#fa-dose .interval{white-space:nowrap}
+#fa-dose .obs{width:53%;font-size:.88rem;color:#3d556d;overflow-wrap:anywhere}
+#fa-dose .tag{display:inline-block;font-size:.81rem;padding:2px 9px;border-radius:12px;font-weight:700;margin:2px 6px 2px 0;color:#824400;background:#fff0d6}
+#fa-dose .optional{background:#e5f1ff;color:#074b88}
+#fa-dose .review{background:#ffe5e5;color:#922222}
+#fa-dose .caution{background:#fff5cb;color:#714e00}
+#fa-dose .notice,#fa-dose .avk{margin:8px 0;padding:10px 13px;border-radius:9px;font-size:.91rem;background:#fff4dc;border-left:4px solid #d29428;color:#704109}
+#fa-dose .avk{background:#f1f7fd;color:#173c60;border-color:#95b9de}
+#fa-dose .avk strong{display:block;margin-bottom:3px}
+#fa-dose .extra{display:block;margin-top:3px}
+@container (max-width:740px){
+ #fa-dose thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #fa-dose table,#fa-dose tbody{display:block}
+ #fa-dose tbody tr{display:grid;grid-template-columns:1fr auto auto;gap:3px 5px;padding:10px;border-bottom:1px solid #dceaf7;align-items:baseline}
+ #fa-dose tbody tr:last-child{border:0}
+ #fa-dose tbody :is(td,th){padding:0;border:0;font-size:.89rem}
+ #fa-dose .obs{grid-column:1/-1;width:auto;font-size:.84rem}
+ #fa-dose .obs:empty{display:none}
+}
+@container (max-width:285px){
+ #fa-dose tbody tr{grid-template-columns:auto 1fr}
+ #fa-dose tbody th{grid-column:1/-1}
+}
+@media print{#doseList[inert]{display:none}#fa-dose tr{break-inside:avoid}}
 </style>
 </head>
   <body>
@@ -2253,9 +2287,9 @@ Posaconazol/voriconazol sistémicos
         </div>
         <div class="sep"></div>
         <div id="doseSection">
-          <h3 style="margin:0 0 6px;">Posología sugerida según datos
-            introducidos</h3>
-          <ul id="doseList" class="rec-list list-min">
+          <h3>Posología orientativa</h3>
+          <div id="fa-dose"></div>
+          <ul id="doseList" class="rec-list list-min" inert>
           </ul>        <div class="sep"></div>
 
         </div>
@@ -3322,6 +3356,79 @@ if (['Apixabán','Edoxabán','Rivaroxabán'].includes(item.name)) item.why = [it
       return out;
     }
 
+// Vista de posología. El informe conserva su lista original y su orden.
+function presentDoses(doses,{special,age,weightKg,scr_mgdl,crcl}){
+  const root=document.getElementById('fa-dose');
+  root.replaceChildren();
+  if (!doses.length) return;
+  const add=(parent,tag,value,cls)=>{
+    const node=document.createElement(tag);
+    if(cls) node.className=cls;
+    node.textContent=value || '';
+    parent.append(node);
+    return node;
+  };
+  document.querySelector('#doseSection h3').textContent =
+    special.strokeTiming || special.procedure ? 'Posología de mantenimiento' : 'Posología orientativa';
+  if(special.strokeTiming) add(root,'div','Inicio pendiente de valoración neurovascular.','notice');
+  if(special.procedure) add(root,'div','Confirmar el plan del procedimiento con Cardiología.','notice');
+  const drugs=doses.filter(d=>d.name!=='VKA').sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  if(drugs.length){
+    if(drugs.length>1) add(root,'p','Orden alfabético, sin preferencia terapéutica.','order');
+    const table=add(root,'table');
+    table.setAttribute('aria-label','Pautas de anticoagulantes orales directos');
+    const header=table.createTHead().insertRow();
+    for(const label of ['Fármaco','Dosis','Frecuencia','Ajuste y observaciones']) add(header,'th',label).scope='col';
+    const body=table.createTBody();
+    for(const d of drugs){
+      const row=body.insertRow();
+      add(row,'th',d.name).scope='row';
+      const parts=d.dose.match(/^(\d+(?:\.\d+)? mg) (cada \d+ h)(.*)$/);
+      add(row,'td',parts ? parts[1].replace('.',',') : d.dose,'amount');
+      add(row,'td',parts ? parts[2] : '','interval');
+      const obs=add(row,'td','','obs');
+      const tag=(label,cls='')=>add(obs,'span',label,'tag '+cls);
+      if(d.highlight) tag('Dosis reducida');
+      if(parts && parts[3]) add(obs,'strong',parts[3].trim().replace(/^con /,'Con ')+'. ');
+      let why=d.why;
+      const interaction=why.indexOf('Dosis de referencia condicionada');
+      const warning=interaction<0 ? '' : why.slice(interaction);
+      if(warning) why=why.slice(0,interaction).trim();
+      why=why.replace(/^(Sin criterios de reducción|Criterios de reducción no presentes)(; )?/,'')
+        .replace('ClCr entre 15 y menos de 50 mL/min','ClCr ≥15 y <50 mL/min');
+      // Solo desglosar motivos ya comunicados por doseSuggestions.
+      if(why==='Al menos dos criterios de edad, peso y creatinina'){
+        const criteria=[age>=80 && 'Edad ≥80 años',weightKg<=60 && 'Peso ≤60 kg',scr_mgdl>=1.5 && 'Creatinina ≥1,5 mg/dL'].filter(Boolean);
+        if(criteria.length>=2) why=criteria.join(' · ');
+      }
+      if(why.startsWith('ClCr 15–50 mL/min o peso ≤60 kg')){
+        const reasons=[crcl>=15 && crcl<=50 && 'ClCr 15–50 mL/min',weightKg<=60 && 'Peso ≤60 kg'].filter(Boolean);
+        if(reasons.length) why=why.replace('ClCr 15–50 mL/min o peso ≤60 kg',reasons.join(' · '));
+      }
+      if(d.optionalReduction){
+        const alt=why.match(/\. Sin criterio obligatorio de reducción\. Valorar (.+?) según (.+)$/);
+        if(alt){
+          tag('Valorar reducción a '+alt[1],'optional');
+          why=why.slice(0,alt.index)+'. Reducción opcional según '+alt[2];
+        } else tag('Valorar reducción','optional');
+      }
+      if(why.includes('ClCr >95')) tag('Precaución','caution');
+      if(why) obs.append(why.replace(/(\d) (kg|mL\/min|mg\/dL|años)/g,'$1\u00a0$2'));
+      if(warning){
+        const line=add(obs,'div','','extra');
+        add(line,'span','Revisar interacción','tag review');
+        line.append(warning);
+      }
+    }
+  }
+  for(const d of doses.filter(d=>d.name==='VKA')){
+    const box=add(root,'div','','avk');
+    add(box,'strong','Antagonistas de la vitamina K (AVK)');
+    add(box,'b',d.dose.replace('Ajuste a INR entre 2 y 3','INR objetivo 2–3'));
+    box.append(' · '+d.why.replace('Ajustar la dosis según los controles de INR','Ajustar según controles de INR'));
+  }
+}
+
 // Detalle accesible desde la estrategia o desde cualquier punto de la fila.
 function showStrategyDetails(row){
   const dialog = document.getElementById('comparisonDialog');
@@ -3400,6 +3507,7 @@ function clearResults(){
       document.getElementById('fa-report-source').removeAttribute('inert');
       document.getElementById('recList').innerHTML='';
       document.getElementById('doseList').innerHTML='';
+      document.getElementById('fa-dose').replaceChildren();
       document.getElementById('clinicalBannerZone').innerHTML='';
       document.getElementById('clinicalExplanation').innerHTML='';
       document.getElementById('doseSection').style.display='';
@@ -4794,9 +4902,7 @@ if (special.valvular && offer) appendClinicalNote('VKA (antagonista de la vitami
 
 if (excluded.length && !noOAC) appendClinicalNote(formatStrategyNames(excluded),'Estrategias a evitar:');
 const doses = offer ? usable.map(name=>doseByName.get(name)).filter(Boolean) : [];
-document.querySelector('#doseSection h3').textContent = special.strokeTiming
-  ? 'Mantenimiento orientativo · Inicio pendiente de valoración neurovascular'
-  : special.procedure ? 'Dosis de mantenimiento · Confirmar el plan del procedimiento con Cardiología' : 'Posología sugerida según datos introducidos';
+presentDoses(doses,{special,age,weightKg,scr_mgdl,crcl});
 doseSection.style.display = doses.length ? '' : 'none';
 for (const d of doses) {
   const li = document.createElement('li');
