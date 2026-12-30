@@ -2573,17 +2573,17 @@ glecaprevir: {
     prefer: { "VKA": "Inductor potente CYP3A4/P-gp" },
 
     avoid: {
-      "Apixabán": "Fenobarbital reduce exposición",
-      "Rivaroxabán": "Fenobarbital reduce exposición",
-      "Dabigatrán": "Fenobarbital reduce exposición",
-      "Edoxabán": "Fenobarbital reduce exposición"
+      "Apixabán": "Fenobarbital/primidona. Reducción de la exposición",
+      "Rivaroxabán": "Fenobarbital/primidona. Reducción de la exposición",
+      "Dabigatrán": "Fenobarbital/primidona. Reducción de la exposición",
+      "Edoxabán": "Fenobarbital/primidona. Reducción de la exposición"
     },
 
       vkaAffectsINR: true,
-     vkaNote: "⚠️ Fenobarbital (y primidona) inducen el metabolismo de los antagonistas de vitamina K → pueden disminuir el INR y aumentar el riesgo trombótico. Si se utiliza VKA (warfarina o acenocumarol), se recomienda monitorización estrecha del INR y ajuste de dosis.",
+     vkaNote: "⚠️ Fenobarbital/primidona. Ambos inducen el metabolismo de los antagonistas de vitamina K → pueden disminuir el INR y aumentar el riesgo trombótico. Si se utiliza VKA (warfarina o acenocumarol), se recomienda monitorización estrecha del INR y ajuste de dosis.",
 
     notes: [
-      "Fenobarbital / primidona: potentes inductores de CYP3A4 y P-gp → reduce significativamente la exposición de los ACOD; evitar combinación."
+      "Fenobarbital/primidona. Pueden reducir la exposición a los ACOD. Evitar la combinación."
     ]
   },
 
@@ -2900,7 +2900,7 @@ if (!isAvoided("Dabigatrán")) {
   const dabAvoid =
     (isFinite(crcl) && crcl < 30);
 
-    if (!dabAvoid && !special.hepaticCheck) {
+    if (!dabAvoid && !special.dabHepaticReview) {
       // Ficha técnica AEMPS, sección 4.2. Diferenciar reducción recomendada y opcional.
       const reduce = age >= 80 || special.dabigatranReduce;
       const reasons = [
@@ -3467,6 +3467,12 @@ const restrictedPlan = special.atrialClot || noOAC_byHighBleed || special.cancer
     parts.push(restrictedPlan ? 'Individualizar ambos plazos desde las fechas respectivas con el equipo especialista.' : 'Cumplir ambos plazos desde las fechas respectivas de los procedimientos.');
   if (noOAC_byHighBleed || special.tumorRisk === 'high') {
     parts.push('La seguridad hemorrágica tiene prioridad sobre el plan habitual. Reevaluarlo con el equipo responsable.');
+  } else if ((special.ablation || special.cardioversion) && !special.afReview &&
+             (marked('hcmFA') || marked('amyloidFA'))) {
+    const reason = ['hcmFA','amyloidFA'].filter(marked).map(id => structuralFactors[id].toLowerCase()).join(' y ');
+    parts.push('Por ' + reason + ' con FA clínica, se recomienda anticoagulación a largo plazo, independientemente del CHA₂DS₂-VA y aunque se recupere el ritmo sinusal, salvo contraindicación.');
+    if (restrictedPlan || special.strokeTiming || special.valvular || special.otherOAC)
+      parts.push('Confirmar con el equipo especialista la seguridad, el momento y la pauta antes de iniciar o continuar el tratamiento.');
   } else if (special.afReview || special.otherOAC || special.valvular || special.highEmbolicFA ||
              special.mitralReview || special.apsPending || special.apsReview || special.maternalConflict) {
     parts.push('La escala de FA por sí sola no determina la suspensión. Confirmar el plan y reevaluar por separado la prevención a largo plazo.');
@@ -3708,6 +3714,9 @@ childC: document.getElementById('condChildC').checked,
   const liverType = special.childC ? 'C' : special.childB ? 'B' : document.getElementById('liverType').value;
   special.liverCoag = document.getElementById('liverCoag').value;
   special.liverHold = special.liverPending || special.liverCoag === 'yes' || (special.hepaticCheck && !special.childC && (!liverType || special.liverCoag !== 'no'));
+  special.isolatedBilirubin = marked('liverBilirubin') && !marked('hepaticEnzymes') && !flags.hLiver &&
+    liverType === 'labs' && special.liverCoag === 'no' && !special.liverHold;
+  special.dabHepaticReview = special.hepaticCheck && !special.isolatedBilirubin;
 const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ichPrev || special.amyloidICH;
   special.procedure = special.ablation || special.cardioversion || special.otherOAC;
   const useScore = !special.procedure && !special.afReview && !special.valvular && !highEmbolicOverride;
@@ -4318,7 +4327,7 @@ if (
   if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular && special.bleedingReview) {
     addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Revisar el riesgo de sangrado, las contraindicaciones y la dosis individual. No reducir de forma automática por un antecedente hemorrágico o medicación concomitante.'});
   }
-if (name === 'Dabigatrán' && weightKg < 50 && !hasAvoid && !noOAC && !special.valvular && !special.hepaticCheck)
+if (name === 'Dabigatrán' && weightKg < 50 && !hasAvoid && !noOAC && !special.valvular && !special.dabHepaticReview)
   addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Peso inferior a 50 kg. Vigilancia clínica estrecha con dabigatrán. Revisar función renal, interacciones y signos de sangrado. El peso aislado no exige reducir la dosis.'});
   if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular &&
       age >= 80 && (special.giBleed || special.oncoGI || hasbled >= 3 || (crcl >= 30 && crcl <= 50))) {
@@ -4334,7 +4343,8 @@ if (name === 'Dabigatrán' && weightKg < 50 && !hasAvoid && !noOAC && !special.v
   }
     if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular) {
       if (interactions.includes('quinidina')) addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Quinidina. Revisar la función renal y vigilar signos de sangrado.'});
-      if (special.hepaticCheck) adequacy = {label:'Pendiente',cls:'tagConsider',tooltip:'Elegibilidad de dabigatrán pendiente de valoración hepática. No se propone dosis.'};
+      if (special.isolatedBilirubin) addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Bilirrubina elevada de forma aislada. Revisar la causa y descartar hepatopatía que pueda afectar a la supervivencia.'});
+      if (special.dabHepaticReview) adequacy = {label:'Pendiente',cls:'tagConsider',tooltip:'Elegibilidad de dabigatrán pendiente de valoración hepática. No se propone dosis.'};
     }
     if (name !== 'No ACO' && adequacy.label === 'Preferible') {
       adequacy = {label:'Aceptable', cls:'tagNeutral', tooltip:adequacy.tooltip};
@@ -4516,6 +4526,8 @@ for (const row of rows) {
 
 if (special.transplant) notes.push('Trasplante renal. Revisar la función del injerto y las interacciones con inmunosupresores.');
 if (!noOAC && special.qd && eligible.size === 1 && eligible.has("VKA")) notes.push("La preferencia horaria no cambia las restricciones farmacológicas.");
+  if (special.isolatedBilirubin && eligible.has('Dabigatrán') && offer)
+    notes.push('Dabigatrán. Revisar la causa de la hiperbilirrubinemia aislada antes de iniciar. Está contraindicado si existe insuficiencia hepática o una hepatopatía que pueda afectar a la supervivencia.');
   if (pendingDabigatran) notes.push('Dabigatrán pendiente de valoración hepática. No se propone dosis. No recomendado con enzimas hepáticas superiores a 2 veces el límite normal y contraindicado en insuficiencia o enfermedad hepática que pueda afectar a la supervivencia.');
 if (hasbled >= 3) notes.push('HAS-BLED elevado. Corregir factores modificables y programar seguimiento. La puntuación aislada no contraindica la anticoagulación.');
   if (offer && eligible.has('Edoxabán') && special.edoxabanReduce)
@@ -5989,7 +6001,7 @@ document.addEventListener('focusin', event => {
 <button type="button" data-guide-target="desarrollo-teorico-fa">↑ Volver al índice</button></div></details>
 <details class="details-block"><summary>Hepatopatía y clasificación Child-Pugh</summary>
 <div class="guide-body"><p class="guide-lead">Diferencie alteración analítica, cirrosis y coagulopatía con riesgo hemorrágico clínicamente relevante.</p>
-<h4>Analítica</h4><p>Una elevación aislada de enzimas o bilirrubina puede condicionar la elección sin activar automáticamente HAS-BLED. Valore la causa y la gravedad.</p>
+<h4>Analítica</h4><p>Una elevación aislada de enzimas o bilirrubina puede condicionar la elección sin activar automáticamente HAS-BLED. Valore la causa y la gravedad. La bilirrubina elevada de forma aislada permite mostrar la pauta de dabigatrán si se descartan cirrosis, insuficiencia hepática y coagulopatía relevante, siempre que se cumplan los demás criterios. Con enzimas hepáticas superiores a dos veces el límite normal se desaconseja dabigatrán.</p>
 <h4>Clases A y B</h4><p>En A, revise función y ficha técnica. En B la página excluye rivaroxabán. Si hay disfunción hepática, deja la dosis de dabigatrán pendiente de valoración. Descarte coagulopatía relevante y revise varices y plaquetas.</p>
 <h4>Clase C o coagulopatía</h4><p>Se requiere valoración especializada. El sistema omite las pautas automáticas. Si hay coagulopatía hepática con riesgo hemorrágico clínicamente relevante, evite ACOD.</p>
 <h4>Si cambia una clasificación</h4><p>Tras retirarla puede recuperar la anterior, dejar la hepatopatía pendiente o confirmar que el antecedente era erróneo. Mientras esté pendiente, HAS-BLED es provisional. La coagulopatía documentada se conserva hasta que se revise expresamente.</p>
@@ -6012,7 +6024,7 @@ document.addEventListener('focusin', event => {
 <h4>Antifúngicos</h4><p>Identifique fluconazol, ketoconazol, itraconazol, posaconazol o voriconazol y la vía sistémica. No son equivalentes. Revise la ficha de cada pareja por posible aumento de exposición, toxicidad o alteración del INR.</p>
 <h4>Antivirales</h4><p>Distinga ritonavir de cobicistat. Verifique la pauta completa, incluido nirmatrelvir/ritonavir (Paxlovid), los inductores recientes y los inmunosupresores. Con glecaprevir/pibrentasvir revise Child-Pugh, ciclosporina y su dosis.</p>
 <h4>Ciclosporina y tacrólimus</h4><p>Coordine con el equipo de trasplante los niveles y la función renal. Verapamilo puede aumentar la concentración de ciclosporina. No modifique el inmunosupresor por cuenta propia.</p>
-<h4>Inductores</h4><p>Rifampicina, carbamazepina, fenitoína, fenobarbital e hipérico pueden reducir la exposición a ACOD. Revise también la primidona aunque no tenga casilla propia. Con AVK compruebe el INR al iniciar o retirar tratamientos.</p>
+<h4>Inductores</h4><p>Rifampicina, carbamazepina, fenitoína, fenobarbital/primidona e hipérico pueden reducir la exposición a ACOD. Con AVK compruebe el INR al iniciar o retirar tratamientos.</p>
 <div class="guide-links"><a href="https://academic.oup.com/europace/article/23/10/1612/6247378">Guía práctica EHRA</a> <a href="https://cima.aemps.es/cima/publico/home.html">CIMA · AEMPS</a> <a href="https://cima.aemps.es/cima/dochtml/ft/09591003/FT_09591003.html">Dronedarona</a> <a href="https://cima.aemps.es/cima/dochtml/ft/60319/FT_60319.html">Ciclosporina</a> <a href="https://cima.aemps.es/cima/dochtml/ft/69229/FT_69229.html">Claritromicina</a> <a href="https://cima.aemps.es/cima/dochtml/ft/115993005/FT_115993005.html">Edoxabán</a> <a href="https://cima.aemps.es/cima/dochtml/ft/08442011/FT_08442011.html">Dabigatrán</a></div>
 <button type="button" data-guide-target="desarrollo-teorico-fa">↑ Volver al índice</button></div></details>
 <details class="details-block"><summary>Inicio tras ictus isquémico e ictus durante el tratamiento</summary>
