@@ -1931,8 +1931,14 @@ Riesgo intracraneal por imagen, fragilidad o caídas
   </span>
 
   <label class="infoLabel" for="condObesity">
-Obesidad mórbida confirmada (IMC ≥40 kg/m²)
+Obesidad de clase III (IMC ≥40 kg/m²)
   </label>
+</div>
+<div id="bmiDetails" hidden>
+  <label for="bmiHeight">Talla (cm)</label>
+  <input id="bmiHeight" type="number" inputmode="decimal" min="10" max="300" step="any" placeholder="p. ej. 170" aria-describedby="bmiStatus">
+  <label class="row"><input id="bmiDocumented" type="checkbox"> Talla desconocida e IMC ≥40 kg/m² previamente documentado</label>
+  <small class="muted" role="status" id="bmiStatus"></small>
 </div>
 
 <div class="row infoRow">
@@ -2536,8 +2542,46 @@ function readPatient(){
 }
 
 function fieldContext(){return document.getElementById('afContext').value;}
+// Validación del antecedente. El peso de Cockcroft-Gault se mantiene sin cambios.
+function obesityStatus(){
+  if (!marked('condObesity')) return {};
+  const height = document.getElementById('bmiHeight');
+  const cm = height.valueAsNumber;
+  const kg = kilograms(document.getElementById('weight').valueAsNumber, document.getElementById('weightUnit').value);
+  if (height.validity.badInput || (height.value && !height.validity.valid))
+    return {error:'revisar la talla introducida en centímetros'};
+  if (!height.value) return marked('bmiDocumented')
+    ? {detail:'IMC ≥40 kg/m² documentado, sin talla disponible'}
+    : {error:'indicar la talla o confirmar un IMC ≥40 kg/m² documentado'};
+  if (!(kg > 0)) return {error:'introducir el peso para comprobar el IMC'};
+  const bmi = kg * 10000 / (cm * cm);
+  const label = 'IMC ' + displayMeasure(bmi,1,[40]).replace('.',',') + ' kg/m²';
+  return bmi < 40
+    ? {error:'un IMC ≥40 kg/m² para marcar obesidad de clase III. ' + label + ' calculado. Revise el peso y la talla o desmarque la casilla'}
+    : {detail:'Talla ' + cm + ' cm · ' + label};
+}
+function syncObesity(target){
+  const panel = document.getElementById('bmiDetails');
+  const height = document.getElementById('bmiHeight');
+  const documented = document.getElementById('bmiDocumented');
+  panel.hidden = !marked('condObesity');
+  if (panel.hidden) height.value = '';
+  documented.disabled = panel.hidden || !!height.value || height.validity.badInput;
+  if (documented.disabled || ['weight','weightUnit','bmiHeight'].includes(target)) documented.checked = false;
+  const state = obesityStatus();
+  const output = document.getElementById('bmiStatus');
+  output.textContent = state.detail || state.error || '';
+  output.style.color = state.error ? '#9a3412' : '';
+  return state;
+}
 function validateRequiredInputs(){
   const {errors} = readPatient();
+  const bmi = syncObesity();
+  if (bmi.error && !marked('condActiveBleed')) {
+    document.getElementById('bmiDetails').closest('details').open = true;
+    document.getElementById('bmiHeight').focus();
+    errors.push(bmi.error);
+  }
   if (!fieldContext() && !marked('condActiveBleed')) errors.push('seleccionar el contexto de la FA');
   if (marked('hStroke') && !strokeKnown()) errors.push('especificar si el ictus previo fue isquémico o hemorrágico');
   if (marked('hHTN') && !marked('cHTN') && !marked('isolatedBP')) errors.push('confirmar HTA en la escala embólica o indicar que la TAS elevada fue aislada');
@@ -3511,6 +3555,58 @@ else if (!booster) alerts.push('Confirmar el potenciador y los componentes de la
   return alerts;
 }
 
+function procedurePlan(report){
+  const {special,noOAC_byHighBleed,scores} = report;
+  const parts = [];
+    if (marked('permanentAF') && ((special.cardioversion && special.cardioversionPhase === 'planned') || (special.ablation && special.ablationPhase === 'planned')))
+      parts.push('Datos discordantes. Se ha indicado FA permanente sin intención de restaurar el ritmo sinusal y un procedimiento de control del ritmo programado. Confirmar con Cardiología la estrategia vigente antes del procedimiento electivo.');
+const restrictedPlan = noOAC_byHighBleed || special.cancerReview || special.liverHold || special.childC || special.pregnancy || special.lactation || special.dialysis || special.renalReview || special.renalUnstable || special.drugAlerts.length || special.mitralReview || special.apsPending || special.apsReview || special.maternalConflict || special.hemStroke || special.otherICH || special.unclassifiedICH;
+const protection = special.valvular
+  ? 'Verificar AVK e INR en rango durante todo el periodo, con objetivo individualizado según la indicación. Si recibe un ACOD, solicitar revisión prioritaria antes de proceder.'
+  : restrictedPlan
+  ? 'Confirmar con el equipo responsable que la estrategia es segura y que la protección es adecuada antes de proceder.'
+  : 'Comprobar la adherencia al ACOD o el INR en rango terapéutico con AVK durante todo el periodo. Si hay dudas, revisar con Cardiología antes de proceder.';
+if (restrictedPlan && (special.ablation || special.cardioversion))
+  parts.push('Condicionar el procedimiento electivo y la aplicación de los plazos habituales a un plan de anticoagulación seguro acordado con el equipo especialista.');
+    if (special.ablation) {
+      const phase = special.ablationPhase;
+      parts.push(phase === 'recent' ? 'Ablación de FA reciente.' : phase === 'planned' ? 'Ablación de FA programada.' : 'Ablación de FA. Confirmar si está pendiente o ya se realizó.');
+      if (phase !== 'recent' && !special.atrialClot) parts.push('Antes de la ablación por catéter, si hay riesgo embólico elevado, verificar al menos tres semanas completas de anticoagulación terapéutica. ' + protection);
+      parts.push((restrictedPlan ? 'Si el equipo confirma que es seguro anticoagular, aplicar el plan individualizado. ' : '') + 'Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.');
+    }
+    if (special.cardioversion) {
+      const phase = special.cardioversionPhase;
+      parts.push(phase === 'recent' ? 'Cardioversión reciente.' : phase === 'planned' ? 'Cardioversión programada.' : 'Cardioversión. Confirmar si está pendiente o ya se realizó.');
+      if (phase !== 'recent') {
+        parts.push('Ante inestabilidad hemodinámica por FA, no demorar la cardioversión eléctrica urgente.');
+        if (special.atrialClot) parts.push('Aplazar la cardioversión electiva hasta confirmar la resolución del trombo.');
+        else parts.push('Para cardioversión electiva con FA de más de 24 horas o duración incierta, verificar al menos tres semanas de anticoagulación terapéutica o descartar trombo mediante ecocardiografía transesofágica. ' + protection);
+      }
+      parts.push((restrictedPlan ? 'Si el equipo confirma que es seguro anticoagular, aplicar el plan individualizado. ' : '') + 'Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes. La excepción solo se contempla sin factores de riesgo embólico y si se restablece el ritmo sinusal antes de 24 horas desde un inicio de FA conocido.');
+    }
+    if (special.otherOAC) parts.push('Otra indicación vigente. Confirmar el motivo, tratamiento y duración con el equipo responsable.');
+  if (special.ablation && special.cardioversion)
+    parts.push('Cumplir ambos plazos desde las fechas respectivas de los procedimientos.');
+  if (noOAC_byHighBleed || special.tumorRisk === 'high') {
+    parts.push('La seguridad hemorrágica tiene prioridad sobre el plan habitual. Reevaluarlo con el equipo responsable.');
+  } else if (special.afReview || special.otherOAC || special.valvular || special.highEmbolicFA ||
+             special.mitralReview || special.apsPending || special.apsReview || special.maternalConflict) {
+    parts.push('La escala de FA por sí sola no determina la suspensión. Confirmar el plan y reevaluar por separado la prevención a largo plazo.');
+  } else {
+    parts.push('Prevención a largo plazo · CHA₂DS₂-VA de ' + scores.va + (scores.va === 1 ? ' punto.' : ' puntos.'));
+    if (restrictedPlan || (special.oncoGI && !scores.va)) {
+      parts.push('Individualizar la continuidad y la seguridad del tratamiento con el equipo especialista antes de decidir.');
+    } else if (scores.va >= 2 || (special.cardioversion && scores.va === 1)) {
+      parts.push('Se recomienda mantener la anticoagulación a largo plazo aunque se recupere el ritmo sinusal, salvo contraindicación. Reevaluar periódicamente.');
+    } else if (scores.va === 1) {
+      parts.push('Después del periodo mínimo, considerar mantener la anticoagulación mediante decisión compartida según el riesgo embólico y hemorrágico.');
+    } else {
+      parts.push('La FA aislada no indica anticoagulación crónica. Tras completar la protección del procedimiento, valorar con Cardiología si procede suspenderla y descartar otras indicaciones.');
+    }
+  }
+  return parts.join(' ');
+}
+
 function showSafetyStop(report) {
   const {special, noOAC_byHighBleed} = report;
   const afReview = special.afReview;
@@ -3553,37 +3649,7 @@ if (special.oncoGI && !special.activeBleed) {
     parts.push('Reevaluar el inicio o reinicio solo tras controlar la causa y valorar los riesgos con el equipo especialista.');
   }
   if (special.atrialClot) parts.push('El trombo auricular izquierdo contraindica la ablación de FA por catéter. Aplazar cualquier ablación electiva hasta confirmar por imagen la resolución del trombo.');
-  if (special.procedure) {
-    if (marked('permanentAF') && ((special.cardioversion && special.cardioversionPhase === 'planned') || (special.ablation && special.ablationPhase === 'planned')))
-      parts.push('Datos discordantes. Se ha indicado FA permanente sin intención de restaurar el ritmo sinusal y un procedimiento de control del ritmo programado. Confirmar con Cardiología la estrategia vigente antes del procedimiento electivo.');
-const restrictedPlan = noOAC_byHighBleed || special.cancerReview || special.liverHold || special.childC || special.pregnancy || special.lactation || special.dialysis || special.renalReview || special.renalUnstable || special.drugAlerts.length || special.mitralReview || special.apsPending || special.apsReview || special.maternalConflict || special.hemStroke || special.otherICH || special.unclassifiedICH;
-const protection = special.valvular
-  ? 'Verificar AVK e INR en rango durante todo el periodo, con objetivo individualizado según la indicación. Si recibe un ACOD, solicitar revisión prioritaria antes de proceder.'
-  : restrictedPlan
-  ? 'Confirmar con el equipo responsable que la estrategia es segura y que la protección es adecuada antes de proceder.'
-  : 'Comprobar la adherencia al ACOD o el INR en rango terapéutico con AVK durante todo el periodo. Si hay dudas, revisar con Cardiología antes de proceder.';
-if (restrictedPlan && (special.ablation || special.cardioversion))
-  parts.push('Condicionar el procedimiento electivo y la aplicación de los plazos habituales a un plan de anticoagulación seguro acordado con el equipo especialista.');
-    if (special.ablation) {
-      const phase = special.ablationPhase;
-      parts.push(phase === 'recent' ? 'Ablación de FA reciente.' : phase === 'planned' ? 'Ablación de FA programada.' : 'Ablación de FA. Confirmar si está pendiente o ya se realizó.');
-      if (phase !== 'recent' && !special.atrialClot) parts.push('Antes de la ablación por catéter, si hay riesgo embólico elevado, verificar al menos tres semanas completas de anticoagulación terapéutica. ' + protection);
-      parts.push((restrictedPlan ? 'Si el equipo confirma que es seguro anticoagular, aplicar el plan individualizado. ' : '') + 'Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.');
-    }
-    if (special.cardioversion) {
-      const phase = special.cardioversionPhase;
-      parts.push(phase === 'recent' ? 'Cardioversión reciente.' : phase === 'planned' ? 'Cardioversión programada.' : 'Cardioversión. Confirmar si está pendiente o ya se realizó.');
-      if (phase !== 'recent') {
-        parts.push('Ante inestabilidad hemodinámica por FA, no demorar la cardioversión eléctrica urgente.');
-        if (special.atrialClot) parts.push('Aplazar la cardioversión electiva hasta confirmar la resolución del trombo.');
-        else parts.push('Para cardioversión electiva con FA de más de 24 horas o duración incierta, verificar al menos tres semanas de anticoagulación terapéutica o descartar trombo mediante ecocardiografía transesofágica. ' + protection);
-      }
-      parts.push((restrictedPlan ? 'Si el equipo confirma que es seguro anticoagular, aplicar el plan individualizado. ' : '') + 'Tras la cardioversión se recomiendan al menos cuatro semanas de anticoagulación en la mayoría de los pacientes. Revisar las excepciones con Cardiología según duración de la FA y riesgo embólico.');
-    }
-    if (special.otherOAC) parts.push('Otra indicación vigente. Confirmar el motivo, tratamiento y duración con el equipo responsable.');
-    parts.push((noOAC_byHighBleed || special.tumorRisk === 'high') ? 'La seguridad hemorrágica tiene prioridad sobre el plan habitual. Reevaluarlo con el equipo responsable.' :
-      'La escala de FA por sí sola no determina la suspensión. Confirmar el plan y reevaluar por separado la prevención a largo plazo.');
-  }
+  if (special.procedure) parts.push(procedurePlan(report));
   if (special.drugAlerts.length) {
     parts.push(...special.drugAlerts);
     parts.push('Confirmar la administración simultánea y revisar de forma prioritaria con el prescriptor antes de seleccionar una pauta. La alerta no anula otras indicaciones de anticoagulación.');
@@ -3716,7 +3782,7 @@ maternalConflict: !document.getElementById('maternalConflict').hidden,
   childB: document.getElementById('condChildB').checked,
 childC: document.getElementById('condChildC').checked,
 
-  obesity:     document.getElementById('condObesity')?.checked   || false,
+    obesity: Boolean(obesityStatus().detail),
   poorINR:     document.getElementById('condPoorINR')?.checked   || false,
   qd:          document.getElementById('condQD')?.checked        || false,
   noOACabs:    document.getElementById('condNoOACabs')?.checked  || false
@@ -3753,7 +3819,8 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   special.procedure = special.ablation || special.cardioversion || special.otherOAC;
   const useScore = !special.procedure && !special.afReview && !special.valvular && !highEmbolicOverride;
   const noOAC_byLowRisk = useScore && vasc.va === 0;
-  const considerOAC_byBorderline = useScore && vasc.va === 1;
+  const considerOAC_byBorderline = vasc.va === 1 && (useScore ||
+    (special.ablation && !special.cardioversion && !special.otherOAC && !special.afReview && !special.valvular && !highEmbolicOverride));
 special.cancerReview = special.oncoGI && (special.tumorRisk !== 'clear' || noOAC_byLowRisk);
   const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
   const unreliableCrCl = special.dialysis || special.renalUnstable || special.pregnancy;
@@ -3771,9 +3838,12 @@ special.glecaprevir = interactions.includes('glecaprevir');
   const dabRestriction = dabigatranRestriction(interactions, crcl, !unreliableCrCl, special);
   special.monitoring = [];
   special.drugAlerts = concurrentAlerts(interactions, special);
-  const blocked = special.cancerReview || special.apsPending || special.maternalConflict || special.liverHold || special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
+  // Solo se recuperan opciones de mantenimiento, nunca una pauta periprocedimiento.
+  const procedureHold = special.procedure && (special.otherOAC || special.valvular || special.atrialClot ||
+    special.congenital || marked('permanentAF') || (!vasc.va && !highEmbolicOverride));
+  const blocked = special.cancerReview || special.apsPending || special.maternalConflict || special.liverHold || procedureHold || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.otherICH || special.unclassifiedICH || special.renalReview || Boolean(special.afReview);
-  const outsideModel = blocked || vkaReview || special.valvular || highEmbolicOverride || special.hepaticCheck ||
+  const outsideModel = blocked || special.procedure || vkaReview || special.valvular || highEmbolicOverride || special.hepaticCheck ||
     special.ichRisk || crcl < 30;
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
 marked('postBaselineStroke') ? 'Sin referencia FinACAF por ictus posterior al periodo basal.' :
@@ -3806,7 +3876,7 @@ document.getElementById('renalDetail').textContent = special.dialysis ? 'Diális
     ' HAS-BLED orienta la revisión de factores de sangrado, sin asignar un porcentaje personal.';
   renderResultSummary(reference, outsideModel, cohortLimit);
 const report = {
-  ts:new Date().toISOString(), inputs:{age,sex,weight,weightUnit:wUnit,scr,scrUnit,weightKg},
+  ts:new Date().toISOString(), inputs:{age,sex,weight,weightUnit:wUnit,scr,scrUnit,weightKg,obesityDetail:obesityStatus().detail},
   renal:{crcl:unreliableCrCl ? null : crcl,scr_mgdl}, scores:{va:vasc.va,vasc:vasc.vasc,hasbled},
     cohortRate:reference?.[0] ?? null,
   special,interactions,noOAC_byLowRisk,noOAC_byHighBleed,considerOAC_byBorderline,
@@ -4005,6 +4075,7 @@ if (early && (!severity || severity === 'disabling')) addTrialGap('Rivaroxabán'
 if (tiaTime === '' || tiaTime === 'recent') addTrialGap('Rivaroxabán',tiaTime ? 'AIT hace menos de 3 días' : 'fecha del AIT pendiente de confirmar');
 
   STRATS.forEach(name=>{
+    if (special.procedure && name === 'No ACO') return;
     const dose = doseByName.get(name);
     const trial = !(name === 'Edoxabán' && crcl > 95) && !outsideModel && !noOAC && dose && !noDoseEstimate.has(name) ? trialData[name] : null;
 const hasAvoid = avoid?.[name] && avoid[name].size > 0;
@@ -4493,6 +4564,13 @@ if (noOAC) {
 
   summary = 'Existe indicación de anticoagulación. Revisar la función renal, las interacciones y el riesgo de sangrado.';
 }
+  if (special.procedure) {
+    const plan = procedurePlan(report);
+    const caution = offer ? ' Las dosis son orientativas para mantenimiento. Confirmar con Cardiología el manejo alrededor del procedimiento. No iniciar, interrumpir ni cambiar de anticoagulante basándose solo en esta tabla.' : '';
+    summary = plan + caution + (offer && !special.childB && !special.strokeTiming ? '' : ' ' + summary);
+    if (offer) title = considerOAC_byBorderline ? 'Mantenimiento si se decide continuar' : 'Opciones de mantenimiento';
+    if (considerOAC_byBorderline) warning = 'La decisión compartida se refiere a la continuidad después del periodo mínimo.';
+  }
 if (special.strokeTiming) summary = special.strokeTiming + ' ' + summary;
 if (special.childB) warning = 'Hepatopatía Child-Pugh B. Evitar rivaroxabán y revisar las demás restricciones.';
 if (offer && !singleIndication) {
@@ -4559,7 +4637,7 @@ if (excluded.length && !noOAC) appendClinicalNote(formatStrategyNames(excluded),
 const doses = offer ? usable.map(name=>doseByName.get(name)).filter(Boolean) : [];
 document.querySelector('#doseSection h3').textContent = special.strokeTiming
   ? 'Mantenimiento orientativo · Inicio pendiente de valoración neurovascular'
-  : 'Posología sugerida según datos introducidos';
+  : special.procedure ? 'Dosis de mantenimiento · Confirmar el plan del procedimiento con Cardiología' : 'Posología sugerida según datos introducidos';
 doseSection.style.display = doses.length ? '' : 'none';
 for (const d of doses) {
   const li = document.createElement('li');
@@ -4694,6 +4772,7 @@ function construirCuerpoClinicoDesdeDOM(incluirDatos = true){
     puntuaciones.push('Edad: ' + input.age + ' años', 'Sexo: ' + (input.sex === 'F' ? 'Mujer' : 'Varón'),
       'Peso: ' + input.weight + ' ' + input.weightUnit,
       'Creatinina introducida: ' + input.scr + (input.scrUnit === 'umol' ? ' µmol/L' : ' mg/dL'));
+    if (input.obesityDetail) puntuaciones.push(input.obesityDetail);
   }
   if (__lastReport?.special?.transplant) puntuaciones.push('Trasplante renal');
   if (scoreVA && scoreVA !== NDASH) puntuaciones.push('CHA2DS2-VA: ' + scoreVA);
@@ -4743,7 +4822,7 @@ function construirCuerpoClinicoDesdeDOM(incluirDatos = true){
 
     agregarSeccion(lineas, __lastReport?.special?.strokeTiming
       ? 'Mantenimiento orientativo · Inicio pendiente de valoración neurovascular'
-      : 'Posología sugerida', dosis);
+      : __lastReport?.special?.procedure ? 'Dosis de mantenimiento · Confirmar el plan del procedimiento con Cardiología' : 'Posología sugerida', dosis);
   }
 
   return lineas.join('\n');
@@ -5567,6 +5646,7 @@ function onPatientEdit(event){
   if (__lastReport) clearResults();
   document.getElementById('calcMsg').textContent = '';
   const id = event.target.id;
+  if (['condObesity','bmiHeight','bmiDocumented','weight','weightUnit'].includes(id)) syncObesity(id);
   if (scoreInputs.has(id) || id === 'incidentAF' || ['sex','strokeTime','strokeSeverity','tiaTime','postBaselineStroke'].includes(id)) {
     document.getElementById('sameBaseline').checked = false;
   }
@@ -5640,6 +5720,7 @@ syncClinicalDetails();
       e.preventDefault();
       ['afContext','age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+      syncObesity();
 priorLateStroke = false;
 priorVkaFlag = '';
 manualVkaFlag = '';
