@@ -480,7 +480,7 @@ tfoot td{background:#f3f9ff;}
 @media (max-width: 460px) {
   #comparative th, #comparative td {padding-inline:3px;}
   #comparative th:nth-child(9), #comparative td:nth-child(9) {min-width:0;}
-  #comparative .pill {padding-inline:4px;}
+  #comparative .pill {padding-inline:4px; white-space:normal; overflow-wrap:anywhere; hyphens:auto;}
   #comparative td:first-child {overflow-wrap:anywhere;}
 }
 @media (max-width: 370px) {
@@ -1414,6 +1414,10 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
 <option value="pending">Detección pendiente de confirmar</option>
 </select>
 
+<label class="row"><input id="ablationFA" type="checkbox"> Ablación de FA prevista o realizada en los últimos dos meses</label>
+<label class="row"><input id="cardioversionFA" type="checkbox"> Cardioversión prevista o realizada en las últimas cuatro semanas</label>
+<label class="row"><input id="otherOAC" type="checkbox"> Otra indicación vigente de anticoagulación o plan específico en curso</label>
+<label class="row"><input id="stableVKA" type="checkbox"> Tratamiento estable con AVK y buen control del INR</label>
         <div class="sep"></div>
         <div class="grid g-2">
           <div> <label>CHA<sub>2</sub>DS<sub>2</sub>-VA/CHA<sub>2</sub>DS<sub>2</sub>-VASc</label>
@@ -1534,7 +1538,7 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
         <li>No implica necesariamente contraindicación permanente a anticoagulación.</li>
         <li>Si la causa ha sido tratada/corregida y persiste riesgo embólico relevante, puede reconsiderarse anticoagulación.</li>
         <li>Apixabán suele ser la opción más favorable.</li>
-        <li>Si existe sangrado digestivo activo relevante o riesgo hemorrágico inaceptable, marcar la casilla de riesgo hemorrágico inaceptable / contraindicación a ACO.</li>
+<li>Ante sangrado mayor activo o no controlado, solicitar atención urgente y marcar <a href="#condActiveBleed">Sangrado mayor activo o no controlado</a>. Si el riesgo es inaceptable sin sangrado actual, marcar la contraindicación a ACO.</li>
       </ul>
     </span>
   </span>
@@ -1556,7 +1560,7 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
         <li>Apixabán suele ser preferible por menor perfil digestivo.</li>
         <li>VKA puede ser razonable si se desea monitorización estrecha.</li>
         <li>Rivaroxabán, dabigatrán y edoxabán requieren cautela.</li>
-        <li>Si existe sangrado activo relevante, marcar contraindicación a ACO.</li>
+<li>Si hay sangrado mayor activo o no controlado, solicitar atención urgente y marcar <a href="#condActiveBleed">Sangrado mayor activo o no controlado</a>.</li>
       </ul>
     </span>
   </span>
@@ -1693,7 +1697,7 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
     <span class="infoBubble" role="tooltip">
       <b>Marcar si existe alta carga de fármacos, interacciones previsibles o antecedentes de intolerancia por interacciones.</b>
       <ul>
-        <li>Apixabán y edoxabán suelen ser opciones favorables por menor carga global de interacciones.</li>
+        <li>Al iniciar tratamiento, valorar las interacciones concretas. En personas mayores frágiles con AVK estable y buen control, considerar mantenerlo.</li>
         <li>VKA puede resultar menos manejable por interacciones y necesidad de control de INR.</li>
       </ul>
     </span>
@@ -1865,9 +1869,10 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
   Ketoconazol sistémico
 </label>
 
+<label class="row"><input type="checkbox" class="drug-int" value="itraconazol"> Itraconazol sistémico</label>
 <label class="row">
   <input type="checkbox" class="drug-int" value="otrosAzoles">
-  Itraconazol/posaconazol/voriconazol sistémicos
+Posaconazol/voriconazol sistémicos
 </label>
 
 </div>
@@ -1887,6 +1892,11 @@ Obesidad mórbida confirmada (IMC ≥40 kg/m²)
       Ciclosporina
     </label>
 
+<div id="cycloDetails" hidden>
+<label for="cycloDose">Dosis estable de ciclosporina (mg/día)</label>
+<input id="cycloDose" type="number" step="any" min="0" inputmode="decimal" placeholder="Si se desconoce, dejar en blanco" disabled>
+<small class="muted">Con más de 100 mg/día no se recomienda glecaprevir/pibrentasvir.</small>
+</div>
     <label class="row">
       <input type="checkbox" class="drug-int" value="tacrolimus">
       Tacrolimus
@@ -2255,15 +2265,17 @@ function getSelectedInteractions(){
     .map(el => el.value);
 }
 
+const kgPerPound = 0.45359237;
+function kilograms(value, unit){ return unit === 'lb' ? value * kgPerPound : value; }
 // Los límites clínicos se expresan en kg y mg/dL. El formulario conserva las unidades introducidas.
 function readPatient(){
   const field = id => document.getElementById(id);
   const age = field('age').valueAsNumber, sex = field('sex').value;
   const wUnit = field('weightUnit').value, scrUnit = field('scrUnit').value;
   const weight = field('weight').valueAsNumber, scr = field('scr').valueAsNumber;
-  const factor = wUnit === 'lb' ? 2.20462 : 1;
+  const factor = kilograms(1, wUnit);
   const scale = scrUnit === 'umol' ? 88.4 : 1;
-  const kg = weight / factor;
+  const kg = kilograms(weight, wUnit);
   const errors = [];
   if (!Number.isInteger(age) || age < 18 || age > 110) errors.push('edad entera de 18 a 110 años');
   if (!['M','F'].includes(sex)) errors.push('sexo');
@@ -2275,7 +2287,7 @@ function readPatient(){
       errors.push(label + ' entre ' + min + ' y ' + max + ' ' + unit);
     }
   }
-  limit('weight','peso',weight,+(10*factor).toFixed(5),+(400*factor).toFixed(5),wUnit);
+  limit('weight','peso',weight,10/factor,400/factor,wUnit);
   limit('scr','creatinina',scr,+(0.1*scale).toFixed(2),15*scale,scale === 1 ? 'mg/dL' : 'µmol/L');
   return {age,sex,weight,wUnit,kg,scr,scrUnit,errors};
 }
@@ -2321,7 +2333,7 @@ const trialEffects = {
 
     function calcCrCl(age,sex,weightVal,wUnit,scrVal,scrUnit){
       if(!isFinite(age)||!sex||!isFinite(weightVal)||!isFinite(scrVal)||scrVal<=0||weightVal<=0)return{crcl:NaN,scr_mgdl:NaN};
-      const wtKg=(wUnit==='lb')?(weightVal/2.20462):weightVal;
+  const wtKg=kilograms(weightVal,wUnit);
       // Evita que 132,6 µmol/L quede por debajo del umbral de 1,5 mg/dL por redondeo binario.
       const scrMg=(scrUnit==='umol')?(scrVal*10/884):scrVal;
       const base=(140-age)*wtKg/(72*scrMg);
@@ -2558,7 +2570,7 @@ glecaprevir: {
   },
 
   notes: [
-      "Dabigatrán contraindicado con glecaprevir/pibrentasvir. La inhibición de P-gp puede aumentar la exposición a los ACOD. Revisar la función hepática."
+      "Glecaprevir/pibrentasvir. La inhibición de P-gp puede aumentar la exposición a los ACOD. Revisar la función hepática."
   ]
 },
 
@@ -2579,7 +2591,7 @@ glecaprevir: {
   pgpInhibitor: true,
 
   avoid: {
-    "Dabigatrán": "Tacrolimus: dabigatrán contraindicado/debe evitarse por posible aumento relevante de exposición"
+    "Dabigatrán": "No recomendado con tacrólimus por posible aumento de exposición"
   },
 
   notes: [
@@ -2678,6 +2690,30 @@ glecaprevir: {
 
 };
 
+// Los azoles comparten precauciones. Solo el itraconazol de este grupo está contraindicado con dabigatrán.
+DRUG_INTERACTIONS.itraconazol = DRUG_INTERACTIONS.otrosAzoles;
+const dabigatranContra = {
+  dronedarona:'dronedarona', ciclosporina:'ciclosporina', ketoconazol:'ketoconazol sistémico',
+  itraconazol:'itraconazol', glecaprevir:'glecaprevir/pibrentasvir'
+};
+for (const [id, name] of Object.entries(dabigatranContra)) {
+  const rule = DRUG_INTERACTIONS[id];
+  DRUG_INTERACTIONS[id] = {...rule, avoid:{...rule.avoid, 'Dabigatrán':'Contraindicado con ' + name}};
+}
+function dabigatranRestriction(drugs, crcl, reliable, special) {
+  const reasons = drugs.map(id=>dabigatranContra[id]).filter(Boolean);
+  if (special.mechanical) reasons.push('prótesis valvular mecánica');
+  if (reliable && crcl < 30) reasons.push('ClCr inferior a 30 mL/min');
+  const caution = [];
+  if (marked('hepaticEnzymes')) caution.push('Dabigatrán no recomendado con enzimas hepáticas superiores a 2 veces el límite normal.');
+  if (drugs.includes('tacrolimus')) caution.push('Dabigatrán. No recomendado con tacrólimus.');
+  if (drugs.includes('otrosAzoles')) caution.push('Evitar dabigatrán con posaconazol o voriconazol por precaución. Revisar el azol concreto.');
+  return {
+    label: reasons.length ? 'Contraindicado' : (drugs.includes('tacrolimus') || marked('hepaticEnzymes')) ? 'No recomendado' : '',
+    text: [reasons.length ? 'Dabigatrán contraindicado con ' + reasons.join(', ') + '.' : '',
+      ...caution].filter(Boolean).join(' ')
+  };
+}
 function buildClinicalRules(context){
   const {crcl, age, special, weightKg, hasbled, interactions=[]} = context;
   special.edoxabanReduce = false;
@@ -3032,15 +3068,29 @@ function concurrentAlerts(drugs, special) {
   const names = ids => ids.filter(selected).map(id =>
     document.querySelector('.drug-int[value="' + id + '"]').closest('label').textContent.trim()
   ).join(', ');
+  const inducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital','hypericum']);
+  if (selected('tacrolimus')) {
+    const inhibitors = names(['ritonavir','claritromicina','ketoconazol','itraconazol','otrosAzoles']);
+    if (inhibitors) alerts.push('Tacrólimus. Evitar el uso simultáneo con ' + inhibitors + ' por riesgo de toxicidad grave.');
+    if (inducers) alerts.push('Tacrólimus. Evitar el uso simultáneo con ' + inducers + ' por descenso de la exposición y riesgo de rechazo en trasplante.');
+    if (selected('ciclosporina')) alerts.push('Evitar tacrólimus y ciclosporina simultáneos por riesgo de nefrotoxicidad.');
+    if (alerts.length) alerts.push('Revisar de inmediato con el equipo responsable del inmunosupresor o trasplante. Comprobar niveles y función renal. No suspender el inmunosupresor por cuenta propia.');
+  }
   if (selected('dronedarona')) {
-    const conflicts = names(['amiodarona','quinidina','claritromicina','eritromicina','ketoconazol','otrosAzoles']);
+    const conflicts = names(['amiodarona','quinidina','claritromicina','eritromicina','ketoconazol','itraconazol','otrosAzoles']);
+    if (special.dronedaroneReasons.length) alerts.push('Dronedarona contraindicada por ' + special.dronedaroneReasons.join(' y ') + '. Revisar con el prescriptor y recalcular la pauta tras confirmar la medicación vigente.');
+    if (special.pregnancy) alerts.push('Dronedarona no recomendada durante el embarazo. Confirmar la situación con el prescriptor.');
+    if (inducers) alerts.push('Dronedarona no recomendada con inductores potentes como ' + inducers + '.');
     if (conflicts) alerts.push('Dronedarona. Combinación contraindicada con ' + conflicts + '.');
     if (selected('ritonavir')) alerts.push('Dronedarona. Confirmar el potenciador. Ritonavir está contraindicado y debe revisarse la inhibición potente de CYP3A4 con cobicistat.');
   }
   if (selected('glecaprevir')) {
     if (special.childC) alerts.push('Glecaprevir/pibrentasvir contraindicado en Child-Pugh C.');
     else if (special.childB) alerts.push('Glecaprevir/pibrentasvir no recomendado en Child-Pugh B.');
-    const inducers = names(['rifampicina','carbamazepina','fenitoina','fenobarbital','hypericum']);
+    if (selected('ciclosporina')) {
+      if (!(special.cycloDose > 0)) alerts.push('Confirmar la dosis estable de ciclosporina. Por encima de 100 mg/día no se recomienda glecaprevir/pibrentasvir.');
+      else if (special.cycloDose > 100) alerts.push('Glecaprevir/pibrentasvir no recomendado con ciclosporina estable superior a 100 mg/día. Revisar con el especialista.');
+    }
     if (inducers) alerts.push('Glecaprevir/pibrentasvir contraindicado con ' + inducers + '.');
   }
   return alerts;
@@ -3059,6 +3109,7 @@ function showSafetyStop(report) {
     special.dialysis ? 'Diálisis. Valoración especializada' :
   special.drugAlerts.length ? 'Revisión prioritaria de la medicación' :
   special.mitralReview ? 'Confirmar la valoración mitral' :
+  special.procedure ? 'Revisar la indicación y el plan de anticoagulación' :
     special.apsReview ? 'SAF en valoración por Hematología' :
 
     special.hemStroke ? 'Ictus hemorrágico previo. Valoración neurovascular' :
@@ -3070,6 +3121,13 @@ function showSafetyStop(report) {
     parts.push((special.activeBleed ? 'Se requiere' : 'Si hay sangrado mayor activo, se requiere') +
       ' atención urgente, interrumpir temporalmente el anticoagulante en curso (AVK o ACOD), controlar el foco y valorar reversión según gravedad, fármaco, última dosis y protocolo local.');
     parts.push('Reevaluar el inicio o reinicio solo tras controlar la causa y valorar los riesgos con el equipo especialista.');
+  }
+  if (special.procedure) {
+    if (special.ablation) parts.push('Ablación de FA. Seguir el protocolo periprocedimiento. Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.');
+    if (special.cardioversion) parts.push('Cardioversión. Verificar la protección antes del procedimiento. Después se recomiendan al menos cuatro semanas en la mayoría de los pacientes. Revisar las excepciones con Cardiología según duración de la FA y riesgo embólico.');
+    if (special.otherOAC) parts.push('Otra indicación vigente. Confirmar el motivo, tratamiento y duración con el equipo responsable.');
+    parts.push(noOAC_byHighBleed ? 'La seguridad hemorrágica tiene prioridad sobre el plan habitual. Reevaluarlo con el equipo responsable.' :
+      'La escala de FA por sí sola no determina la suspensión. Confirmar el plan y reevaluar por separado la prevención a largo plazo.');
   }
   if (special.drugAlerts.length) {
     parts.push(...special.drugAlerts);
@@ -3084,7 +3142,7 @@ function showSafetyStop(report) {
   if (!afReview && !special.valvular && special.highEmbolicFA) {
     if (!complexDecision && !special.atrialClot) parts.push('Existe indicación de anticoagulación por la cardiopatía documentada. Validar la pauta con el equipo especialista.');
     else parts.push('Valorar de forma prioritaria el riesgo embólico independiente de la escala, la seguridad y la duración del tratamiento.');
-  } else if (!afReview && !special.valvular && !complexDecision && (special.apsReview || special.renalUnstable || special.lactation || special.drugAlerts.length)) {
+  } else if (!afReview && !special.valvular && !special.procedure && !complexDecision && (special.apsReview || special.renalUnstable || special.lactation || special.drugAlerts.length)) {
     if (report.scores.va >= 2) {
       parts.push('Existe indicación de anticoagulación a largo plazo por el riesgo embólico. La seguridad, el momento y la elección del tratamiento requieren valoración especializada.');
     } else if (report.scores.va === 1) {
@@ -3095,7 +3153,7 @@ function showSafetyStop(report) {
   }
   if (afReview === 'subclinical') parts.push('Confirmar el trazado y valorar la duración y carga de los episodios, el riesgo embólico y el sangrado. La escala aislada no establece la indicación de anticoagulación en FA subclínica.');
   if (afReview === 'pending') parts.push('Revisar el trazado con un profesional antes de aplicar las recomendaciones de FA clínica.');
-  if (afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. No modificar tratamientos existentes basándose en esta detección.');
+  if (!special.activeBleed && afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. No modificar tratamientos existentes basándose en esta detección.');
   if (special.hemStroke) parts.push('Antes de iniciar o reiniciar anticoagulación, revisar con Neurología la fecha, localización, causa, neuroimagen y riesgo de recurrencia. El antecedente aislado no implica una contraindicación permanente.');
   if (special.renalReview) parts.push('ClCr inferior a 15 mL/min. Evitar ACOD y valorar con Nefrología la indicación y los riesgos de un AVK.');
   if (special.mechanical) parts.push(special.pregnancy ? 'Prótesis valvular mecánica. Mantiene una indicación independiente de anticoagulación. Revisión urgente de la pauta con el equipo de embarazo de alto riesgo.' : 'La prótesis valvular mecánica mantiene la indicación crónica de AVK independientemente de la FA o el SAF. Valorar con Cardiología la seguridad y el momento del tratamiento.');
@@ -3149,6 +3207,8 @@ function displayMeasure(value, decimals, thresholds){
     hemStroke: marked('hemStroke'),
   dialysis: document.getElementById('condDialysis').checked,
   transplant: document.getElementById('condTransplant').checked,
+    ablation: marked('ablationFA'), cardioversion: marked('cardioversionFA'), otherOAC: marked('otherOAC'),
+    stableVKA: marked('stableVKA'),
   activeBleed: document.getElementById('condActiveBleed').checked,
   dysphagia:   document.getElementById('condDysphagia')?.checked || false,
   upperGI:     document.getElementById('condUpperGI')?.checked   || false,
@@ -3196,7 +3256,8 @@ childC: document.getElementById('condChildC').checked,
   special.afReview = afContext === 'clinical' ? '' : afContext || 'pending';
   special.hepaticCheck = flags.hLiver || marked('hepaticEnzymes');
 const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ichPrev;
-  const useScore = !special.afReview && !special.valvular && !highEmbolicOverride;
+  special.procedure = special.ablation || special.cardioversion || special.otherOAC;
+  const useScore = !special.procedure && !special.afReview && !special.valvular && !highEmbolicOverride;
   const noOAC_byLowRisk = useScore && vasc.va === 0;
   const considerOAC_byBorderline = useScore && vasc.va === 1;
   const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
@@ -3205,10 +3266,16 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   // El estudio de SAF no anula una indicación independiente de AVK.
   const needsAPSReview = special.apsReview && !special.valvular;
   const interactions = getSelectedInteractions();
+  special.cycloDose = interactions.includes('glecaprevir') && interactions.includes('ciclosporina')
+    ? document.getElementById('cycloDose').valueAsNumber : null;
+  special.dronedaroneReasons = [flags.cCongest && 'insuficiencia cardiaca o disfunción sistólica ventricular izquierda',
+    (special.dialysis || (!unreliableCrCl && crcl < 30)) && 'insuficiencia renal grave (ClCr inferior a 30 mL/min)',
+    special.childC && 'insuficiencia hepática grave'].filter(Boolean);
+  const dabRestriction = dabigatranRestriction(interactions, crcl, !unreliableCrCl, special);
   special.drugAlerts = concurrentAlerts(interactions, special);
-  const blocked = noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
+  const blocked = special.procedure || noOAC_byHighBleed || unreliableCrCl || special.lactation || special.childC || needsAPSReview ||
     special.mitralReview || special.drugAlerts.length > 0 || special.hemStroke || special.renalReview || Boolean(special.afReview);
-  const outsideModel = blocked || special.valvular || highEmbolicOverride || special.childB ||
+  const outsideModel = blocked || special.stableVKA || special.valvular || highEmbolicOverride || special.childB ||
     special.ichRisk || crcl < 30;
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
     marked('cEmbolism') && !marked('cTIA') && !marked('cStroke') ? 'FinACAF no establece una tasa específica para embolia arterial extracraneal aislada.' :
@@ -3264,13 +3331,12 @@ const report = {
   if (actions.length) report.notes.push('Factores HAS-BLED. ' + actions.join(' '));
   if (special.rheumatic) report.notes.push('Estenosis mitral reumática. ' + (knownArea ?
     'Área mitral de ' + String(area).replace('.', ',') + ' cm².' : 'Área mitral no confirmada.'));
-  if (interactions.includes('dronedarona')) {
-    const reasons = [flags.cCongest && 'insuficiencia cardiaca o disfunción sistólica ventricular izquierda',
-      (special.dialysis || (!unreliableCrCl && crcl < 30)) && 'insuficiencia renal grave (ClCr inferior a 30 mL/min)',
-      special.childC && 'insuficiencia hepática grave'].filter(Boolean);
-    if (reasons.length) report.notes.unshift('⚠️ Dronedarona contraindicada por ' + reasons.join(' y ') + '. Revisar de forma prioritaria con el prescriptor. Esta alerta afecta al antiarrítmico y no contraindica por sí sola la anticoagulación.');
-  }
-  if (marked('hepaticEnzymes')) report.notes.push('Enzimas hepáticas superiores a 2 veces el límite normal. Dabigatrán no recomendado. Este dato aislado no suma un punto en HAS-BLED.');
+  if (dabRestriction.text) report.notes.push(dabRestriction.text);
+  if (special.cycloDose > 0) report.notes.push('Ciclosporina estable, ' + special.cycloDose + ' mg/día. Revisar la combinación con glecaprevir/pibrentasvir y vigilar la función hepática.');
+  if (special.stableVKA && !special.pregnancy && !noOAC_byHighBleed && !special.drugAlerts.length) report.notes.push('AVK estable con buen control del INR. Revisar el tiempo en rango y el beneficio de mantenerlo antes de plantear un cambio.');
+  if (age >= 75 && special.polypharm && !special.valvular && !special.pregnancy && !noOAC_byHighBleed && !special.drugAlerts.length)
+    report.notes.push('Polimedicación a partir de 75 años. Valorar fragilidad. Si hay fragilidad y buen control estable con AVK, considerar mantenerlo tras revisar interacciones. La preferencia al iniciar no implica cambiar un AVK estable.');
+  if (marked('hepaticEnzymes')) report.notes.push('Enzimas hepáticas elevadas. Este dato aislado no suma un punto en HAS-BLED.');
 const contextLabels = {
   cStroke:'Ictus isquémico previo', cTIA:'AIT previo', cEmbolism:'Embolia arterial sistémica',
   hemStroke:'Ictus hemorrágico previo', condICHprev:'Hemorragia intracraneal previa con riesgo de recurrencia inaceptable',
@@ -3295,7 +3361,7 @@ if (blocked) {
     report.notes.push('Si la contraindicación es persistente, valorar alternativas en un centro especializado tras estudiar el mecanismo embólico y las demás indicaciones de anticoagulación.');
 };
 if (blocked) return showSafetyStop(report);
-  const deferPreference = special.childB || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
+  const deferPreference = special.stableVKA || (age >= 75 && special.polypharm) || special.childB || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
 const noOAC = noOAC_byLowRisk;
 
 
@@ -3501,7 +3567,7 @@ if (
   addCondition({
     label: "Precaución",
     cls: "tagConsider",
-    tooltip: "Neoplasia GI/GU activa: usar con cautela por riesgo hemorrágico digestivo/genitourinario, procedimientos, trombocitopenia, mucositis o interacciones oncológicas. Si existe sangrado activo relevante o riesgo hemorrágico inaceptable, marcar contraindicación a ACO"
+    tooltip: "Neoplasia GI/GU activa: usar con cautela por riesgo hemorrágico digestivo/genitourinario, procedimientos, trombocitopenia, mucositis o interacciones oncológicas. Si existe sangrado mayor activo o no controlado, solicitar atención urgente y marcar la casilla específica. Si el riesgo es inaceptable sin sangrado actual, marcar contraindicación a ACO"
   });
 }
 
@@ -3578,7 +3644,7 @@ if (
 // ================================================
 const azolesSelected =
   interactions.includes("ketoconazol") ||
-  interactions.includes("otrosAzoles");
+  interactions.includes("itraconazol") || interactions.includes("otrosAzoles");
 
 if (
   azolesSelected &&
@@ -3677,9 +3743,9 @@ if (
     if (name !== 'No ACO' && adequacy.label === 'Preferible') {
       adequacy = {label:'Aceptable', cls:'tagNeutral', tooltip:adequacy.tooltip};
     }
-  if (name === 'Dabigatrán' && interactions.includes('glecaprevir')) {
-    adequacy.label = 'Contraindicado';
-    if (!adequacy.tooltip.includes('glecaprevir')) adequacy.tooltip += ' · ' + DRUG_INTERACTIONS.glecaprevir.avoid[name];
+  if (name === 'Dabigatrán' && dabRestriction.label) {
+    adequacy.label = dabRestriction.label;
+    adequacy.tooltip = [dabRestriction.text, ...[...avoid[name]].filter(reason=>!reason.startsWith('Contraindicado con ') && !reason.startsWith('No recomendado con tacrólimus') && !dabRestriction.text.includes(reason))].join(' · ');
     adequacy.cls = 'tagAvoid';
   }
     const tip=escAttr(decodeEntities(adequacy.tooltip||''));
@@ -3727,7 +3793,7 @@ if (name === "No ACO" && noOAC && adequacy.label === "Preferible") {
   });
 
 
-  const isAvailable = r => r.name !== 'No ACO' && !['Evitar','Contraindicado'].includes(r.adequacyLabel) &&
+  const isAvailable = r => r.name !== 'No ACO' && !['Evitar','Contraindicado','No recomendado'].includes(r.adequacyLabel) &&
     r.adequacyLabel !== 'Pendiente' && doseByName.has(r.name);
   const pendingDabigatran = rows.some(r=>r.name === 'Dabigatrán' && r.adequacyLabel === 'Pendiente');
 const available = rows.filter(isAvailable);
@@ -3748,7 +3814,7 @@ function formatStrategyNames(list){
 // Una sola decisión para la tabla, la explicación, las dosis y el informe.
 
 const eligible = new Set(rows.filter(isAvailable).map(r=>r.name));
-const excluded = rows.filter(r => r.name !== 'No ACO' && ['Evitar','Contraindicado'].includes(r.adequacyLabel)).map(r => r.name);
+const excluded = rows.filter(r => r.name !== 'No ACO' && ['Evitar','Contraindicado','No recomendado'].includes(r.adequacyLabel)).map(r => r.name);
 const usable = [...eligible];
   const offer = !noOAC && usable.length > 0;
 const singleIndication = special.valvular && offer;
@@ -3761,7 +3827,7 @@ let summary = '';
 let warning = '';
 if (noOAC) {
   title = 'Conducta sugerida';
-  summary = 'Riesgo embólico bajo. No se recomienda anticoagulación por la FA. Reevaluar si cambian los factores de riesgo.';
+  summary = 'Riesgo embólico bajo. No se recomienda anticoagulación crónica por la FA aislada. No suspender un tratamiento por esta puntuación sin revisar procedimientos y otras indicaciones. Reevaluar si cambian los factores de riesgo.';
 } else if (special.valvular) {
   title = 'Estrategia indicada';
   summary = special.vkaReason + '. Se indican antagonistas de la vitamina K si es posible anticoagular. Evitar ACOD.';
@@ -4676,6 +4742,15 @@ async function copyReport(){
 const patientForm = document.getElementById('age').form;
 const scoreInputs = new Set(['age','cAge65','cAge75','cCongest','cHTN','cDiab','cVasc','cStroke','cTIA','cEmbolism']);
 const apsInputs = ['condAPS','apsReview','obstetricAPS'];
+function syncCycloDose(){
+  const drugs = getSelectedInteractions();
+  const show = drugs.includes('ciclosporina') && drugs.includes('glecaprevir');
+  const input = document.getElementById('cycloDose');
+  document.getElementById('cycloDetails').hidden = !show;
+  input.disabled = !show;
+  if (!show) input.value = '';
+}
+syncCycloDose();
 function syncMitralArea(){
   const show = marked('rheumaticMS');
   const input = document.getElementById('mitralArea');
@@ -4698,7 +4773,7 @@ function syncObstetricHistory(){
   if (!available) field.checked = false;
 }
 function syncCohortContext(){
-  const show = fieldContext() === 'clinical' && !marked('hLabileINR');
+  const show = fieldContext() === 'clinical' && !marked('hLabileINR') && !marked('stableVKA');
   document.getElementById('cohortContext').hidden = !show;
   if (!show) document.getElementById('incidentAF').checked = false;
   const baseline = document.getElementById('sameBaseline');
@@ -4725,7 +4800,10 @@ function onPatientEdit(event){
     document.getElementById('sameBaseline').checked = false;
   }
   if (id === 'sex') syncObstetricHistory();
-  if (id === 'afContext' || id === 'hLabileINR' || id === 'incidentAF') syncCohortContext();
+  if (event.target.classList.contains('drug-int')) syncCycloDose();
+  if (event.target.checked && (id === 'stableVKA' || id === 'hLabileINR'))
+    document.getElementById(id === 'stableVKA' ? 'hLabileINR' : 'stableVKA').checked = false;
+  if (id === 'afContext' || id === 'stableVKA' || id === 'hLabileINR' || id === 'incidentAF') syncCohortContext();
   if (id === 'hLiver') manualLiver = event.target.checked;
   if (id === 'rheumaticMS') syncMitralArea();
   if (id === 'hBleed' && !event.target.disabled) manualBleed = event.target.checked;
@@ -4752,6 +4830,7 @@ readPatient();
       e.preventDefault();
       ['afContext','age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+  syncCycloDose();
   syncMitralArea();
   syncCohortContext();
   syncObstetricHistory();
@@ -4806,6 +4885,12 @@ document.getElementById('btnSendFeedback').addEventListener('click', (e)=>{
 document.addEventListener('DOMContentLoaded', autoCheckByInputs);
 
 document.addEventListener("click", function(e){
+  if (e.target.closest('a[href="#condActiveBleed"]')) {
+    e.preventDefault();
+    const bleed = document.getElementById('condActiveBleed');
+    bleed.focus({preventScroll:true});
+    bleed.scrollIntoView({block:'center'});
+  }
   const btn = e.target.closest(".infoBtn");
 
   document.querySelectorAll(".infoTip.open").forEach(function(tip){
@@ -5130,7 +5215,8 @@ document.addEventListener("keydown", function(e){
     <div class="details-card-body" align="justify">
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:14px;">
         <div style="padding:12px; border-radius:12px; background:#f0fdf4; border:1px solid #bbf7d0; border-left:4px solid #166534;">
-          <p style="margin:0;">La opción de no anticoagular es adecuada cuando el riesgo embólico es bajo.</p>
+<p>El plan periprocedimiento debe confirmarse por separado. Tras ablación de FA, se recomienda anticoagulación al menos dos meses con independencia de la escala. Tras cardioversión, se recomienda un mínimo de cuatro semanas en la mayoría. Puede ser opcional si no hay factores de riesgo tromboembólico y se restaura el ritmo sinusal dentro de las 24 horas desde el inicio de la FA. Revisar la seguridad y la indicación posterior con Cardiología. <a href="https://academic.oup.com/eurheartj/article/45/36/3314/7738779">ESC 2024</a>.</p>
+          <p style="margin:0;">En prevención crónica por FA aislada con riesgo bajo, revisar antes si existen indicaciones independientes o temporales.</p>
         </div>
         <div style="padding:12px; border-radius:12px; background:#fff5f5; border:1px solid #fecaca; border-left:4px solid #991b1b;">
           <p style="margin:0;">También puede ser la conducta prudente cuando existe una contraindicación absoluta o un riesgo hemorrágico inaceptable, siempre que no concurra una situación de anticoagulación obligatoria.</p>
@@ -5621,6 +5707,7 @@ document.addEventListener("keydown", function(e){
       <p>Las combinaciones antivirales frente al VHC deben valorarse según el fármaco concreto, porque <b>pueden modificar P-gp, BCRP o CYP3A4</b>.</p>
 
 <p>Glecaprevir/pibrentasvir no se recomienda en Child-Pugh B y está contraindicado en Child-Pugh C o con inductores potentes como carbamazepina o rifampicina. Con AVK se requiere control estrecho del INR durante el tratamiento por posibles cambios hepáticos. <a href="https://cima.aemps.es/cima/dochtml/ft/1171213001/FT_1171213001.html">Ficha de Maviret</a>.</p>
+<p>Con dosis estables de ciclosporina superiores a 100 mg/día, no se recomienda glecaprevir/pibrentasvir. Si la combinación es inevitable, requiere valoración especializada y seguimiento estrecho.</p>
       <p>Glecaprevir/pibrentasvir está contraindicado con <b>dabigatrán</b> por aumento de exposición y riesgo hemorrágico.</p>
 
       <p>Con <b>otros ACOD</b>, debe individualizarse según el antiviral concreto, la función renal y el riesgo hemorrágico. Debe evitarse una recomendación automática y revisar la ficha técnica</p>
@@ -5641,6 +5728,7 @@ document.addEventListener("keydown", function(e){
 
       <p>Puede tener efecto <b>inhibidor de P-gp</b>, aunque la evidencia clínica in vivo es más limitada que con la ciclosporina. La conducta práctica es no asumir ausencia de interacción; de hecho, la ficha técnica del <b>dabigatrán</b> señala explícitamente que "no se recomienda" su uso concomitante. Deben revisarse los niveles valle de tacrolimus, la función renal, la presencia de otros inhibidores o inductores, y el riesgo hemorrágico global.</p>
 
+<p>Evitar la administración simultánea de tacrólimus y ciclosporina. Revisar con el equipo responsable los inhibidores potentes de CYP3A4 por toxicidad y los inductores por pérdida de eficacia del inmunosupresor. Cambiar de anticoagulante no resuelve estas interacciones. <a href="https://cima.aemps.es/cima/dochtml/ft/88081/FT_88081.html">Ficha de tacrólimus</a>.</p>
       <p>Con <b>apixabán</b>, <b>rivaroxabán</b> o <b>edoxabán</b>, no existe una reducción fija aplicable en todos los casos, pero debe individualizarse. En pacientes trasplantados debe revisarse función renal, niveles del inmunosupresor, interacciones concomitantes y riesgo hemorrágico.</p>
 
       <p>En pacientes con tacrolimus y función renal inestable, el AVK puede permitir una monitorización anticoagulante fiable mediante el INR, aunque no evita las interacciones metabólicas. Si se elige un ACOD, debe seleccionarse con extrema cautela y bajo un seguimiento clínico riguroso.</p>
@@ -5745,6 +5833,7 @@ document.addEventListener("keydown", function(e){
 
       <p>En los AVK debe buscarse un tiempo en rango terapéutico (TRT) mayor del <b>70 por ciento</b>. Un INR lábil obliga a revisar la dieta, adherencia, interacciones, alcohol, enfermedad intercurrente y errores de dosificación. Si el paciente tiene FANV, mal TRT y no presenta contraindicación para ACOD, debe considerarse de forma prioritaria el cambio a ACOD, dado que mantener un control errático aumenta simultáneamente el riesgo de ictus y de hemorragia mayor. A efectos prácticos e institucionales, se define un "mal control" que justifica el cambio cuando el TRT es inferior al 70 % (calculado por el método de Rosendaal) o el porcentaje de valores en rango es inferior al 60 % (método directo), evaluado durante un periodo mínimo de los últimos 6 meses (excluyendo el primer mes de inicio del fármaco).</p>
 
+<p>En personas mayores frágiles con polimedicación y buen control estable con AVK, valorar mantener el AVK. Revisar indicación, interacciones y preferencias antes de cambiar. <a href="https://pubmed.ncbi.nlm.nih.gov/37634130/">FRAIL-AF</a>.</p>
       <p>Si el paciente está estable con AVK, mantiene un buen TRT y no presenta complicaciones, mantener el AVK puede ser razonable, especialmente si hay polimedicación compleja (donde la introducción de un ACOD pudiera generar interacciones graves no deseadas) o un coste/adherencia favorable.</p>
     </div>
   </div>
@@ -5918,7 +6007,7 @@ document.addEventListener("keydown", function(e){
 <div class="details-card-header">Datos de cohortes y ensayos</div>
 <div style="padding:16px 18px; text-align:justify;">
 <p>La indicación clínica, las restricciones y la dosis se evalúan por separado. Las opciones disponibles aparecen en orden alfabético, seguidas de las excluidas. Una pauta diaria puede facilitar la adherencia sin demostrar mayor eficacia. La primera fila no identifica un ganador.</p>
-<p><b>RI.</b> Tasa de ictus isquémico sin anticoagulación por 100 personas-año en Finlandia, con intervalo de confianza del 95 %. FA de nuevo diagnóstico en personas de al menos 20 años, sin anticoagulación previa durante el año anterior. Los ictus de los primeros 14 días se incorporaron a la puntuación basal. Se contaron eventos desde el día 14 hasta el primer ictus isquémico, inicio de anticoagulación, fallecimiento, cierre del estudio o un año desde el diagnóstico. Este periodo no establece cuándo iniciar anticoagulación. Se emplea exclusivamente la escala CHA₂DS₂-VA de <a href="https://doi.org/10.1016/j.lanepe.2024.100967">FinACAF, tabla 2, 2017–2018</a>. Las tasas en los estratos 6 a 8 son imprecisas y se omiten. La tasa poblacional no equivale a la probabilidad individual a un año.</p>
+<p><b>RI.</b> Tasa de ictus isquémico sin anticoagulación por 100 personas-año en Finlandia (registro I48, incluida la presencia de flutter auricular, y desenlace hospitalario I63 o I64, incluido ictus de tipo no especificado), con intervalo de confianza del 95 %. FA de nuevo diagnóstico en personas de al menos 20 años, sin anticoagulación previa durante el año anterior. Los ictus de los primeros 14 días se incorporaron a la puntuación basal. Se contaron eventos desde el día 14 hasta el primer ictus isquémico, inicio de anticoagulación, fallecimiento, cierre del estudio o un año desde el diagnóstico. Este periodo no establece cuándo iniciar anticoagulación. Se emplea exclusivamente la escala CHA₂DS₂-VA de <a href="https://doi.org/10.1016/j.lanepe.2024.100967">FinACAF, tabla 2, 2017–2018</a>. Las tasas en los estratos 6 a 8 son imprecisas y se omiten. La tasa poblacional no equivale a la probabilidad individual a un año.</p>
 <p><b>RS.</b> HAS-BLED ayuda a detectar factores que conviene corregir. No se convierte en porcentaje de sangrado para cada tratamiento. Un INR lábil requiere valorar el control del AVK.</p>
 <p><b>Tabla.</b> En pantalla amplia se muestran los resultados agregados por grupo de ensayo, incluidos los ajustes previstos por cada protocolo. E corresponde a ictus o embolia sistémica por intención de tratar y S a hemorragia mayor según el análisis de seguridad de cada estudio. Se resta la tasa publicada del control a la del ACOD. Las diferencias son descriptivas y están sujetas a redondeo e incertidumbre. No se combinan con RI. La versión compacta conserva el número de estudio y el intervalo de administración. La copia y la impresión recogen los datos disponibles.</p>
 <p>La tabla no verifica los criterios de inclusión de cada ensayo. Por ejemplo, ENGAGE AF exigió CHADS₂ ≥2 y RE-LY requirió factores de riesgo específicos. HR indica la razón de riesgos instantáneos y RR el riesgo relativo. Los intervalos de confianza corresponden al efecto relativo publicado, no a la diferencia de tasas redondeadas.</p>
