@@ -1435,6 +1435,29 @@ body {
   #fa-summary .fa-interpretation{margin-top:7px;padding-top:7px}
 }
 </style>
+<style>
+/* Recomendaciones. Mantener el texto original de los informes independiente de los desplegables. */
+#fa-report-source[inert]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:normal;pointer-events:none}
+#fa-advice{font-size:.91rem;line-height:1.48;color:#183852;text-align:left;overflow-wrap:anywhere}
+#fa-advice .decision{--accent:#12588f;--wash:#edf6ff;border-radius:10px;border-left:4px solid var(--accent);background:var(--wash);padding:12px 15px;margin:12px 0}
+#fa-advice .decision strong{display:block;color:var(--accent);font-size:1.04rem}
+#fa-advice .decision span{display:block;margin-top:3px;font-size:.86rem}
+#fa-advice .urgent{--accent:#a51d27;--wash:#fff0f0}
+#fa-advice .review{--accent:#664093;--wash:#f6f1fc}
+#fa-advice .choice{--accent:#905309;--wash:#fff6e3}
+#fa-advice .neutral{--accent:#40566c;--wash:#f2f5f8}
+#fa-advice h4{font-size:.92rem;color:#153f69;margin:14px 0 4px}
+#fa-advice .watch{background:#fff7e8;border-left:3px solid #d58e28;border-radius:8px;padding:8px 12px;margin:9px 0;color:#75430b}
+#fa-advice ul{padding:0 0 0 19px;margin:5px 0 12px}
+#fa-advice li{margin:5px 0;text-align:left}
+#fa-advice li::marker{color:#5d83a4}
+#fa-advice details{border-top:1px solid #d9e5ee;color:#365572;font-size:.85rem}
+#fa-advice summary{padding:11px 0;cursor:pointer;font-weight:bold;color:#174e83;scroll-margin-top:115px}
+#fa-advice summary:focus-visible{outline:2px solid #1d679e}
+#fa-advice summary::marker{color:#40739f}
+@media(max-width:540px){#fa-advice .decision{padding:10px 12px}#fa-advice{font-size:.88rem}}
+@media print{#fa-report-source[inert]{display:none}}
+</style>
 </head>
   <body>
     <!-- SAFE-TOP -->
@@ -2221,10 +2244,13 @@ Posaconazol/voriconazol sistémicos
         </dialog>
         <div class="sep"></div>
         <h3 style="margin:0 0 6px;">Recomendaciones individualizadas</h3>
+        <div id="fa-advice"></div>
+        <div id="fa-report-source">
 <div id="clinicalBannerZone"></div>
         <ul id="recList" class="rec-list list-min">
         </ul>
 <div id="clinicalExplanation" class="clinicalRecommendation"></div>
+        </div>
         <div class="sep"></div>
         <div id="doseSection">
           <h3 style="margin:0 0 6px;">Posología sugerida según datos
@@ -3370,6 +3396,8 @@ function clearResults(){
   document.getElementById('comparative').style.display = '';
   document.getElementById('comparative').previousElementSibling.style.display = '';
   for (const id of ['riskDetail','renalDetail']) document.getElementById(id).textContent = '';
+      document.getElementById('fa-advice').replaceChildren();
+      document.getElementById('fa-report-source').removeAttribute('inert');
       document.getElementById('recList').innerHTML='';
       document.getElementById('doseList').innerHTML='';
       document.getElementById('clinicalBannerZone').innerHTML='';
@@ -3381,6 +3409,136 @@ document.getElementById('btnCopy').disabled = true;
 document.getElementById('btnOpenFeedback').disabled = true;
   closeFeedbackForm();
   __lastReport = null;
+}
+
+// Solo clasifica el texto ya generado. Cualquier aviso nuevo queda visible por defecto.
+function presentAdvice(report, view){
+  const root = document.getElementById('fa-advice');
+  const source = document.getElementById('fa-report-source');
+  const {special, scores} = report;
+  const stopped = !!view.parts;
+  const fragment = document.createDocumentFragment();
+  function add(parent,tag,text,cls){
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (cls) node.className = cls;
+    parent.append(node);
+    return node;
+  }
+  function section(title, items, fold = false){
+    if (!items.length) return;
+    const parent = fold ? add(fragment,'details') : fragment;
+    add(parent,fold ? 'summary' : 'h4',title);
+    const list = add(parent,'ul');
+    for (const note of new Set(items)) add(list,'li',note);
+  }
+  let heading = view.title;
+  let tone = '';
+  if (stopped) {
+    tone = view.urgent || report.noOAC_byHighBleed ? 'urgent' : 'review';
+  } else if (report.noOAC) {
+    heading = 'Sin indicación de anticoagulación crónica por FA aislada';
+    tone = 'neutral';
+  } else if (!view.offer) {
+    heading = 'Valoración especializada';
+    tone = 'review';
+  } else if (special.valvular) {
+    heading = 'Indicación de AVK si es posible anticoagular';
+  } else if (special.strokeTiming || special.congenital) {
+    heading = special.strokeTiming ? 'Inicio o reinicio pendiente de valoración neurovascular' : view.title;
+    tone = 'review';
+  } else if (report.considerOAC_byBorderline) {
+    heading = special.procedure ? 'Valorar la continuidad tras el periodo mínimo' : 'Considerar anticoagulación';
+    tone = 'choice';
+  } else if (special.procedure) {
+    heading = view.summary.includes('Se recomienda mantener la anticoagulación a largo plazo')
+      ? 'Mantener la anticoagulación a largo plazo' : view.title;
+  } else if (special.childB) {
+    tone = 'choice';
+  } else {
+    heading = 'Anticoagulación indicada';
+  }
+  const decision = add(fragment,'div','', 'decision '+tone);
+  if (tone === 'urgent') decision.setAttribute('role','alert');
+  add(decision,'strong',heading);
+  const context = [];
+  if (special.ablation) context.push('Ablación de FA' + ({recent:' reciente', planned:' programada'}[special.ablationPhase] || ''));
+  if (special.cardioversion) context.push('Cardioversión' + ({recent:' reciente', planned:' programada'}[special.cardioversionPhase] || ''));
+  if (!special.afReview && !special.valvular && !special.highEmbolicFA) context.push('CHA₂DS₂-VA ' + scores.va);
+  if (!stopped && special.valvular) context.push(special.vkaReason);
+  if (!stopped && !special.procedure && !special.afReview && !special.valvular && !special.highEmbolicFA)
+    context.unshift('FA clínica confirmada');
+  if (context.length && tone !== 'urgent') add(decision,'span',context.join(' · '));
+  if (view.warning) add(fragment,'div',view.warning,'watch');
+
+  const background = [], evidence = [], drugs = [], alerts = [], checks = [], factors = [];
+  const plan = [];
+  const reasons = new Map();
+  for (const part of view.parts || [view.summary]) {
+    // Dividir únicamente en los límites de los mensajes del plan de procedimiento.
+    for (let line of part.split(/ (?=Antes de la ablación|Tras la ablación|Tras la cardioversión|Cardioversión (?:reciente|programada)|Para cardioversión electiva|Prevención a largo plazo ·|Las dosis son orientativas)/)) {
+      if (tone !== 'urgent' && context.includes(line.replace(/\.$/,''))) continue;
+      if (special.procedure && tone !== 'urgent') {
+        line = line.replace(/^Prevención a largo plazo · CHA₂DS₂-VA de \d+ puntos?\. /,'A largo plazo · ');
+        line = line.replace('Tras la ablación se recomienda anticoagulación durante al menos dos meses, independientemente de la puntuación embólica.', 'Tras la ablación · Anticoagular al menos dos meses con cualquier puntuación embólica.')
+          .replace('Las dosis son orientativas para mantenimiento. Confirmar con Cardiología el manejo alrededor del procedimiento. No iniciar, interrumpir ni cambiar de anticoagulante basándose solo en esta tabla.', 'Dosis solo de mantenimiento. Confirmar el plan con Cardiología. No iniciar, interrumpir ni cambiar el tratamiento basándose solo en la tabla.');
+      }
+      if (!stopped && special.valvular && line === special.vkaReason + '. Se indican antagonistas de la vitamina K si es posible anticoagular. Evitar ACOD.') line = 'Evitar ACOD.';
+      if (line === 'Existe indicación de anticoagulación. Revisar la función renal, las interacciones y el riesgo de sangrado.' && heading === 'Anticoagulación indicada')
+        line = 'Revisar la función renal, las interacciones y el riesgo de sangrado.';
+      if (line === 'No se propone ningún fármaco ni dosis de forma automática.') {
+        add(decision,'span',line);
+      } else if (line) plan.push(line);
+    }
+  }
+  for(const item of document.querySelectorAll('#recList li')){
+    const note = item.textContent.trim();
+    const drug = note.match(/^(Apixabán|Dabigatrán|Edoxabán|Rivaroxabán|VKA) — (.+)$/);
+    if (drug) {
+      // Agrupar avisos idénticos sin separar las condiciones de cada fármaco.
+      for (const reason of drug[2].split(' · ')) {
+        if (!reasons.has(reason)) reasons.set(reason,new Set());
+        reasons.get(reason).add(drug[1]);
+      }
+    } else if (note.startsWith('Estrategia indicada: VKA ') && special.valvular) {
+      drugs.push(note);
+    } else if (note.startsWith('Ictus isquémico. La indicación a largo plazo') && document.getElementById('strokeTime').value==='remote'){
+      background.push(note);
+    } else if (/^(Antecedentes y condiciones relevantes:|Componentes de CHA₂DS₂-VA\.|FA clínica confirmada$|FA clínica con desencadenante agudo$|FA subclínica detectada por dispositivo$|Detección pendiente de confirmar$|Último ictus isquémico\.|Último AIT\.|Inicio de anticoagulación sin AVK previo declarado\.)/.test(note)){
+      background.push(note);
+    } else if (/^(FinACAF\.|Ictus posterior al periodo basal\.|Necesidad de tratamiento farmacológico de la HTA\.|Referencia educativa frente a warfarina\.|Sin estimaciones específicas para la pauta|Los plazos de exclusión de los ensayos|Revisión de AVK\. Se omiten|\* (ARISTOTLE|RE-LY|ENGAGE AF|ROCKET AF))/.test(note) || Object.values(trialEffects).includes(note)){
+      evidence.push(note);
+    } else if (note.startsWith('Factores HAS-BLED.') && view.actions?.length){
+      for (const action of view.actions) {
+        if (action === 'Edad >65 años. Individualizar el seguimiento.') {
+          background.push(action);
+          if (!view.urgent) checks.push('Individualizar el seguimiento por la edad.');
+        } else factors.push(action);
+      }
+    } else if (note.startsWith('HAS-BLED elevado.')){
+      factors.unshift(note);
+    } else if (note.startsWith('Opciones disponibles sin orden de preferencia.') || note.startsWith('En FA elegible se prefieren en general los ACOD')){
+      drugs.push(note);
+    } else if (note.startsWith('Estrategias a evitar:') || note.startsWith('Estrategia indicada:')){
+      alerts.unshift(note);
+    } else if (/^(Apixabán|Dabigatrán|Edoxabán|Rivaroxabán|VKA) — |interacci[oó]n|contraindicad|evitar |⚠/i.test(note)){
+      alerts.push(note);
+    } else checks.push(note);
+  }
+  for (const [reason,names] of reasons) {
+    alerts.push([...names].join(', ') + ' — ' + reason);
+  }
+  if (!stopped && view.offer && !special.valvular) drugs.unshift(view.title + ' · ' + report.bestName);
+  if (!stopped && !special.procedure && !special.strokeTiming && !special.valvular) plan.push(...checks.splice(0));
+  section(view.urgent ? 'Actuación inmediata' : special.procedure ? 'Procedimiento y continuidad' : stopped ? 'Conducta y precauciones' : 'Conducta recomendada',plan);
+  section('Precauciones del tratamiento',alerts);
+  section('Riesgo de sangrado · HAS-BLED ' + scores.hasbled,factors);
+  section('Otros aspectos que revisar',checks);
+  section('Antecedentes y criterios',background,true);
+  section('Evidencia y límites de los ensayos',evidence,true);
+  section('Detalles del tratamiento',drugs,true);
+  root.replaceChildren(fragment);
+  source.setAttribute('inert','');
 }
 
 function enableReport(){
@@ -3607,7 +3765,7 @@ if (restrictedPlan && (special.ablation || special.cardioversion))
   return parts.join(' ');
 }
 
-function showSafetyStop(report) {
+function showSafetyStop(report, actions) {
   const {special, noOAC_byHighBleed} = report;
   const afReview = special.afReview;
   const urgent = special.activeBleed || (special.valvular && noOAC_byHighBleed);
@@ -3722,6 +3880,7 @@ if (special.strokeTiming) parts.push(special.strokeTiming);
   report.notes.forEach(t => appendClinicalNote(t));
   document.getElementById('doseSection').style.display = 'none';
   __lastReport = {...report,bestName:title,noOAC:noOAC_byHighBleed,doses:[]};
+  presentAdvice(__lastReport, {title, parts, urgent, actions});
   enableReport();
 }
 
@@ -3998,7 +4157,7 @@ if (blocked) {
   if (noOAC_byHighBleed && !special.activeBleed && !special.valvular && !noOAC_byLowRisk)
     report.notes.push('Si la contraindicación es persistente, valorar alternativas en un centro especializado tras estudiar el mecanismo embólico y las demás indicaciones de anticoagulación.');
 };
-if (blocked) return showSafetyStop(report);
+if (blocked) return showSafetyStop(report, actions);
   const deferPreference = vkaReview || (age >= 75 && special.polypharm) || special.hepaticCheck || special.ichRisk || special.congenital || special.atrialClot || special.obstetricAPS;
 const noOAC = noOAC_byLowRisk;
 
@@ -4653,6 +4812,7 @@ document.getElementById('clinicalExplanation').innerHTML =
   __lastReport = {...report, noOAC,
     bestName, avoidedGlobal:excluded, notes:safetyNotes, doses,
   clinicalState:{anticoagulationIndicated:offer && (!considerOAC_byBorderline || special.valvular),bestStrategy:bestName}};
+presentAdvice(__lastReport, {title, summary, warning, offer, actions});
 enableReport();
 }
 
