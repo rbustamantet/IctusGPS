@@ -1410,6 +1410,7 @@ una comparación educativa de ensayos. Revisa las precauciones y la posología. 
 </select>
 <div id="cohortContext" hidden>
 <label class="row"><input type="checkbox" id="incidentAF">Primer diagnóstico de FA hace entre 14 días y un año, sin anticoagulación oral desde el año anterior al diagnóstico</label>
+<label class="row"><input type="checkbox" id="sameBaseline">Al diagnóstico tenía al menos 20 años y el mismo CHA₂DS₂-VA que ahora (verificar edad y factores de riesgo iniciales)</label>
 <small class="muted">Solo para mostrar la referencia poblacional FinACAF. Los 14 días son un criterio del estudio y no indican cuándo iniciar el tratamiento.</small>
 </div>
         <div class="sep"></div>
@@ -1450,7 +1451,7 @@ for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo (especificar tip
               Edad&gt;65 años</label> <label class="row" for="hDrugs"><input
                 id="hDrugs" type="checkbox"> Fármacos (antiagregantes,
               AINEs...)</label> <label class="row" for="hAlcohol"><input
-                id="hAlcohol" type="checkbox"> Consumo excesivo de alcohol (p. ej., &gt;14 unidades semanales con repercusión clínica)</label> </div>
+                id="hAlcohol" type="checkbox"> Consumo excesivo o abuso de alcohol (valorar cantidad y repercusión clínica según ESC 2020)</label> </div>
         </div>
         <div class="sep"></div>
         <h3 style="margin:0 0 6px;">Condiciones clínicas especiales</h3>
@@ -1603,6 +1604,7 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
 </div>
 
 <div>
+<label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas &gt;2 veces el límite superior normal (revisión de dabigatrán, independiente de HAS-BLED)</label>
 <label class="row" for="condActiveBleed"><input id="condActiveBleed" type="checkbox"> Sangrado mayor activo o no controlado</label>
 <div class="muted" id="urgentBleed" role="alert" hidden>⚠️ Sangrado mayor activo. Atención urgente. No esperar al cálculo para actuar.</div>
 <div class="row infoRow">
@@ -3126,7 +3128,7 @@ childC: document.getElementById('condChildC').checked,
 
   const afContext = fieldContext();
   special.afReview = afContext === 'clinical' ? '' : afContext || 'pending';
-  special.hepaticCheck = flags.hLiver;
+  special.hepaticCheck = flags.hLiver || marked('hepaticEnzymes');
 const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ichPrev;
   const useScore = !special.afReview && !special.valvular && !highEmbolicOverride;
   const noOAC_byLowRisk = useScore && vasc.va === 0;
@@ -3140,7 +3142,7 @@ const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ich
   const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
     marked('cEmbolism') && !marked('cTIA') && !marked('cStroke') ? 'FinACAF no establece una tasa específica para embolia arterial extracraneal aislada.' :
     vasc.va >= 6 ? 'VA de 6 a 8. Se omite la tasa por la incertidumbre de estos estratos en FinACAF.' :
-    !marked('incidentAF') || flags.hLabileINR ? 'Sin referencia FinACAF por historia de anticoagulación o contexto de primer diagnóstico no confirmado.' : '';
+    !marked('incidentAF') || !marked('sameBaseline') || flags.hLabileINR ? 'Sin referencia FinACAF. No se cumplen o no se han confirmado los criterios de la cohorte al diagnóstico y durante el seguimiento.' : '';
   const reference = outsideModel || cohortLimit ? null : strokeCohort[vasc.va];
 
 
@@ -3193,6 +3195,7 @@ const report = {
       special.childC && 'insuficiencia hepática grave'].filter(Boolean);
     if (reasons.length) report.notes.unshift('⚠️ Dronedarona contraindicada por ' + reasons.join(' y ') + '. Revisar de forma prioritaria con el prescriptor. Esta alerta afecta al antiarrítmico y no contraindica por sí sola la anticoagulación.');
   }
+  if (marked('hepaticEnzymes')) report.notes.push('Enzimas hepáticas superiores a 2 veces el límite normal. Dabigatrán no recomendado. Este dato aislado no suma un punto en HAS-BLED.');
 const contextLabels = {
   cStroke:'Ictus isquémico previo', cTIA:'AIT previo', cEmbolism:'Embolia arterial sistémica',
   hemStroke:'Ictus hemorrágico previo', condICHprev:'Hemorragia intracraneal previa con riesgo de recurrencia inaceptable',
@@ -3218,6 +3221,7 @@ const noOAC = noOAC_byLowRisk;
 
       // Reglas clínicas
   const {prefer,avoid,notes}=buildClinicalRules({crcl,age,special,weightKg,hasbled,interactions});
+  if (marked('hepaticEnzymes')) avoid.Dabigatrán.add('Enzimas hepáticas superiores a 2 veces el límite normal. Uso no recomendado.');
 // Las estimaciones no se extrapolan entre pautas. La misma decisión de dosis
 // controla las celdas que se muestran y la posología al final del informe.
 const candidates = new Set(STRATS.filter(name=>name !== 'No ACO' && !avoid[name].size));
@@ -3246,10 +3250,11 @@ const hasAvoid = avoid?.[name] && avoid[name].size > 0;
     const severity = {'—':0,'Preferible':1,'Aceptable':2,'Considerar':2,'Precaución':3,'Obligatorio':4,'Evitar':5};
     function addCondition(next) {
       const current = adequacy;
-      if (!current || current.label === '—' || next.label === 'Evitar') {
+      if (!current || current.label === '—') {
         adequacy = next;
         return;
       }
+      if (current.tooltip === next.tooltip && current.label === next.label) return;
       const strongest = severity[next.label] >= severity[current.label] ? next : current;
       const reasons = new Set([current.tooltip,next.tooltip].filter(Boolean));
       adequacy = {...strongest,tooltip:[...reasons].join(' · ')};
@@ -4579,6 +4584,7 @@ const patientForm = document.getElementById('age').form;
 function syncCohortContext(){
   const show = fieldContext() === 'clinical' && !marked('hLabileINR');
   document.getElementById('cohortContext').hidden = !show;
+  if (!show) document.getElementById('sameBaseline').checked = false;
   if (!show) document.getElementById('incidentAF').checked = false;
 }
 syncCohortContext();
