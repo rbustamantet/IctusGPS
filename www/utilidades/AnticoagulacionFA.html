@@ -1405,6 +1405,7 @@ body {
     <option value="restore">Restablecer la clasificación anterior</option>
     <option value="pending">Mantener hepatopatía pendiente de clasificación</option>
     <option value="correct">Confirmo que el antecedente de cirrosis era incorrecto</option>
+    <option value="correctManual" hidden disabled>Cirrosis incorrecta; retirar también la disfunción hepática de HAS-BLED registrada manualmente</option>
   </select>
   <small class="muted">HAS-BLED provisional. Confirme el antecedente o seleccione una clase Child-Pugh antes de valorar la pauta.</small>
 </div>
@@ -2345,14 +2346,18 @@ function updateLiverGrade(id){
   const decision = field('liverDecision');
   const b = field('condChildB'), c = field('condChildC');
   if (id === 'liverDecision') {
-    if (!['restore','correct'].includes(decision.value)) return;
-    liverGrade = decision.value === 'restore' ? priorGrade : '';
+    const choice = decision.value;
+    decision.value = '';
+    if (!['restore','correct','correctManual'].includes(choice) || panel.hidden) return;
+    // Solo retirar el criterio manual de HAS-BLED si se corrige expresamente.
+    // La analítica y la coagulopatía documentadas se conservan.
+    if (choice === 'correctManual') manualLiver = false;
+    liverGrade = choice === 'restore' ? priorGrade : '';
     b.checked = liverGrade === 'B';
     c.checked = liverGrade === 'C';
     if (liverGrade) type.value = liverGrade === 'A' ? 'A' : '';
     priorGrade = '';
     panel.hidden = true;
-    decision.value = '';
     return;
   }
   if (id === 'condChildB' && b.checked) c.checked = false;
@@ -2361,11 +2366,16 @@ function updateLiverGrade(id){
   const next = c.checked ? 'C' : b.checked ? 'B' : type.value === 'A' ? 'A' : '';
   if (liverGrade === next) return;
   if (next) {
-    priorGrade = liverGrade;
+    priorGrade = '';
     panel.hidden = true;
   } else {
-    priorGrade = priorGrade || liverGrade;
+    priorGrade = liverGrade;
     decision.querySelector('[value="restore"]').textContent = 'Restablecer Child-Pugh ' + priorGrade;
+    const correctManual = decision.querySelector('[value="correctManual"]');
+    correctManual.hidden = correctManual.disabled = !manualLiver;
+    decision.querySelector('[value="correct"]').textContent = manualLiver
+      ? 'Cirrosis incorrecta; conservar la disfunción hepática de HAS-BLED registrada manualmente'
+      : 'Confirmo que el antecedente de cirrosis era incorrecto';
     panel.hidden = false;
   }
   liverGrade = next;
@@ -3463,9 +3473,9 @@ function atrialClotPlan(s){
   const pending = planned.concat(unknown);
   if (pending.length) lines.push('Aplazar ' + (pending.length > 1 ? 'los procedimientos electivos pendientes (ablación y cardioversión)' :
     'la ' + pending[0] + ' electiva' + (unknown.length ? ' si sigue pendiente' : '')) + ' hasta documentar por imagen la resolución del trombo.');
-  if (!s.ablation && !s.cardioversion)
+  if (!pending.length)
     lines.push('Si se prevé una ablación o cardioversión electiva, aplazarla hasta confirmar por imagen la resolución del trombo.');
-  if (pending.includes('cardioversión') || (!s.ablation && !s.cardioversion))
+  if (pending.includes('cardioversión') || !pending.length)
     lines.push('Si se plantea cardioversión electiva y es seguro anticoagular, repetir la ecocardiografía transesofágica tras al menos 4 semanas de anticoagulación terapéutica.');
   return lines.join(' ');
 }
@@ -5783,7 +5793,7 @@ if (['postBaselineStroke','cStroke'].includes(id)) syncCohortContext();
   }
 
   if (id === 'afContext' || id === 'incidentAF') syncCohortContext();
-  if (id === 'hLiver') manualLiver = event.target.checked;
+  if (id === 'hLiver' && !event.target.disabled) manualLiver = event.target.checked;
   if (id === 'boosterType') document.getElementById('antiviralPartner').selectedIndex = 0;
   if (id === 'rheumaticMS') syncMitralArea();
   if (id === 'hBleed' && !event.target.disabled) manualBleed = event.target.checked;
