@@ -1363,10 +1363,8 @@ body {
             farmacológicas</b> y pulsa <span class="pill okb">Calcular</span>.
           Calcula <b>CHA<sub>2</sub>DS<sub>2</sub>-VASc</b>, <b>CHA<sub>2</sub>DS<sub>2</sub>-VA</b>,
           <b>HAS-BLED</b>, <b>ClCr (Cockcroft–Gault)</b> y muestra
-          comparativa de eficacia/seguridad. Aplica reglas de <span
-            class="pill ok">preferencia</span>🆚<span class="pill okr">evitación</span>
-          por escenarios clínicos y sugiere posología resaltando la <span
-            class="doseTag">dosis reducida</span> cuando proceda. </p>
+una comparación educativa de ensayos. Revisa las precauciones y la posología. La etiqueta
+<span class="doseTag">Dosis reducida</span> identifica ajustes de dosis.</p>
       </div>
       <!-- Datos del paciente -->
       <form autocomplete="off">
@@ -1402,7 +1400,19 @@ body {
               </select>
             </div>
           </div>
-        </div>
+</div>
+<label for="afContext">Documentación de la FA</label>
+<select id="afContext">
+<option value="">Selecciona el contexto…</option>
+<option value="clinical">FA clínica confirmada</option>
+<option value="subclinical">FA subclínica detectada por dispositivo</option>
+<option value="pending">Detección pendiente de confirmar</option>
+</select>
+<div id="cohortContext" hidden>
+<label class="row"><input type="checkbox" id="incidentAF">Primer diagnóstico de FA hace entre 14 días y un año, sin anticoagulación oral desde el año anterior al diagnóstico</label>
+<label class="row"><input type="checkbox" id="sameBaseline">Al diagnóstico tenía al menos 20 años y el mismo CHA₂DS₂-VA que ahora (verificar edad y factores de riesgo iniciales)</label>
+<small class="muted">Solo para mostrar la referencia poblacional FinACAF. Los 14 días son un criterio del estudio y no indican cuándo iniciar el tratamiento.</small>
+</div>
         <div class="sep"></div>
         <div class="grid g-2">
           <div> <label>CHA<sub>2</sub>DS<sub>2</sub>-VA/CHA<sub>2</sub>DS<sub>2</sub>-VASc</label>
@@ -1412,7 +1422,7 @@ body {
               class="row" for="cAge75"><input id="cAge75"
                 type="checkbox"> Edad≥75 años (2 pt)</label> <label
               class="row" for="cCongest"><input id="cCongest"
-                type="checkbox"> Insuficiencia cardiaca/disfunción VI</label>
+type="checkbox"> Insuficiencia cardiaca clínica con cualquier FEVI o disfunción asintomática con FEVI ≤40 %</label>
 <label class="row"><input id="cStroke" type="checkbox"> Ictus isquémico previo</label>
 <label class="row"><input id="cTIA" type="checkbox"> AIT previo</label>
 <label class="row"><input id="cEmbolism" type="checkbox"> Embolia arterial sistémica previa</label>
@@ -1421,27 +1431,27 @@ body {
 <label class="row" for="cDiab"><input
                 id="cDiab" type="checkbox"> Diabetes</label> <label
               class="row" for="cVasc"><input id="cVasc" type="checkbox">
-type="checkbox"> Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</label> </div>
+Enfermedad coronaria (IAM, angina, revascularización o enfermedad significativa), arterial periférica o placa aórtica compleja</label> </div>
           <div> <label>HAS-BLED</label> <label class="row" for="hHTN"><input
                 id="hHTN" type="checkbox"> HTA (TAS&gt;160 mmHg)</label>
 <div id="htnClarify" hidden><label class="row"><input id="isolatedBP" type="checkbox"> TAS elevada aislada, sin HTA confirmada ni tratamiento antihipertensivo</label></div>
 <label class="row" for="hRenal"><input id="hRenal" type="checkbox" disabled
  title="Diálisis, trasplante renal o creatinina sérica >200 µmol/L"> Disfunción renal (automática)</label> <label class="row"
               for="hLiver"><input id="hLiver" type="checkbox">
-              Disfunción hepática</label> <label class="row"
+Disfunción hepática (cirrosis o bilirrubina &gt;2 veces el límite superior normal con AST, ALT o fosfatasa alcalina &gt;3 veces dicho límite)</label> <label
 for="hStroke"><input id="hStroke" type="checkbox"> Ictus previo (especificar tipo)</label>
 <label class="row"><input id="hemStroke" type="checkbox"> Ictus hemorrágico previo</label>
 <small class="muted" id="strokeClarify" hidden>Indique ictus isquémico en la escala embólica o hemorrágico en HAS-BLED.</small>
 <label class="row"><input id="hBleed" type="checkbox"> Sangrado mayor previo o predisposición</label>
 <small class="muted" id="bleedInfo" hidden>Antecedente hemorrágico contabilizado una sola vez en el criterio B.</small>
             <label class="row" for="hLabileINR"><input id="hLabileINR"
-                type="checkbox"> INR lábil (si en VKA)</label> <label
+                type="checkbox"> INR lábil (tiempo en rango terapéutico &lt;60 % con AVK)</label> <label
               class="row" for="hElder"><input id="hElder"
                 title="Autorrelleno si edad &gt;65 años" type="checkbox">
               Edad&gt;65 años</label> <label class="row" for="hDrugs"><input
                 id="hDrugs" type="checkbox"> Fármacos (antiagregantes,
               AINEs...)</label> <label class="row" for="hAlcohol"><input
-                id="hAlcohol" type="checkbox"> Alcohol</label> </div>
+                id="hAlcohol" type="checkbox"> Consumo excesivo o abuso de alcohol (valorar cantidad y repercusión clínica según ESC 2020)</label> </div>
         </div>
         <div class="sep"></div>
         <h3 style="margin:0 0 6px;">Condiciones clínicas especiales</h3>
@@ -1594,6 +1604,7 @@ Hemorragia intracraneal previa con riesgo de recurrencia inaceptable
 </div>
 
 <div>
+<label class="row"><input id="hepaticEnzymes" type="checkbox"> Enzimas hepáticas &gt;2 veces el límite superior normal (revisión de dabigatrán, independiente de HAS-BLED)</label>
 <label class="row" for="condActiveBleed"><input id="condActiveBleed" type="checkbox"> Sangrado mayor activo o no controlado</label>
 <div class="muted" id="urgentBleed" role="alert" hidden>⚠️ Sangrado mayor activo. Atención urgente. No esperar al cálculo para actuar.</div>
 <div class="row infoRow">
@@ -1946,7 +1957,7 @@ Otra cardiopatía de alto riesgo con indicación confirmada por FA
 <td class="subtle" colspan="10">1 ARISTOTLE · 2 RE-LY (150 mg) · 3 ENGAGE AF (régimen alto) · 4 ROCKET AF. <b>E</b> ictus o embolia sistémica, <b>S</b> sangrado mayor. Tasas por 100 personas-año de cada ensayo frente a su propio control con warfarina (AVK). Δ indica ACOD menos control, sin inferir significación. Intervalos de toma en horas.</td>
             </tr>
             <tr>
-<td class="subtle2" colspan="10" id="modelNote">Datos poblacionales de ensayos diferentes. Comparar solo dentro de cada fila. No predicen el resultado individual ni demuestran superioridad entre ACOD. El guion indica que el dato no procede o se omite. Sin clasificación por beneficio neto.</td>
+<td class="subtle2" colspan="10" id="modelNote">Datos poblacionales de ensayos diferentes. No se ha comprobado si el paciente cumple los criterios de inclusión. Comparar solo dentro de cada fila frente a warfarina. Las diferencias de tasas son descriptivas y no predicen el beneficio individual. El guion indica un dato omitido o no aplicable.</td>
             </tr>
           </tfoot>
         </table>
@@ -2256,8 +2267,10 @@ function readPatient(){
   return {age,sex,weight,wUnit,kg,scr,scrUnit,errors};
 }
 
+function fieldContext(){return document.getElementById('afContext').value;}
 function validateRequiredInputs(){
   const {errors} = readPatient();
+  if (!fieldContext() && !marked('condActiveBleed')) errors.push('seleccionar el contexto de la FA');
   if (marked('hStroke') && !strokeKnown()) errors.push('especificar si el ictus previo fue isquémico o hemorrágico');
   if (marked('hHTN') && !marked('cHTN') && !marked('isolatedBP')) errors.push('confirmar HTA en la escala embólica o indicar que la TAS elevada fue aislada');
   const text = errors.length ? 'Revisa los datos. Se requiere ' + errors.join(', ') + '.' : '';
@@ -2279,6 +2292,13 @@ const trialData = {
   'Dabigatrán':  ['RE-LY 150 mg',2,1.11,1.71,3.32,3.57],
   'Edoxabán':    ['ENGAGE AF régimen alto',3,1.57,1.80,2.75,3.43],
   'Rivaroxabán': ['ROCKET AF',4,2.1,2.4,3.6,3.4]
+};
+// Eficacia por intención de tratar, seguridad según el análisis de cada estudio.
+const trialEffects = {
+  'Apixabán':'ARISTOTLE. Ictus o embolia HR 0,79 (0,66–0,95). Sangrado mayor HR 0,69 (0,60–0,80).',
+  'Dabigatrán':'RE-LY 150 mg. Ictus o embolia RR 0,65 (0,52–0,81). Sangrado mayor RR 0,93 (0,81–1,07).',
+  'Edoxabán':'ENGAGE AF. Ictus o embolia HR 0,87 (IC 97,5 % 0,73–1,04). Sangrado mayor HR 0,80 (0,71–0,91).',
+  'Rivaroxabán':'ROCKET AF. Ictus o embolia HR 0,88 (0,74–1,03). Sangrado mayor HR 1,04 (0,90–1,20).'
 };
     const STRATS=["No ACO","VKA","Apixabán","Dabigatrán","Edoxabán","Rivaroxabán"];
 
@@ -2408,6 +2428,8 @@ const DRUG_INTERACTIONS = {
 
   dronedarona: {
   pgpInhibitor: true,
+    vkaAffectsINR: true,
+    vkaNote: "Dronedarona con AVK. Monitorizar estrechamente el INR tras iniciar dronedarona por riesgo de elevación significativa.",
   avoid: {
     "Dabigatrán": "Contraindicado con dronedarona",
     "Rivaroxabán": "Evitar con dronedarona por falta de datos clínicos de seguridad"
@@ -2416,16 +2438,16 @@ const DRUG_INTERACTIONS = {
   edoxabanReduce: true,
 
   notes: [
-      "Dronedarona. Inhibe la P-gp. Revisar las exclusiones y la reducción de edoxabán si es elegible."
+      "Dronedarona. Inhibe la P-gp. Revisar la medicación concomitante y las interacciones."
   ]
 },
 
   quinidina: {
   pgpInhibitor: true,
-  avoid: { "Dabigatrán": "Quinidina aumenta exposición de dabigatrán" },
+
 
   notes: [
-      "Quinidina. La inhibición de P-gp puede aumentar la exposición a dabigatrán y edoxabán."
+      "Quinidina. Puede aumentar la exposición a dabigatrán y edoxabán. Revisar función renal, riesgo hemorrágico y otros inhibidores de P-gp. La quinidina por sí sola no requiere reducir la dosis."
   ]
 },
 
@@ -2687,17 +2709,11 @@ const notes = [];
   }
   // Función renal
   if (isFinite(crcl)){
-    if (crcl < 15){
-
-    } else if (crcl >= 15 && crcl < 30){
+    if (crcl >= 15 && crcl < 30){
     prefer.Apixabán.add("ClCr entre 15 y menos de 30 mL/min, con ajuste renal");
     avoid.Dabigatrán.add("ClCr inferior a 30 mL/min");
     notes.push("ClCr inferior a 30 mL/min. Revisar la función renal y las restricciones de cada fármaco.");
-    } else if (crcl > 95){
-
-
-
-}
+    }
   }
 
   // GI, ICH, valvular, etc. (igual que ya tenías)
@@ -2908,7 +2924,7 @@ if (!isAvoided("Dabigatrán")) {
   const dabAvoid =
     (isFinite(crcl) && crcl < 30);
 
-  if (!dabAvoid) {
+    if (!dabAvoid && !special.hepaticCheck) {
       // Ficha técnica AEMPS, sección 4.2. Diferenciar reducción recomendada y opcional.
       const reduce = age >= 80 || special.dabigatranReduce;
       const reasons = [
@@ -3011,6 +3027,7 @@ function appendClinicalNote(text, label = '') {
 
 function showSafetyStop(report) {
   const {special, noOAC_byHighBleed} = report;
+  const afReview = special.afReview;
   const urgent = special.activeBleed || (special.valvular && noOAC_byHighBleed);
   const title = special.activeBleed ? 'Sangrado mayor activo. Atención urgente' :
     urgent ? 'Valoración especializada urgente' :
@@ -3019,7 +3036,8 @@ function showSafetyStop(report) {
     special.dialysis ? 'Diálisis. Valoración especializada' :
     special.apsReview ? 'SAF. Valoración por Hematología' :
     special.hemStroke ? 'Ictus hemorrágico previo. Valoración neurovascular' :
-    'ClCr inferior a 15 mL/min. Valoración por Nefrología';
+    special.renalReview ? 'ClCr inferior a 15 mL/min. Valoración por Nefrología' :
+    afReview === 'subclinical' ? 'FA subclínica. Decisión individualizada' : 'Confirmar el diagnóstico de FA';
   const parts = [];
   if (noOAC_byHighBleed) {
     parts.push('La contraindicación hemorrágica tiene prioridad sobre la puntuación embólica.');
@@ -3027,6 +3045,9 @@ function showSafetyStop(report) {
       ' atención urgente, interrumpir temporalmente el anticoagulante en curso (AVK o ACOD), controlar el foco y valorar reversión según gravedad, fármaco, última dosis y protocolo local.');
     parts.push('Reevaluar el inicio o reinicio solo tras controlar la causa y valorar los riesgos con el equipo especialista.');
   }
+  if (afReview === 'subclinical') parts.push('Confirmar el trazado y valorar la duración y carga de los episodios, el riesgo embólico y el sangrado. La escala aislada no establece la indicación de anticoagulación en FA subclínica.');
+  if (afReview === 'pending') parts.push('Revisar el trazado con un profesional antes de aplicar las recomendaciones de FA clínica.');
+  if (afReview && (special.valvular || special.structural.length)) parts.push('Revisar de forma independiente otras posibles indicaciones de anticoagulación. No modificar tratamientos existentes basándose en esta detección.');
   if (special.hemStroke) parts.push('Antes de iniciar o reiniciar anticoagulación, revisar con Neurología la fecha, localización, causa, neuroimagen y riesgo de recurrencia. El antecedente aislado no implica una contraindicación permanente.');
   if (special.renalReview) parts.push('ClCr inferior a 15 mL/min. Evitar ACOD y valorar con Nefrología la indicación y los riesgos de un AVK.');
   if (special.valvular) parts.push(special.vkaReason + '. Revisar con el equipo especialista la indicación de AVK a largo plazo.');
@@ -3105,16 +3126,24 @@ childC: document.getElementById('condChildC').checked,
 
       const highEmbolicOverride = special.highEmbolicFA === true;
 
+  const afContext = fieldContext();
+  special.afReview = afContext === 'clinical' ? '' : afContext || 'pending';
+  special.hepaticCheck = flags.hLiver || marked('hepaticEnzymes');
 const noOAC_byHighBleed = special.activeBleed || special.noOACabs || special.ichPrev;
-const noOAC_byLowRisk = !special.valvular && !highEmbolicOverride && vasc.va === 0;
-const considerOAC_byBorderline = !special.valvular && !highEmbolicOverride && vasc.va === 1;
+  const useScore = !special.afReview && !special.valvular && !highEmbolicOverride;
+  const noOAC_byLowRisk = useScore && vasc.va === 0;
+  const considerOAC_byBorderline = useScore && vasc.va === 1;
   const {crcl,scr_mgdl}=calcCrCl(age,sex,isFinite(weight)?weight:NaN,wUnit,scr,scrUnit);
   special.renalReview = !special.dialysis && Number.isFinite(crcl) && crcl < 15;
   const blocked = noOAC_byHighBleed || special.dialysis || special.childC || special.apsReview ||
-    special.hemStroke || special.renalReview;
+    special.hemStroke || special.renalReview || Boolean(special.afReview);
   const outsideModel = blocked || special.valvular || highEmbolicOverride || special.childB ||
     special.ichRisk || crcl < 30;
-  const reference = outsideModel ? null : strokeCohort[vasc.va];
+  const cohortLimit = age < 20 ? 'FinACAF excluyó a menores de 20 años.' :
+    marked('cEmbolism') && !marked('cTIA') && !marked('cStroke') ? 'FinACAF no establece una tasa específica para embolia arterial extracraneal aislada.' :
+    vasc.va >= 6 ? 'VA de 6 a 8. Se omite la tasa por la incertidumbre de estos estratos en FinACAF.' :
+    !marked('incidentAF') || !marked('sameBaseline') || flags.hLabileINR ? 'Sin referencia FinACAF. No se cumplen o no se han confirmado los criterios de la cohorte al diagnóstico y durante el seguimiento.' : '';
+  const reference = outsideModel || cohortLimit ? null : strokeCohort[vasc.va];
 
 
 const interactions = getSelectedInteractions();
@@ -3134,9 +3163,8 @@ document.getElementById('renalDetail').textContent = special.dialysis ? 'Diális
     crcl === 50 ? '=50' : crcl <= 95 ? '>50 y ≤95' : '>95') + ' mL/min';
   document.getElementById('riskDetail').textContent = outsideModel ?
     'No se estiman tasas anuales ni beneficio neto en este escenario especial.' :
-    (reference ? 'FinACAF 2017–2018. IC del 95 % de la tasa de ictus por 100 personas-año de la cohorte (' +
-      fmt(reference[1],1) + '–' + fmt(reference[2],1) + '). No es una probabilidad individual.' :
-      'VA de 6 a 8. Se omite la tasa por la incertidumbre de estos estratos en FinACAF.') +
+    (reference ? 'FinACAF 2017–2018. FA de nuevo diagnóstico, sin ACO. Desde el día 14 hasta un máximo de un año desde el diagnóstico. IC del 95 % de la tasa por 100 personas-año (' +
+      fmt(reference[1],1) + '–' + fmt(reference[2],1) + '). No es una probabilidad individual ni una pauta de inicio.' : cohortLimit) +
     ' HAS-BLED orienta la revisión de factores de sangrado, sin asignar un porcentaje personal.';
 const report = {
   ts:new Date().toISOString(), inputs:{age,sex,weight,weightUnit:wUnit,scr,scrUnit,weightKg},
@@ -3145,6 +3173,29 @@ const report = {
   special,interactions,noOAC_byLowRisk,noOAC_byHighBleed,considerOAC_byBorderline,
   notes:interactions.map(id=>DRUG_INTERACTIONS[id]?.vkaNote).filter(Boolean)
 };
+  const afLabel = {clinical:'FA clínica confirmada',subclinical:'FA subclínica detectada por dispositivo',pending:'Detección pendiente de confirmar'};
+  report.notes.push(afLabel[afContext] || 'Contexto de FA sin confirmar');
+  if (marked('cStroke')) report.notes.push('Ictus isquémico. La indicación a largo plazo no fija el momento de inicio. Si es reciente, individualizar según tamaño, gravedad, neuroimagen y transformación hemorrágica.');
+  const bleedingActions = {
+    hHTN:'TAS >160 mmHg. Confirmar cifras y optimizar el control de la presión arterial.',
+    hRenal:'Disfunción renal. Reevaluar función renal y posología.',
+    hLiver:'Disfunción hepática. Comprobar función hepática, plaquetas y coagulopatía.',
+    hStroke:'Ictus previo. Revisar tipo y fecha del evento.',
+    hBleed:'Sangrado mayor previo o predisposición. Evaluar la causa y corregir factores reversibles.',
+    hLabileINR:'INR lábil. Revisar tiempo en rango terapéutico, adherencia e interacciones del AVK.',
+    hElder:'Edad >65 años. Individualizar el seguimiento.',
+    hDrugs:'Antiagregantes o AINE. Revisar la necesidad de uso concomitante.',
+    hAlcohol:'Consumo excesivo de alcohol. Cuantificarlo y abordar su reducción.'
+  };
+  const actions = Object.entries(bleedingActions).filter(([id])=>flags[id]).map(([,action])=>action);
+  if (actions.length) report.notes.push('Factores HAS-BLED. ' + actions.join(' '));
+  if (interactions.includes('dronedarona')) {
+    const reasons = [flags.cCongest && 'insuficiencia cardiaca o disfunción sistólica ventricular izquierda',
+      (special.dialysis || crcl < 30) && 'insuficiencia renal grave (ClCr inferior a 30 mL/min)',
+      special.childC && 'insuficiencia hepática grave'].filter(Boolean);
+    if (reasons.length) report.notes.unshift('⚠️ Dronedarona contraindicada por ' + reasons.join(' y ') + '. Revisar de forma prioritaria con el prescriptor. Esta alerta afecta al antiarrítmico y no contraindica por sí sola la anticoagulación.');
+  }
+  if (marked('hepaticEnzymes')) report.notes.push('Enzimas hepáticas superiores a 2 veces el límite normal. Dabigatrán no recomendado. Este dato aislado no suma un punto en HAS-BLED.');
 const contextLabels = {
   cStroke:'Ictus isquémico previo', cTIA:'AIT previo', cEmbolism:'Embolia arterial sistémica',
   hemStroke:'Ictus hemorrágico previo', condICHprev:'Hemorragia intracraneal previa con riesgo de recurrencia inaceptable',
@@ -3170,6 +3221,7 @@ const noOAC = noOAC_byLowRisk;
 
       // Reglas clínicas
   const {prefer,avoid,notes}=buildClinicalRules({crcl,age,special,weightKg,hasbled,interactions});
+  if (marked('hepaticEnzymes')) avoid.Dabigatrán.add('Enzimas hepáticas superiores a 2 veces el límite normal. Uso no recomendado.');
 // Las estimaciones no se extrapolan entre pautas. La misma decisión de dosis
 // controla las celdas que se muestran y la posología al final del informe.
 const candidates = new Set(STRATS.filter(name=>name !== 'No ACO' && !avoid[name].size));
@@ -3193,7 +3245,20 @@ const hasAvoid = avoid?.[name] && avoid[name].size > 0;
 
 
 
-let adequacy;
+    let adequacy;
+    // Conservar los motivos concurrentes y la precaución de mayor intensidad.
+    const severity = {'—':0,'Preferible':1,'Aceptable':2,'Considerar':2,'Precaución':3,'Obligatorio':4,'Evitar':5};
+    function addCondition(next) {
+      const current = adequacy;
+      if (!current || current.label === '—') {
+        adequacy = next;
+        return;
+      }
+      if (current.tooltip === next.tooltip && current.label === next.label) return;
+      const strongest = severity[next.label] >= severity[current.label] ? next : current;
+      const reasons = new Set([current.tooltip,next.tooltip].filter(Boolean));
+      adequacy = {...strongest,tooltip:[...reasons].join(' · ')};
+    }
 
 if (special.valvular) {
 
@@ -3254,11 +3319,11 @@ if (
   adequacy.label === "Preferible" &&
   !special.valvular
 ) {
-  adequacy = {
+  addCondition({
     label: "Aceptable",
     cls: "tagConsider",
     tooltip: "VKA puede ser la alternativa oral cuando la interacción desaconseja ACOD, pero la interacción también puede alterar el INR; requiere monitorización estrecha y ajuste de dosis."
-  };
+  });
 }
 
 // ================================================
@@ -3295,11 +3360,11 @@ if (
     );
   }
 
-  adequacy = {
+  addCondition({
     label: "Precaución",
     cls: "tagConsider",
     tooltip: precautionReasons.join(" ")
-  };
+  });
 }
 
 // ================================================
@@ -3311,11 +3376,11 @@ if (
   crcl > 95 &&
   adequacy.label !== "Evitar"
 ) {
-  adequacy = {
+  addCondition({
     label: "Precaución",
     cls: "tagConsider",
     tooltip: "ClCr >95 mL/min: posible menor eficacia relativa según advertencia FDA; valorar individualmente y preferir otra opción si es adecuada"
-  };
+  });
 }
 
 // ================================================
@@ -3326,11 +3391,11 @@ if (
   (name === "Rivaroxabán" || name === "Edoxabán" || name === "Dabigatrán") &&
   adequacy.label !== "Evitar"
 ) {
-  adequacy = {
+  addCondition({
     label: "Precaución",
     cls: "tagConsider",
-    tooltip: "Antecedente de HDA severa: usar con cautela; apixabán suele tener perfil digestivo más favorable. Valorar causa tratada, riesgo de recurrencia, protección digestiva e indicación embólica."
-  };
+    tooltip: "Antecedente de HDA severa: usar con cautela; Valorar causa tratada, riesgo de recurrencia, protección digestiva e indicación embólica."
+  });
 }
 
 // ================================================
@@ -3341,11 +3406,11 @@ if (
   name === "VKA" &&
   adequacy.label !== "Evitar"
 ) {
-  adequacy = {
+  addCondition({
     label: "Aceptable",
     cls: "tagConsider",
     tooltip: "Neoplasia GI/GU activa: VKA puede ser razonable si se desea monitorización y ajuste estrecho, aunque el INR puede ser difícil por tratamientos oncológicos, antibióticos, nutrición irregular o hepatopatía"
-  };
+  });
 }
 
 if (
@@ -3353,11 +3418,11 @@ if (
   (name === "Rivaroxabán" || name === "Edoxabán" || name === "Dabigatrán") &&
   adequacy.label !== "Evitar"
 ) {
-  adequacy = {
+  addCondition({
     label: "Precaución",
     cls: "tagConsider",
     tooltip: "Neoplasia GI/GU activa: usar con cautela por riesgo hemorrágico digestivo/genitourinario, procedimientos, trombocitopenia, mucositis o interacciones oncológicas. Si existe sangrado activo relevante o riesgo hemorrágico inaceptable, marcar contraindicación a ACO"
-  };
+  });
 }
 
 // ================================================
@@ -3368,11 +3433,11 @@ if (
   (name === "Apixabán" || name === "Rivaroxabán") &&
   adequacy.label !== "Evitar"
 ) {
-  adequacy = {
+  addCondition({
     label: "Precaución",
     cls: "tagConsider",
     tooltip: "Claritromicina: inhibidor potente de CYP3A4/P-gp; puede aumentar exposición de apixabán y rivaroxabán. Vigilar sangrado y valorar alternativa si tratamiento mantenido, fragilidad, ClCr reducido o alto riesgo hemorrágico."
-  };
+  });
 }
 
 // ================================================
@@ -3394,11 +3459,11 @@ if (
   (name === "Apixabán" || name === "Rivaroxabán") &&
   adequacy.label !== "Evitar"
 ) {
-  adequacy = {
+  addCondition({
     label: "Precaución",
     cls: "tagConsider",
     tooltip: "Diltiazem: inhibidor moderado de CYP3A4/P-gp; puede aumentar exposición de apixabán y rivaroxabán. Precaución reforzada por edad, ClCr reducido, HAS-BLED alto o riesgo hemorrágico."
-  };
+  });
 }
 
 // ================================================
@@ -3421,11 +3486,11 @@ if (
   name === "Dabigatrán" &&
   adequacy.label !== "Evitar"
 ) {
-  adequacy = {
+  addCondition({
     label: "Precaución",
     cls: "tagConsider",
     tooltip: "Amiodarona: inhibidor de P-gp; puede aumentar exposición de dabigatrán. Precaución reforzada por edad, ClCr bajo, bajo peso, HAS-BLED alto o riesgo hemorrágico."
-  };
+  });
 }
 
 // ================================================
@@ -3439,30 +3504,28 @@ if (
   azolesSelected &&
   name === "Edoxabán" &&
   adequacy.label !== "Evitar" &&
-  adequacy.label !== "Obligatorio" &&
-  adequacy.label !== "Preferible"
+  adequacy.label !== "Obligatorio"
 ) {
-  adequacy = {
+  addCondition({
     label: "Aceptable",
     cls: "tagConsider",
     tooltip: interactions.includes("ketoconazol")
       ? "Ketoconazol sistémico: edoxabán puede utilizarse con reducción de dosis según ficha técnica y vigilancia clínica."
       : "Itraconazol, posaconazol o voriconazol sistémicos: edoxabán puede considerarse con vigilancia clínica, sin reducción automática de dosis en la lógica de la calculadora."
-  };
+  });
 }
 
 if (
   azolesSelected &&
   name === "VKA" &&
   adequacy.label !== "Evitar" &&
-  adequacy.label !== "Obligatorio" &&
-  adequacy.label !== "Preferible"
+  adequacy.label !== "Obligatorio"
 ) {
-  adequacy = {
+  addCondition({
     label: "Aceptable",
     cls: "tagConsider",
     tooltip: "VKA puede utilizarse, pero los azoles sistémicos pueden aumentar de forma importante el INR; requiere monitorización muy estrecha y posible ajuste de dosis."
-  };
+  });
 }
 
 // ================================================
@@ -3470,30 +3533,30 @@ if (
 // ================================================
 if (special.childB) {
   if (name === "Rivaroxabán") {
-    adequacy = {
+    addCondition({
       label: "Evitar",
       cls: "tagAvoid",
       tooltip: "Child-Pugh B: evitar rivaroxabán"
-    };
+    });
   }
   else if (
     (name === "Apixabán" || name === "Edoxabán" || name === "Dabigatrán" || name === "VKA") &&
     adequacy.label !== "Evitar"
   ) {
-    adequacy = {
+    addCondition({
       label: "Precaución",
       cls: "tagConsider",
       tooltip: "Child-Pugh B: opción utilizable solo con precaución si no hay coagulopatía relevante, trombocitopenia grave u otra contraindicación"
-    };
+    });
   }
 }
 
 if (name === "VKA" && (special.polypharm || special.obesity || special.poorINR) && adequacy.label === "—") {
-  adequacy = {
+  addCondition({
     label: "Aceptable",
     cls: "tagConsider",
     tooltip: "Revisar el control del INR, las interacciones y la viabilidad del seguimiento."
-  };
+  });
 }
 
 if (
@@ -3504,11 +3567,11 @@ if (
   !special.childC &&
   (adequacy.label === "Preferible" || adequacy.label === "—")
 ) {
-  adequacy = {
+  addCondition({
     label: "Aceptable",
     cls: "tagConsider",
     tooltip: "Puede utilizarse si se decide anticoagular en un escenario de riesgo embólico intermedio"
-  };
+  });
 }
 
     }
@@ -3516,14 +3579,18 @@ if (
   }
   if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular &&
       age >= 80 && (special.giBleed || special.oncoGI || hasbled >= 3 || (crcl >= 30 && crcl <= 50))) {
-    adequacy = {label:'Precaución',cls:'tagConsider',tooltip:'A partir de los 80 años se recomienda reducir la dosis. Revisar la función renal, el riesgo hemorrágico y las interacciones.'};
+    addCondition({label:'Precaución',cls:'tagConsider',tooltip:'A partir de los 80 años se recomienda reducir la dosis. Revisar la función renal, el riesgo hemorrágico y las interacciones.'});
   }
   if (hasAvoid) {
-    adequacy = {label:'Evitar', cls:'tagAvoid', tooltip:Array.from(avoid[name]).join(' · ')};
+    addCondition({label:'Evitar', cls:'tagAvoid', tooltip:Array.from(avoid[name]).join(' · ')});
   }
-  if (name === 'VKA' && vkaInteractionPresent && adequacy.label === '—') {
-    adequacy = {label:'Precaución',cls:'tagConsider',tooltip:'Interacción con AVK. Revisar el INR y las alertas de monitorización.'};
+  if (name === 'VKA' && vkaInteractionPresent && !hasAvoid && !noOAC && !special.valvular) {
+    addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Interacción con AVK. Revisar el INR y las alertas de monitorización.'});
   }
+    if (name === 'Dabigatrán' && !hasAvoid && !noOAC && !special.valvular) {
+      if (interactions.includes('quinidina')) addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Quinidina. Revisar la función renal y vigilar signos de sangrado.'});
+      if (special.hepaticCheck) addCondition({label:'Precaución',cls:'tagConsider',tooltip:'Elegibilidad hepática pendiente. No se propone dosis de dabigatrán.'});
+    }
     if (name !== 'No ACO' && adequacy.label === 'Preferible') {
       adequacy = {label:'Aceptable', cls:'tagNeutral', tooltip:adequacy.tooltip};
     }
@@ -3629,8 +3696,10 @@ if (special.childB) warning = 'Hepatopatía Child-Pugh B. Evitar rivaroxabán y 
 if (offer && !singleIndication) {
     notes.push('Opciones disponibles sin orden de preferencia. Se presentan alfabéticamente.');
     const studies = available.filter(r=>r.tr.dataset.study).map(r=>r.name);
-    if (studies.length) notes.push('Datos de ensayo para ' + studies.length + ' de ' + available.length +
-      ' opciones disponibles (' + formatStrategyNames(studies) + '). Cada control corresponde a su propio ensayo.');
+    if (studies.length) {
+      notes.push('Referencia educativa frente a warfarina. No se comprueba la inclusión en los ensayos. Eficacia por intención de tratar y seguridad según cada ensayo. IC del 95 % salvo indicación distinta. Si el intervalo incluye 1, no se demuestra una diferencia para ese efecto.');
+      for (const drug of studies) notes.push(trialEffects[drug]);
+    }
   if (noDoseEstimate.size && !outsideModel) {
     notes.push('Sin estimaciones específicas para la pauta reducida o pendiente de individualizar de ' +
       formatStrategyNames([...noDoseEstimate]) + '. No se comparan esas dosis con las pautas estándar.');
@@ -3652,12 +3721,19 @@ applyColumnStriping();
 
 if (special.transplant) notes.push('Trasplante renal. Revisar la función del injerto y las interacciones con inmunosupresores.');
 if (!noOAC && special.qd && eligible.size === 1 && eligible.has("VKA")) notes.push("La preferencia horaria no cambia las restricciones farmacológicas.");
-if (special.childB && offer && eligible.has('Dabigatrán')) notes.push('Dabigatrán requiere especial cautela por la hepatopatía.');
+  if (special.hepaticCheck && offer && eligible.has('Dabigatrán')) notes.push('Dabigatrán pendiente de valoración hepática. No se propone dosis. No recomendado con enzimas hepáticas superiores a 2 veces el límite normal y contraindicado en insuficiencia o enfermedad hepática que pueda afectar a la supervivencia.');
 if (hasbled >= 3) notes.push('HAS-BLED elevado. Corregir factores modificables y programar seguimiento. La puntuación aislada no contraindica la anticoagulación.');
+  if (offer && eligible.has('Edoxabán') && special.edoxabanReduce) notes.push('Edoxabán requiere reducción por interacción con un inhibidor de P-gp. Revisar la pauta indicada.');
 if (special.qd && offer) {
   const daily = usable.filter(name => ['Edoxabán','Rivaroxabán'].includes(name));
   if (daily.length) notes.push('ACOD disponibles de una toma diaria: ' + formatStrategyNames(daily) + '.');
 }
+  for (const row of available) {
+    if (row.adequacyLabel === 'Precaución') {
+      const reason = row.tr.querySelector('.pill').title;
+      if (reason) notes.push(row.name + ' — ' + reason);
+    }
+  }
 const safetyNotes = [...new Set([...report.notes,...notes])];
 safetyNotes.forEach(t => appendClinicalNote(t));
 
@@ -4505,10 +4581,18 @@ async function copyReport(){
 }
     /* ===== Eventos ===== */
 const patientForm = document.getElementById('age').form;
+function syncCohortContext(){
+  const show = fieldContext() === 'clinical' && !marked('hLabileINR');
+  document.getElementById('cohortContext').hidden = !show;
+  if (!show) document.getElementById('sameBaseline').checked = false;
+  if (!show) document.getElementById('incidentAF').checked = false;
+}
+syncCohortContext();
 function onPatientEdit(event){
   if (__lastReport) clearResults();
   document.getElementById('calcMsg').textContent = '';
   const id = event.target.id;
+  if (id === 'afContext' || id === 'hLabileINR') syncCohortContext();
   if (id === 'hLiver') manualLiver = event.target.checked;
   if (id === 'hBleed' && !event.target.disabled) manualBleed = event.target.checked;
   if (event.target.checked && (id === 'condAPS' || id === 'apsReview'))
@@ -4532,8 +4616,9 @@ readPatient();
 
     document.getElementById('btnReset').addEventListener('click',e=>{
       e.preventDefault();
-      ['age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
+      ['afContext','age','sex','weight','weightUnit','scr','scrUnit'].forEach(id=>{const el=document.getElementById(id); if(el.tagName==='SELECT'){el.selectedIndex=0;} else el.value='';});
       document.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+  syncCohortContext();
       clearResults();
       readPatient();
 document.getElementById('feedbackReason').selectedIndex = 0;
@@ -4831,7 +4916,7 @@ document.addEventListener("keydown", function(e){
   <div class="details-card" style="border-top:4px solid #991b1b;">
     <div class="details-card-header">Valoración del riesgo hemorrágico</div>
     <div class="details-card-body" align="justify">
-      <p>La escala HAS-BLED incluye hipertensión con TAS mayor de 160 mmHg, disfunción renal, disfunción hepática, ictus previo, sangrado mayor o predisposición hemorrágica, INR lábil (tiempo en rango terapéutico -TRT- inferior al 60%) si usa AVK, edad mayor de 65 años, fármacos que aumentan el sangrado y alcohol. Su función principal no es excluir la anticoagulación, sino detectar factores modificables y seleccionar pacientes que precisan una vigilancia más estrecha.</p>
+      <p>La escala HAS-BLED incluye hipertensión con TAS mayor de 160 mmHg, disfunción renal, disfunción hepática, ictus previo, sangrado mayor o predisposición hemorrágica, INR lábil (tiempo en rango terapéutico -TRT- inferior al 60%) si usa AVK, edad mayor de 65 años, fármacos que aumentan el sangrado y consumo excesivo de alcohol. Su función principal no es excluir la anticoagulación, sino detectar factores modificables y seleccionar pacientes que precisan una vigilancia más estrecha.</p>
 <p>El punto renal corresponde a diálisis, trasplante renal o creatinina sérica superior a 200 µmol/L. El aclaramiento de Cockcroft-Gault se usa separadamente para dosificar. Al marcar Child-Pugh B o C se incluye el punto hepático automáticamente. Confirmar los criterios clínicos antes de interpretar el resultado.</p>
 
       <div style="padding:12px 14px; background:#fff7ed; border:1px solid #fed7aa; border-left:5px solid #f59e0b; border-radius:12px; margin:10px 0;">
@@ -5323,7 +5408,7 @@ document.addEventListener("keydown", function(e){
 
       <p><b>Inhibe P-gp.</b> Puede aumentar exposición de <b>dabigatrán</b> y <b>edoxabán</b>.</p>
 
-      <p>Con <b>dabigatrán</b> debe extremarse la prudencia, sobre todo si existe insuficiencia renal, edad avanzada o antecedentes de sangrado. En pacientes con aclaramiento de creatinina reducido o edad avanzada, debe considerarse dabigatrán 110 mg cada 12 horas si se decide mantener la combinación.</p>
+<p>Con <b>dabigatrán</b>, la quinidina exige precaución y vigilancia de sangrado, especialmente ante deterioro renal. Por sí sola no requiere evitar la combinación ni reducir la dosis. Revisar por separado los criterios posológicos de la ficha técnica.</p>
 
       <p>En <b>edoxabán</b>, la ficha técnica europea indica aumento de AUC y Cmax con quinidina, pero no requiere reducción de dosis.</p>
 
@@ -5693,9 +5778,10 @@ document.addEventListener("keydown", function(e){
 <div class="details-card-header">Datos de cohortes y ensayos</div>
 <div style="padding:16px 18px; text-align:justify;">
 <p>La indicación clínica, las restricciones y la dosis se evalúan por separado. Las opciones disponibles aparecen en orden alfabético, seguidas de las excluidas. Una pauta diaria puede facilitar la adherencia sin demostrar mayor eficacia. La primera fila no identifica un ganador.</p>
-<p><b>RI.</b> Tasa de ictus isquémico sin anticoagulación por 100 personas-año en Finlandia, con intervalo de confianza del 95 %. Seguimiento hasta un año, inicio de anticoagulación o fallecimiento. Se emplea exclusivamente la escala CHA₂DS₂-VA de <a href="https://doi.org/10.1016/j.lanepe.2024.100967">FinACAF, tabla 2, 2017–2018</a>. Las tasas en los estratos 6 a 8 son imprecisas y se omiten. La tasa poblacional no equivale a la probabilidad individual a un año.</p>
+<p><b>RI.</b> Tasa de ictus isquémico sin anticoagulación por 100 personas-año en Finlandia, con intervalo de confianza del 95 %. FA de nuevo diagnóstico en personas de al menos 20 años, sin anticoagulación previa durante el año anterior. Se contaron eventos desde el día 14 hasta el primer ictus isquémico, inicio de anticoagulación, fallecimiento, cierre del estudio o un año desde el diagnóstico. Este periodo no establece cuándo iniciar anticoagulación. Se emplea exclusivamente la escala CHA₂DS₂-VA de <a href="https://doi.org/10.1016/j.lanepe.2024.100967">FinACAF, tabla 2, 2017–2018</a>. Las tasas en los estratos 6 a 8 son imprecisas y se omiten. La tasa poblacional no equivale a la probabilidad individual a un año.</p>
 <p><b>RS.</b> HAS-BLED ayuda a detectar factores que conviene corregir. No se convierte en porcentaje de sangrado para cada tratamiento. Un INR lábil requiere valorar el control del AVK.</p>
 <p><b>Tabla.</b> En pantalla amplia se muestran los resultados agregados por grupo de ensayo, incluidos los ajustes previstos por cada protocolo. E corresponde a ictus o embolia sistémica por intención de tratar y S a hemorragia mayor según el análisis de seguridad de cada estudio. Se resta la tasa publicada del control a la del ACOD. Las diferencias son descriptivas y están sujetas a redondeo e incertidumbre. No se combinan con RI. La versión compacta conserva el número de estudio y el intervalo de administración. La copia y la impresión recogen los datos disponibles.</p>
+<p>La tabla no verifica los criterios de inclusión de cada ensayo. Por ejemplo, ENGAGE AF exigió CHADS₂ ≥2 y RE-LY requirió factores de riesgo específicos. HR indica la razón de riesgos instantáneos y RR el riesgo relativo. Los intervalos de confianza corresponden al efecto relativo publicado, no a la diferencia de tasas redondeadas.</p>
 <ol>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/21870978/">ARISTOTLE</a> · apixabán.</li>
 <li><a href="https://doi.org/10.1016/j.jacc.2011.01.010">RE-LY, resultados actualizados</a> · dabigatrán 150 mg cada 12 h.</li>
@@ -5716,6 +5802,7 @@ document.getElementById('exampleWeight').addEventListener('change',function(){
 </script>
 <p>La herramienta no calcula NNT, NNH ni ictus equivalentes individuales sin riesgos absolutos comparables y validados.</p>
 <p>Referencias clínicas complementarias: <a href="https://pubmed.ncbi.nlm.nih.gov/40023176/">PRESTIGE-AF</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/38823454/">ISTH y cirrosis</a> y <a href="https://www.acc.org/Latest-in-Cardiology/ten-points-to-remember/2020/07/10/11/26/2020-ACC-Expert-Consensus-Decision-Pathway-on-Bleeding">ACC y sangrado mayor</a>.</p>
+<p>Fichas técnicas de la AEMPS: <a href="https://cima.aemps.es/cima/dochtml/ft/09591003/FT_09591003.html">Multaq</a> y <a href="https://cima.aemps.es/cima/dochtml/ft/08442011/FichaTecnica_08442011.html">Pradaxa</a>.</p>
 </div></div>
 </details>
         <details class="details-block">
